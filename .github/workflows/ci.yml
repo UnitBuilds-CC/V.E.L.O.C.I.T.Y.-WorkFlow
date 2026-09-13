@@ -118,9 +118,9 @@ jobs:
 
       - name: Copy native libraries for .NET
         run: |
-          mkdir -p src/Velocity.Workflow.Core/runtimes/linux-x64/native/
-          cp target/release/libvelocity_workflow_core.so src/Velocity.Workflow.Core/runtimes/linux-x64/native/
-          cp target/release/libvelocity_workflow_engine.so src/Velocity.Workflow.Core/runtimes/linux-x64/native/
+          mkdir -p server/net/Velocity.Workflow.Core/runtimes/linux-x64/native/
+          cp target/release/libvelocity_workflow_core.so server/net/Velocity.Workflow.Core/runtimes/linux-x64/native/
+          cp target/release/libvelocity_workflow_engine.so server/net/Velocity.Workflow.Core/runtimes/linux-x64/native/
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
@@ -164,6 +164,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
+          file: server/docker/Dockerfile
           push: false
           load: true
           tags: velocity-workflow:ci-${{ github.sha }}
@@ -185,6 +186,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
+          file: server/docker/Dockerfile
           push: false
           load: true
           tags: velocity-workflow:ci-scan
@@ -196,7 +198,7 @@ jobs:
         with:
           image-ref: velocity-workflow:ci-scan
           format: table
-          exit-code: 0
+          exit-code: 1
           severity: HIGH,CRITICAL
           ignore-unfixed: true
 
@@ -228,15 +230,15 @@ jobs:
           version: v3.14.0
 
       - name: Lint Helm chart
-        run: helm lint deploy/helm/velocity
+        run: helm lint infra/deploy/helm/velocity
 
       - name: Validate Helm template
-        run: helm template test deploy/helm/velocity --debug
+        run: helm template test infra/deploy/helm/velocity --debug
 
       - name: Validate k8s manifests
         run: |
           # Basic YAML syntax validation for k8s manifests
-          for f in deploy/k8s/*.yaml; do
+          for f in infra/deploy/k8s/*.yaml; do
             echo "Validating $f..."
             python3 -c "import yaml; yaml.safe_load(open('$f'))" || echo "Warning: $f has YAML issues"
           done
@@ -249,15 +251,15 @@ jobs:
     strategy:
       matrix:
         sdk:
-          - dir: velocity-classic-ts
+          - dir: binary/ts-client
             name: Classic
-          - dir: velocity-runtime-typescript
+          - dir: server/runtime-typescript
             name: Runtime
-          - dir: velocity-embedded-ts
+          - dir: embedded/ts-client
             name: Embedded
-          - dir: velocity-migration-toolkit
+          - dir: infra/migration-toolkit
             name: Migration
-          - dir: velocity-sdk-typescript
+          - dir: server/sdk-typescript
             name: Official
     steps:
       - uses: actions/checkout@v5
@@ -294,13 +296,13 @@ jobs:
           python-version: '3.11'
 
       - name: Install dependencies
-        working-directory: velocity-runtime-python
+        working-directory: server/runtime-python
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
 
       - name: Run tests
-        working-directory: velocity-runtime-python
+        working-directory: server/runtime-python
         run: python -m pytest tests/ -v
 
   # ── Go SDK Build & Test ──────────────────────────────────────────────────
@@ -316,11 +318,11 @@ jobs:
           go-version: '1.21'
 
       - name: Build
-        working-directory: velocity-sdk-go
+        working-directory: server/sdk-go
         run: go build ./...
 
       - name: Run tests
-        working-directory: velocity-sdk-go
+        working-directory: server/sdk-go
         run: go test -v -count=1 ./...
 
   # ── Java SDK Build & Test ────────────────────────────────────────────────
@@ -337,5 +339,5 @@ jobs:
           distribution: 'temurin'
 
       - name: Build and test
-        working-directory: velocity-sdk-java
+        working-directory: server/sdk-java
         run: mvn -B verify

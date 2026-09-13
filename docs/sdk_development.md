@@ -338,7 +338,7 @@ cargo build --features grpc
 Each SDK follows this layout:
 
 ```
-sdk/<language>/
+server/sdk-<language>/
 ├── <sdk_package>/          # Main client package
 │   ├── client              # gRPC/FFI client
 │   └── client_test         # Client tests
@@ -358,13 +358,11 @@ sdk/<language>/
 
 | Language | Location | Status |
 |----------|----------|--------|
-| Go | `sdk/go/` | Complete |
-| TypeScript | `sdk/typescript/` | Complete |
-| Python | `sdk/python/` | Complete |
-| Java | `sdk/java/` | Complete |
-| Ruby | `sdk/ruby/` | Complete |
-| PHP | `sdk/php/` | Complete |
-| Rust | `sdk/rust/` | Complete |
+| Go | `server/sdk-go/` | Complete |
+| TypeScript | `server/sdk-typescript/` | Complete |
+| Python | `server/sdk-python/` (+ legacy `sdk/python/`) | Complete |
+| Java | `server/sdk-java/` | Complete |
+| Rust | `server/sdk-go/` (Rust engine, client via gRPC) | Complete |
 
 ---
 

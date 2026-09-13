@@ -1,0 +1,178 @@
+{
+  "benchmark": "MCP Durable Execution",
+  "timestamp": "2026-08-24T14:26:16Z",
+  "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.36",
+  "python_version": "3.12.14",
+  "psutil_available": true,
+  "results": {
+    "raw_mcp": {
+      "config": "Raw MCP (Node.js JSON-RPC)",
+      "description": "Direct stdio MCP call \u2014 no durable execution overhead",
+      "tools": {
+        "bench_multi_step": {
+          "p50_ms": 17.015,
+          "p99_ms": 18.054,
+          "mean_ms": 17.117,
+          "ops_per_sec": 58.42,
+          "successes": 30,
+          "failures": 0,
+          "iterations": 30,
+          "peak_memory_mb": 68.41,
+          "memory_delta_mb": 2.88,
+          "memory_samples_mb": [
+            65.53,
+            67.4,
+            68.41
+          ],
+          "latencies_ms": [
+            16.603,
+            16.609,
+            17.538,
+            17.483,
+            18.054,
+            17.593,
+            16.851,
+            16.994,
+            16.877,
+            17.924,
+            16.905,
+            17.04,
+            17.46,
+            16.675,
+            16.552,
+            16.737,
+            16.543,
+            16.723,
+            16.631,
+            17.036,
+            17.387,
+            17.366,
+            17.708,
+            17.122,
+            16.943,
+            17.297,
+            16.92,
+            16.778,
+            17.815,
+            17.339
+          ]
+        }
+      }
+    },
+    "velocity_mcp": {
+      "config": "Velocity + MCP (JSON-RPC)",
+      "description": "Velocity durable workflow wrapping MCP tool call (JSON-RPC)",
+      "tools": {
+        "bench_multi_step": {
+          "p50_ms": 42.128,
+          "p99_ms": 142.67,
+          "mean_ms": 48.077,
+          "ops_per_sec": 20.8,
+          "successes": 30,
+          "failures": 0,
+          "iterations": 30,
+          "peak_memory_mb": 102.3,
+          "memory_delta_mb": 0.34,
+          "memory_samples_mb": [
+            101.97,
+            100.88,
+            100.89,
+            102.3
+          ],
+          "latencies_ms": [
+            42.095,
+            42.886,
+            41.266,
+            41.919,
+            42.332,
+            41.773,
+            42.148,
+            43.468,
+            43.067,
+            41.173,
+            43.436,
+            41.154,
+            41.941,
+            41.587,
+            110.884,
+            142.67,
+            43.985,
+            42.011,
+            41.613,
+            43.317,
+            45.049,
+            45.119,
+            41.205,
+            42.46,
+            42.107,
+            41.613,
+            41.383,
+            42.701,
+            44.529,
+            41.415
+          ]
+        }
+      }
+    },
+    "temporal_mcp": {
+      "config": "Temporal + MCP",
+      "description": "Temporal durable workflow wrapping MCP tool call",
+      "tools": {
+        "bench_multi_step": {
+          "p50_ms": 781.04,
+          "p99_ms": 815.464,
+          "mean_ms": 778.098,
+          "ops_per_sec": 1.29,
+          "successes": 30,
+          "failures": 0,
+          "iterations": 30,
+          "peak_memory_mb": 366.91,
+          "memory_delta_mb": 24.59,
+          "memory_samples_mb": [
+            342.32,
+            359.79,
+            364.02,
+            366.91
+          ],
+          "latencies_ms": [
+            789.662,
+            751.856,
+            754.932,
+            793.063,
+            748.31,
+            789.942,
+            760.343,
+            748.148,
+            759.802,
+            815.279,
+            815.464,
+            812.751,
+            772.105,
+            777.914,
+            757.523,
+            784.165,
+            787.064,
+            771.97,
+            768.253,
+            747.829,
+            795.785,
+            793.75,
+            752.406,
+            791.968,
+            793.824,
+            792.61,
+            765.763,
+            787.804,
+            788.674,
+            773.965
+          ]
+        }
+      }
+    }
+  },
+  "persistence": {
+    "velocity_wal_bytes": 51878,
+    "velocity_wal_mb": 0.04947471618652344,
+    "temporal_accessible": false
+  }
+}

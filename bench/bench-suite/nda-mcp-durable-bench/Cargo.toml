@@ -1,0 +1,12 @@
+[package]
+name = "nda-mcp-durable-bench"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "nda-mcp-durable-bench"
+path = "src/main.rs"
+
+[dependencies]
+velocity-nmcp-protocol = { path = "../../../shared/velocity-nmcp-protocol" }
+velocity-workflow-core = { path = "../../../shared/velocity-workflow-core" }

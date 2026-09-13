@@ -1,0 +1,32 @@
+# Docker ignore file for Velocity builds
+# Keep this minimal — only exclude large dirss that are never needed in builds
+
+# Build artifacts
+target/
+
+# Git
+.git/
+
+# Node modules (installed fresh in each container)
+**/node_modules/
+
+# Python cache
+**/__pycache__/
+*.pyc
+*.pyo
+
+# IDE
+.vscode/
+.idea/
+
+# Temporal CLI local install (not needed in container)
+bench/bench-suite/mcp-bench/temporal-cli/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Canvas and cache files
+*.canvas.tsx
+*.canvas.status.json
+.qoder/

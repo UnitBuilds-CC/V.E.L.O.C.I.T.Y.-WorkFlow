@@ -182,6 +182,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
+          file: server/docker/Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
@@ -207,13 +208,13 @@ jobs:
           scope: "@velocity-workflow"
 
       - name: Build TypeScript SDK
-        working-directory: velocity-sdk-typescript
+        working-directory: server/sdk-typescript
         run: |
           npm ci
           npm run build
 
       - name: Publish to npm
-        working-directory: velocity-sdk-typescript
+        working-directory: server/sdk-typescript
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm publish --access public
@@ -235,11 +236,11 @@ jobs:
         run: pip install build twine
 
       - name: Build package
-        working-directory: velocity-sdk-python
+        working-directory: server/sdk-python
         run: python -m build
 
       - name: Publish to PyPI
-        working-directory: velocity-sdk-python
+        working-directory: server/sdk-python
         env:
           TWINE_USERNAME: __token__
           TWINE_PASSWORD: ${{ secrets.PYPI_TOKEN }}
@@ -265,7 +266,7 @@ jobs:
           gpg-passphrase: MAVEN_GPG_PASSPHRASE
 
       - name: Publish to Maven Central
-        working-directory: velocity-sdk-java
+        working-directory: server/sdk-java
         env:
           MAVEN_USERNAME: ${{ secrets.OSSRH_USERNAME }}
           MAVEN_PASSWORD: ${{ secrets.OSSRH_TOKEN }}
@@ -285,8 +286,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION="${{ needs.version.outputs.version }}"
-          git tag "velocity-sdk-go/v${VERSION}"
-          git push origin "velocity-sdk-go/v${VERSION}" || true
+          git tag "server-sdk-go/v${VERSION}"
+          git push origin "server-sdk-go/v${VERSION}" || true
 
   # ── Deploy to Staging ─────────────────────────────────────────────────────
   deploy-staging:
@@ -311,7 +312,7 @@ jobs:
 
       - name: Deploy with Helm
         run: |
-          helm upgrade --install velocity ./deploy/helm/velocity \
+          helm upgrade --install velocity ./infra/deploy/helm/velocity \
             --namespace velocity-system \
             --create-namespace \
             --set image.repository=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }} \
@@ -348,7 +349,7 @@ jobs:
 
       - name: Deploy with Helm
         run: |
-          helm upgrade --install velocity ./deploy/helm/velocity \
+          helm upgrade --install velocity ./infra/deploy/helm/velocity \
             --namespace velocity-system \
             --create-namespace \
             --set image.repository=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }} \

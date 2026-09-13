@@ -1,0 +1,44 @@
+# MCP Benchmark Runner
+# Runs the benchmark harness against all configurations
+# Includes Temporal dev server + worker (started in-process)
+# This eliminates cross-container networking issues.
+
+FROM python:3.12-slim-bookworm
+
+# Install Node.js for MCP server
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
+    && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
+    && apt-get install -y --no-install-recommends nodejs \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Temporal CLI for dev server
+ARG TEMPORAL_VERSION=1.8.2
+ARG TARGETARCH=amd64
+RUN curl -fsSL "https://github.com/temporalio/cli/releases/download/v${TEMPORAL_VERSION}/temporal_cli_${TEMPORAL_VERSION}_linux_${TARGETARCH}.tar.gz" \
+    | tar xz -C /usr/local/bin
+
+WORKDIR /app
+
+# Install Python dependencies
+RUN pip install --no-cache-dir temporalio==1.31.0 psutil requests
+
+# Copy benchmark code
+COPY bench/bench-suite/mcp-bench/run_bench.py /app/
+COPY bench/bench-suite/mcp-bench/temporal_worker.py /app/
+COPY bench/bench-suite/mcp-bench/server.js /app/mcp-bench/
+COPY bench/bench-suite/mcp-bench/package.json /app/mcp-bench/
+COPY bench/bench-suite/mcp-bench/package-lock.json /app/mcp-bench/
+COPY bench/bench-suite/mcp-bench/docker-entrypoint.sh /app/
+
+# Install MCP server dependencies
+WORKDIR /app/mcp-bench
+RUN npm ci --production
+
+WORKDIR /app
+
+# Output directory for results (mount with -v ./results:/app/results)
+VOLUME /app/results
+
+ENTRYPOINT ["bash", "/app/docker-entrypoint.sh"]

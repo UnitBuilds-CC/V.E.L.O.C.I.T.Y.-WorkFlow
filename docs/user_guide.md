@@ -42,18 +42,18 @@ VELOCITY-WorkFlow is a **durable execution engine** — a system that guarantees
 | **Memory model** | Managed heap + GC pauses | Zero-allocation slab allocator |
 | **State verification** | Trust database admin | SHA-256 Merkle root per slab |
 | **Infrastructure** | 4+ services + external database | Single binary or embedded |
-| **p99 latency** | 5–15 ms dispatch | Sub-4 ms on production hardware |
-| **Memory footprint** | 50–200 MB | ~5 MB |
+| **p99 latency** | 50–300 ms p50 (simple workflows) | 4–16 ms p50 (verified, Docker Desktop) |
+| **Memory footprint** | ~330 MB (Temporal server + worker) | ~15 MB containerized, ~5 MB bare-metal |
 
 ### Three Flavors
 
 VELOCITY ships in three deployment flavors, each sharing the same core engine:
 
-| Flavor | Protocol | Best For | Default Port |
-|--------|----------|----------|:------------:|
-| **Classic** | gRPC (HTTP/2) | Temporal migration; full-featured | 7234 |
-| **Runtime** | HTTP/1.1 JSON | Lightweight; serverless; Restate migration | 7233 |
-| **Embedded** | HTTP + PostgreSQL | DBOS migration; embedded durability | 7233 + 5432 |
+| Flavor | Protocol | Durability | Best For | Default Port |
+|--------|----------|------------|----------|:------------:|
+| **Server** | VCTP (zero-copy UDP) | WalOnly / Production (WAL + fsync) | Temporal migration; maximum performance | 7234 |
+| **Binary** | HTTP/1.1 JSON + NMCP | WalOnly (local WAL) | Restate migration; lightweight; no external DB | 7233 |
+| **Embedded** | HTTP + PostgreSQL | Production (PostgreSQL / SERIALIZABLE) | DBOS migration; embedded durability | 7233 + 5432 |
 
 ---
 
@@ -151,10 +151,10 @@ cargo build --release -p velocity-dev-server
 ### Start the Dev Server
 
 ```bash
-# Start with defaults (HTTP on 7233, gRPC on 7234, UI on 8233)
+# Start with defaults (HTTP on 7233, VCTP/UDP on 7234, UI on 8233)
 cargo run --release -p velocity-dev-server
 
-# Start with gRPC only (Classic flavor)
+# Start with VCTP only (Server flavor)
 cargo run --release -p velocity-dev-server -- --grpc-port 7234
 
 # Start with custom options
@@ -191,7 +191,7 @@ For production use, the `velocity-workflow-server` binary provides WAL persisten
 ```bash
 cargo run --release -p velocity-workflow-server -- \
   --ip 0.0.0.0 \
-  --grpc-port 7234 \
+  --vctp-port 7234 \
   --wal-path /data/velocity.wal \
   --log-level info
 ```
@@ -930,6 +930,7 @@ kubectl apply -k deploy/kustomize/overlays/production/
 ### Production Checklist
 
 - [ ] Use `velocity-workflow-server` (not dev server)
+- [ ] Select the appropriate durability mode (see [Durability Mode Configuration](#durability-mode-configuration))
 - [ ] Configure WAL path on persistent storage
 - [ ] Enable TLS for gRPC and HTTP
 - [ ] Set up Prometheus monitoring and alerting
@@ -939,6 +940,47 @@ kubectl apply -k deploy/kustomize/overlays/production/
 - [ ] Configure backup strategy for WAL and slab files
 - [ ] Set resource limits (CPU, memory) in container orchestrator
 - [ ] Run as non-root user
+
+### Durability Mode Configuration
+
+VELOCITY provides three durability modes to match your deployment requirements:
+
+| Mode | Persistence | fsync Policy | Best For |
+|------|-------------|--------------|----------|
+| **InMemory** | None | None | Testing and development — all state lost on crash |
+| **WalOnly** | WAL file | Background fsync thread | Lightweight persistence with basic crash recovery |
+| **Production** | WAL + full event history | **Strict fsync per operation** | Production deployments requiring zero data loss |
+
+#### How It Works
+
+All workflow lifecycle events (start, step complete, signal, fail, cancel, terminate) flow through a unified `append_durable_event()` interface that dispatches based on the active mode:
+
+- **InMemory**: No-op — events are not persisted. Fastest mode, but all state is lost on crash.
+- **WalOnly**: Events are appended to the WAL file. A background thread periodically fsyncs. Fast, but recent events may be lost on crash.
+- **Production**: Events are appended to the WAL **and fsynced before returning**. The full event payload is captured for replay verification. Matches Temporal-level durability guarantees.
+
+#### Error Handling
+
+All WAL and fsync errors are propagated via `Result<(), String>` return types. No persistence errors are silently discarded — if a write or fsync fails, the caller receives a descriptive error message.
+
+#### Selecting a Mode
+
+The durability mode is selected at engine construction time:
+
+```bash
+# InMemory (dev server default — no persistence)
+cargo run --release -p velocity-dev-server
+
+# WalOnly (basic WAL persistence)
+cargo run --release -p velocity-workflow-server -- --wal-path /data/velocity.wal
+
+# Production (strict fsync + full event history)
+cargo run --release -p velocity-workflow-server -- \
+  --wal-path /data/velocity.wal \
+  --durability-mode production
+```
+
+For the **Embedded** flavor (PostgreSQL-backed), durability is provided by PostgreSQL's SERIALIZABLE isolation level — all state changes are transactional and durable by default.
 
 ---
 
@@ -983,7 +1025,9 @@ The engine uses AES-256-GCM with automatic key rotation for workflow state at re
 
 | Setting | Default | Recommendation |
 |---------|---------|----------------|
-| WAL fsync | Every commit | For max throughput, batch fsync every 100ms |
+| Durability mode | InMemory (dev) | Use `Production` for production (strict fsync per event) |
+| WAL fsync (Production) | Every event | Already strict — no tuning needed |
+| WAL fsync (WalOnly) | Background thread | For max throughput, keep background fsync; for safety, use Production mode |
 | Shard count | 4 | Increase for multi-core servers |
 | jemalloc | Enabled | Keep enabled (significant perf gain) |
 
@@ -1032,10 +1076,10 @@ See [Migration from Temporal](migration_from_temporal.md) for the complete guide
 
 ### From Restate
 
-The Runtime flavor provides HTTP/JSON compatibility:
+The Binary flavor provides HTTP/JSON compatibility:
 
 ```bash
-# Start in Runtime mode
+# Start in Binary mode
 cargo run --release -p velocity-dev-server -- --port 7233
 ```
 
@@ -1088,7 +1132,11 @@ cargo run --release -p velocity-dev-server -- --port 8080
 A: No. VELOCITY uses slab files and WAL for persistence. PostgreSQL is optional (only for the Embedded flavor or SQL visibility queries).
 
 **Q: What happens on crash?**
-A: On restart, the server mmaps slab files and replays unflushed WAL entries. Recovery is < 0.001 ms regardless of history size.
+A: It depends on the durability mode:
+- **InMemory**: All state is lost. Use only for testing.
+- **WalOnly**: On restart, the server replays unflushed WAL entries. Recovery is proportional to unflushed entries only.
+- **Production**: On restart, the server replays the full event log and verifies state via `replay_verify()`. Zero data loss guaranteed.
+- **Embedded**: PostgreSQL handles crash recovery via WAL with SERIALIZABLE isolation.
 
 **Q: How many concurrent workflows can one node handle?**
 A: 100,000+ concurrent workflows. Each uses only 128 bytes of slab memory.
@@ -1097,7 +1145,7 @@ A: 100,000+ concurrent workflows. Each uses only 128 bytes of slab memory.
 A: Yes. The Rust core can be linked directly via FFI. See the Rust SDK.
 
 **Q: Is VELOCITY compatible with Temporal SDKs?**
-A: The Classic flavor provides gRPC API compatibility. Many Temporal SDKs can connect directly with minimal or no code changes.
+A: The Server flavor provides VCTP (zero-copy UDP) for maximum performance. The Binary flavor provides HTTP/JSON API compatibility. Many Restate and Temporal HTTP SDKs can connect directly with minimal or no code changes.
 
 ---
 

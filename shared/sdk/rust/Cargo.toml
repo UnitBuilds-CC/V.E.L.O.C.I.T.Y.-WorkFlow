@@ -1,0 +1,28 @@
+[package]
+name = "velocity-sdk"
+version = "1.0.0"
+edition = "2021"
+authors = ["UnitBuilds <ian@unitbuilds.com>"]
+description = "Native Rust SDK for the VELOCITY-WorkFlow engine — wraps WorkflowEngine directly as a library"
+license = "Apache-2.0"
+
+[lib]
+name = "velocity_sdk"
+path = "src/lib.rs"
+
+[dependencies]
+velocity-workflow-engine = { path = "../../velocity-workflow-engine" }
+libc = "0.2"
+tonic = { version = "0.12", optional = true, features = ["tls"] }
+http = { version = "1", optional = true }
+tower-service = { version = "0.3", optional = true }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"], optional = true }
+prost-types = { version = "0.13", optional = true }
+
+[features]
+default = []
+grpc = ["velocity-workflow-engine/grpc", "dep:tonic", "dep:tokio", "dep:prost-types", "dep:http", "dep:tower-service"]
+
+[dev-dependencies]
+# Tests use the built-in test framework; no extra crates required.
+rcgen = "0.13"

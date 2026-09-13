@@ -1,0 +1,6 @@
+lib
+node_modules
+harness/api
+dist-test
+workerlib/kitchensink/protos/json-module.js
+workerlib/kitchensink/protos/root.d.ts

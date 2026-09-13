@@ -1,0 +1,49 @@
+# Velocity MCP Benchmark Server
+# Multi-stage build: Rust bench server + Node.js MCP runtime
+
+FROM rust:1.94-bookworm AS builder
+
+WORKDIR /build
+
+# Copy entire workspace (needed for workspace members)
+COPY . .
+
+# Build release binary
+WORKDIR /build/bench/bench-suite/velocity-bench-server
+RUN cargo build --release -p velocity-bench-server
+
+# Runtime stage
+FROM debian:bookworm-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
+    libssl3 \
+    && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
+    && apt-get install -y --no-install-recommends nodejs \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Copy bench server binary
+COPY --from=builder /build/target/release/velocity-bench-server /app/
+
+# Copy MCP server files to the path the bench server expects by default
+# (bench/bench-suite/mcp-bench/server.js relative to CWD=/app)
+RUN mkdir -p /app/bench/bench-suite/mcp-bench
+COPY bench/bench-suite/mcp-bench/server.js /app/bench/bench-suite/mcp-bench/
+COPY bench/bench-suite/mcp-bench/package.json /app/bench/bench-suite/mcp-bench/
+COPY bench/bench-suite/mcp-bench/package-lock.json /app/bench/bench-suite/mcp-bench/
+
+# Install MCP server dependencies
+WORKDIR /app/bench/bench-suite/mcp-bench
+RUN npm ci --production
+
+WORKDIR /app
+RUN mkdir -p /data
+
+# Expose bench server port
+EXPOSE 7234
+
+# Default command: run bench server with WAL on local disk
+CMD ["./velocity-bench-server", "--bind", "0.0.0.0:7234", "--wal-path", "/data/velocity.wal", "--sync-steps", "0"]

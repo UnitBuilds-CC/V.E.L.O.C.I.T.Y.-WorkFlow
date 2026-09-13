@@ -1,0 +1,43 @@
+version: '3.8'
+
+services:
+  nda-mcp-server:
+    build:
+      context: ../../..
+      dockerfile: bench/bench-suite/nda-mcp-server/Dockerfile
+    container_name: nda-mcp-server
+    command: /app/nda-mcp-server
+    volumes:
+      - shm:/dev/shm
+    networks:
+      - bench-network
+    healthcheck:
+      test: ["CMD", "test", "-f", "/dev/shm/nda-mcp-server.nmcp"]
+      interval: 2s
+      timeout: 5s
+      retries: 10
+
+  nda-mcp-bench:
+    build:
+      context: ../../..
+      dockerfile: bench/bench-suite/nda-mcp-server/Dockerfile
+    container_name: nda-mcp-bench
+    command: /app/nda-mcp-bench
+    volumes:
+      - shm:/dev/shm
+    depends_on:
+      nda-mcp-server:
+        condition: service_healthy
+    networks:
+      - bench-network
+
+volumes:
+  shm:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+
+networks:
+  bench-network:
+    driver: bridge

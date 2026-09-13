@@ -1,0 +1,88 @@
+{
+  "benchmark": "MCP Durable Execution",
+  "timestamp": "2026-08-24T09:58:57Z",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "python_version": "3.12.4",
+  "psutil_available": true,
+  "results": {
+    "temporal_mcp": {
+      "config": "Temporal + MCP",
+      "description": "Temporal durable workflow wrapping MCP tool call",
+      "tools": {
+        "bench_echo": {
+          "p50_ms": 297.231,
+          "p99_ms": 343.795,
+          "mean_ms": 288.455,
+          "ops_per_sec": 3.47,
+          "successes": 50,
+          "failures": 0,
+          "iterations": 50,
+          "peak_memory_mb": 51.33,
+          "memory_delta_mb": 1.5,
+          "memory_samples_mb": [
+            49.82,
+            51.33,
+            51.32
+          ],
+          "latencies_ms": [
+            248.396,
+            251.572,
+            248.772,
+            251.853,
+            249.25,
+            246.174,
+            254.396,
+            284.989,
+            240.281,
+            246.146,
+            244.591,
+            257.216,
+            296.592,
+            303.599,
+            305.488,
+            301.121,
+            297.546,
+            302.866,
+            295.053,
+            312.453,
+            288.51,
+            306.131,
+            298.792,
+            299.894,
+            300.126,
+            308.16,
+            284.038,
+            303.235,
+            297.363,
+            294.684,
+            295.939,
+            298.425,
+            302.688,
+            310.109,
+            292.224,
+            297.099,
+            301.026,
+            313.354,
+            301.305,
+            296.164,
+            295.558,
+            298.011,
+            343.795,
+            260.172,
+            296.103,
+            298.99,
+            303.577,
+            307.533,
+            285.879,
+            305.496
+          ]
+        }
+      }
+    }
+  },
+  "persistence": {
+    "velocity_wal_bytes": 0,
+    "velocity_wal_mb": 0,
+    "temporal_accessible": false
+  }
+}

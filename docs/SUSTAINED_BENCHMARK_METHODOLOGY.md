@@ -13,8 +13,8 @@
 1. [Executive Summary](#1-executive-summary)
 2. [Infrastructure Setup](#2-infrastructure-setup)
 3. [Benchmark Tool Architecture (velocity-bench)](#3-benchmark-tool-architecture)
-4. [Front 1: gRPC Workflow Throughput — Velocity Classic vs Temporal](#4-front-1-grpc-workload-throughput)
-5. [Front 2: HTTP Throughput — Velocity Runtime vs Restate](#5-front-2-http-throughput)
+4. [Front 1: VCTP Workflow Throughput — Velocity Server vs Temporal](#4-front-1-vctp-workload-throughput)
+5. [Front 2: HTTP Throughput — Velocity Binary vs Restate](#5-front-2-http-throughput)
 6. [Front 3: Database Throughput — Velocity Embedded vs DBOS](#6-front-3-database-throughput)
 7. [Results Analysis & Statistical Validity](#7-results-analysis--statistical-validity)
 8. [Dev Server vs Production Server — Validity Analysis](#8-dev-server-vs-production-server)
@@ -33,18 +33,20 @@ fronts ran concurrently to ensure identical resource contention conditions.
 
 | Front | Velocity Component | Competitor | Measurement Type | Protocol |
 |-------|-------------------|------------|------------------|----------|
-| **Front 1** | Velocity Classic (gRPC engine) | Temporal (via gRPC bridge) | Workflow throughput & p99 latency | gRPC (BenchmarkService proto) |
-| **Front 2** | Velocity Runtime (HTTP endpoint) | Restate (HTTP ingress) | Raw HTTP request handling | HTTP (wrk) |
+| **Front 1** | Velocity Server (VCTP engine) | Temporal (via gRPC bridge) | Workflow throughput & p99 latency | VCTP (zero-copy UDP) |
+| **Front 2** | Velocity Binary (HTTP endpoint) | Restate (HTTP ingress) | Raw HTTP request handling | HTTP (wrk) |
 | **Front 3** | Velocity Embedded (in-memory + PG) | DBOS (PG-native) | PostgreSQL transaction throughput | pgbench |
 
 ### 1.2 Key Results
+
+> **Update (August 28, 2026):** A comprehensive 6-engine benchmark with full durability was completed, covering Velocity Server vs Temporal, Velocity Classic vs Restate, and Velocity Embedded vs DBOS. Results: [`bench/bench-suite/bench_results/comprehensive_bench.md`](../bench/bench-suite/bench_results/comprehensive_bench.md). Key findings: ~17x throughput advantage vs Temporal, ~2.4x vs DBOS, mixed results vs Restate (Velocity wins simple workloads, Restate wins multi-step/signal). Memory: ~15 MB (Velocity) vs ~330 MB (Temporal) vs ~270 MB (Restate) vs ~68 MB (DBOS).
 
 | Metric | Result | Evidence |
 |--------|--------|----------|
 | **gRPC throughput advantage** | Velocity +9.0% over Temporal | 4,094 avg ops/sec vs 3,757 (52 samples) |
 | **p99 latency** | Velocity 10.0ms vs Temporal 11.6ms | Final sample comparison |
 | **p99 degradation** | 0% (improved -13.4% over 30min) | No O(n) drift detected |
-| **Memory vs Restate** | Velocity 1.8 MiB vs Restate 158 MiB | 88x less memory |
+| **Memory vs Restate (raw HTTP)** | Velocity 1.8 MiB vs Restate 158 MiB | 88x less memory (raw HTTP, no workflow engine; containerized workloads: 18x — see comprehensive benchmark) |
 | **Memory vs DBOS** | Velocity 1.8-2.3 MiB vs DBOS ~488 KiB | Both minimal |
 | **Total samples** | 174 across all 3 fronts | 52 + 61 + 61 |
 | **Total duration** | 90+ minutes of simultaneous load | 1803s + 1810s + 1801s |
@@ -57,8 +59,10 @@ fronts ran concurrently to ensure identical resource contention conditions.
    on hot paths, contributing to lower memory usage.
 3. **Velocity achieves higher gRPC throughput** than Temporal through identical protocol
    paths, proving the advantage is in the engine core, not protocol overhead.
-4. **Velocity uses 88x less memory** than Restate for comparable HTTP serving,
+   (The August 2026 comprehensive benchmark showed an even larger ~17x gap with full durability enabled.)
+4. **Velocity uses 88x less memory** than Restate for raw HTTP serving (no workflow engine),
    demonstrating the efficiency of the zero-alloc architecture.
+   (Containerized workflow workloads: ~15 MB Velocity vs ~270 MB Restate = 18x less. See comprehensive benchmark.)
 
 ### 1.4 What This Does NOT Prove
 
@@ -410,7 +414,7 @@ The sustained benchmark writes a JSON file with:
 
 ### 4.1 Objective
 
-Measure sustained gRPC workflow throughput and p99 latency for Velocity Classic
+Measure sustained VCTP workflow throughput and p99 latency for Velocity Server
 vs Temporal over 30 minutes of continuous load, using identical protocol paths.
 
 ### 4.2 What Was Compared
@@ -491,7 +495,7 @@ due to allocator warming and cache stabilization.
 
 ### 5.1 Objective
 
-Measure raw HTTP request handling throughput for Velocity Runtime vs Restate
+Measure raw HTTP request handling throughput for Velocity Binary vs Restate
 over 30 minutes, using the industry-standard `wrk` benchmarking tool.
 
 ### 5.2 What Was Compared

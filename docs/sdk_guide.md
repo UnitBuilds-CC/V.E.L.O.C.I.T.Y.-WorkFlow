@@ -29,10 +29,12 @@ VELOCITY-WorkFlow provides SDKs for seven languages. All SDKs communicate with t
 | `sdk/python` | Python 3.10+ | gRPC | pip | Stable |
 | `sdk/typescript` | TypeScript / Node 18+ | gRPC | npm | Stable |
 | `sdk/go` | Go 1.21+ | gRPC | go modules | Stable |
-| `sdk/java` | Java 17+ | gRPC | Gradle | Stable |
+| `sdk/java` | Java 17+ | gRPC | Maven | Stable |
 | `sdk/rust` | Rust 1.82+ | FFI (C-ABI) | Cargo | Stable |
 | `sdk/php` | PHP 8.2+ | gRPC | Composer | Stable |
 | `sdk/ruby` | Ruby 3.2+ | gRPC | Bundler | Stable |
+
+> **Note:** The primary SDK implementations live under `server/sdk-*` (e.g. `server/sdk-typescript/`, `server/sdk-python/`, `server/sdk-go/`, `server/sdk-java/`) and `shared/sdk/rust/`. The `sdk/` directory contains a legacy Python SDK.
 
 ### Architecture
 
@@ -267,7 +269,7 @@ key, err := client.StartWorkflow(ctx, &velocity_sdk.StartWorkflowRequest{
 ### Installation
 
 ```bash
-./gradlew build
+mvn clean install
 ```
 
 ### Quick Start
@@ -308,7 +310,7 @@ System.out.println("Status: " + desc.getStatus());
 
 ## Rust SDK
 
-**Location:** `sdk/rust/`
+**Location:** `shared/sdk/rust/`
 
 ### Installation
 
@@ -332,6 +334,10 @@ client.complete_step(key, 0, b"done".to_vec()).unwrap();
 
 - `VelocityClient` — FFI client (direct Rust, no gRPC overhead)
 - `WorkflowStatus` — Enum with Display/Debug
+- `Worker` — Background task poller with auto-apply discovery
+- `register_workflow::<T>()` — Trait-based registration (`T: WorkflowHandler + Default`)
+- `register_activity()` — Function-based activity registration
+- `migrate` — Library crate for Temporal/Restate/DBOS migration (no `fn main`)
 - Zero-copy slab access via FFI
 - `#![no_std]` compatible core types
 - Examples run as Cargo examples

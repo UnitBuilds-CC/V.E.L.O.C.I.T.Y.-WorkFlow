@@ -1,0 +1,68 @@
+# Head-to-head benchmark: Velocity vs Temporal
+# Usage:
+#   docker compose -f docker-compose.benchmark.yml up -d
+#   Velocity → localhost:7233
+#   Temporal → localhost:7234
+
+services:
+  # ── Velocity Server ──────────────────────────────────────────────────────
+  velocity-server:
+    image: velocity-bench/server:latest
+    container_name: bench-velocity-server
+    ports:
+      - "7233:7234"   # Velocity on 7233 (SDK default)
+    command: ["--bind", "0.0.0.0:7234", "--direct-execution"]
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z localhost 7234 || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 10s
+    networks:
+      - bench-net
+
+  # ── Temporal PostgreSQL ──────────────────────────────────────────────────
+  temporal-postgres:
+    image: postgres:16-alpine
+    container_name: bench-temporal-postgres
+    environment:
+      POSTGRES_USER: temporal
+      POSTGRES_PASSWORD: temporal
+      POSTGRES_DB: temporal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U temporal"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    networks:
+      - bench-net
+
+  # ── Temporal Server ──────────────────────────────────────────────────────
+  temporal-server:
+    image: temporalio/auto-setup:1.27.1
+    container_name: bench-temporal-server
+    depends_on:
+      temporal-postgres:
+        condition: service_healthy
+    environment:
+      - DB=postgres12_pgx
+      - DB_PORT=5432
+      - POSTGRES_USER=temporal
+      - POSTGRES_PWD=temporal
+      - POSTGRES_SEEDS=temporal-postgres
+      - FRONTEND_BIND_ADDRESS=0.0.0.0:7233
+    ports:
+      - "7234:7233"   # Temporal on 7234
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z localhost 7233 || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 15s
+    networks:
+      - bench-net
+
+networks:
+  bench-net:
+    driver: bridge

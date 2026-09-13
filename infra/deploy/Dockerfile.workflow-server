@@ -1,0 +1,67 @@
+FROM rust:1.88-slim-bookworm AS builder
+
+RUN apt-get update && apt-get install -y build-essential pkg-config libssl-dev && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Copy core (dependency of engine)
+COPY shared/velocity-workflow-core/ /app/velocity-workflow-core/
+
+# Copy proto files (needed by engine build.rs for gRPC feature)
+COPY shared/proto/ /app/proto/
+
+# Copy engine (dependency of server)
+COPY shared/velocity-workflow-engine/ /app/velocity-workflow-engine/
+
+# Copy migrations (needed by engine include_str!)
+# include_str!("../../../infra/migrations/...") resolves from /app/velocity-workflow-engine/src/
+# so we need /infra/migrations/ in the container
+COPY infra/migrations/ /infra/migrations/
+
+# Copy server source
+COPY server/server/velocity-workflow-server/ /app/velocity-workflow-server/
+
+# Copy server bootstrap (dependency of workflow-server)
+COPY shared/velocity-server-bootstrap/ /app/velocity-server-bootstrap/
+
+# Copy NMCP protocol (dependency of bootstrap)
+COPY shared/velocity-nmcp-protocol/ /app/velocity-nmcp-protocol/
+
+# Fix paths for container layout
+# velocity-workflow-server depends on: ../../../shared/velocity-workflow-engine, ../../../shared/velocity-server-bootstrap
+# velocity-server-bootstrap depends on: ../velocity-workflow-engine, ../velocity-workflow-core, ../velocity-nmcp-protocol
+# velocity-workflow-engine depends on: ../velocity-workflow-core
+RUN sed -i 's|path = "../../../shared/velocity-workflow-engine"|path = "/app/velocity-workflow-engine"|g' /app/velocity-workflow-server/Cargo.toml && \
+    sed -i 's|path = "../../../shared/velocity-server-bootstrap"|path = "/app/velocity-server-bootstrap"|g' /app/velocity-workflow-server/Cargo.toml && \
+    sed -i 's|path = "../velocity-workflow-core"|path = "/app/velocity-workflow-core"|g' /app/velocity-workflow-engine/Cargo.toml && \
+    sed -i 's|path = "../velocity-workflow-engine"|path = "/app/velocity-workflow-engine"|g' /app/velocity-server-bootstrap/Cargo.toml && \
+    sed -i 's|path = "../velocity-workflow-core"|path = "/app/velocity-workflow-core"|g' /app/velocity-server-bootstrap/Cargo.toml && \
+    sed -i 's|path = "../velocity-nmcp-protocol"|path = "/app/velocity-nmcp-protocol"|g' /app/velocity-server-bootstrap/Cargo.toml
+
+WORKDIR /app/velocity-workflow-server
+RUN cargo build --release --bin velocity-server
+
+# ─── Runtime ──────────────────────────────────────────────────────────────────
+FROM debian:bookworm-slim AS runtime
+
+# Patch base OS CVEs and install runtime deps
+RUN apt-get update && apt-get upgrade -y && apt-get install -y ca-certificates curl && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /app/velocity-workflow-server/target/release/velocity-server /usr/local/bin/velocity-server
+
+RUN mkdir -p /var/lib/velocity
+
+EXPOSE 7234/udp 8095
+
+HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
+  CMD curl -f http://localhost:8095/health || exit 1
+
+
+# Create non-root user for container security
+RUN groupadd -r velocity && useradd -r -g velocity -m -s /bin/false velocity && \
+    mkdir -p /var/lib/velocity && chown velocity:velocity /var/lib/velocity
+
+USER velocity
+
+ENTRYPOINT ["velocity-server"]
+CMD ["--ip", "0.0.0.0", "--vctp-port", "7234", "--health-bind", "0.0.0.0:8095", "--wal-path", "/var/lib/velocity/vctp.wal"]

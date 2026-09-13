@@ -2,10 +2,10 @@
 
 > Docker, Kubernetes, and configuration quick reference. For the complete deployment walkthrough including local development, scaling, and disaster recovery, see the [Deployment Guide](deployment_guide.md). Related operational documentation:
 > - [Operations Runbooks](ops-runbooks.md) — Incident response procedures (15 runbooks)
-> - [Security Audit Checklist](security-audit-checklist.md) — 65-point pre-go-live security review
+> - [Security Audit Checklist](security-audit-checklist.md) — 66-point pre-go-live security review
 > - [OTLP Tracing Guide](otlp-tracing-guide.md) — Distributed tracing configuration
-> - [WAL Backup Script](../deploy/scripts/wal-backup.sh) — Encrypted WAL backup with S3 support
-> - [Production Load Test](../deploy/scripts/vctp-prod-loadtest.sh) — Kubernetes-native VCTP load test
+> - [WAL Backup Script](../infra/deploy/scripts/wal-backup.sh) — Encrypted WAL backup with S3 support
+> - [Production Load Test](../infra/deploy/scripts/vctp-prod-loadtest.sh) — Kubernetes-native VCTP load test
 
 ---
 
@@ -25,11 +25,12 @@
 
 | Option | Best For | Complexity | External Dependencies |
 |--------|----------|------------|-----------------------|
-| **Binary** | Development, testing | Low | None |
+| **Velocity Server** (VCTP/WAL) | Temporal migration; maximum gRPC performance | Medium | None |
+| **Velocity Binary** (NMCP/shmem+WS) | Restate migration; lightweight HTTP REST | Low | None |
+| **Velocity Embedded** (PostgreSQL) | DBOS migration; embedded durability | Medium | PostgreSQL 16+ |
 | **Docker** | Staging, small production | Medium | Docker |
 | **Docker Compose** | Full stack local dev | Medium | Docker Compose |
 | **Kubernetes + Helm** | Production, multi-region | High | K8s cluster |
-| **Embedded** | In-process (no server) | Low | None |
 
 ---
 
@@ -61,8 +62,9 @@ services:
   velocity-server:
     build: .
     ports:
-      - "7234:7234"   # gRPC
-      - "7233:7233"   # HTTP API
+      - "50051:50051"   # gRPC
+      - "50052:50052"   # gRPC + TLS
+      - "5000:5000"     # HTTP API
     environment:
       - VELOCITY_LOG_LEVEL=info
       - VELOCITY_DATA_DIR=/data
@@ -70,7 +72,7 @@ services:
     volumes:
       - velocity-data:/data
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:7233/health"]
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
       interval: 10s
       timeout: 5s
       retries: 3
@@ -80,7 +82,7 @@ services:
     environment:
       POSTGRES_DB: velocity
       POSTGRES_USER: velocity
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-velocity}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
     volumes:
       - postgres-data:/var/lib/postgresql/data
 
@@ -92,23 +94,24 @@ volumes:
 ### Custom Docker Image
 
 ```dockerfile
-FROM rust:1.82 AS engine-builder
+FROM rust:1.88-slim-bookworm AS builder
 WORKDIR /build
-COPY velocity-workflow-core/ .
-RUN cargo build --release
+COPY shared/velocity-workflow-core/ shared/velocity-workflow-core/
+COPY shared/velocity-workflow-engine/ shared/velocity-workflow-engine/
+COPY server/server/velocity-workflow-server/ server/server/velocity-workflow-server/
+COPY Cargo.toml Cargo.lock ./
+RUN cargo build --release -p velocity-workflow-server
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0-preview AS server-builder
-WORKDIR /build
-COPY src/ src/
-COPY --from=engine-builder /build/target/release/*.so /usr/lib/
-RUN dotnet publish src/Velocity.Workflow.Server -c Release -o /app
-
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-preview
-WORKDIR /app
-COPY --from=server-builder /app .
-EXPOSE 7234 7233
-ENTRYPOINT ["dotnet", "Velocity.Workflow.Server.dll"]
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN useradd -r -s /bin/false velocity
+COPY --from=builder /build/target/release/velocity-server /usr/local/bin/
+USER velocity
+EXPOSE 50051 50052 5000
+ENTRYPOINT ["velocity-server"]
 ```
+
+> **Note:** The .NET server Dockerfile at [`server/docker/Dockerfile`](../server/docker/Dockerfile) builds a multi-stage image: Stage 1 compiles the Rust engine shared libraries, Stage 2 publishes the .NET gRPC/HTTP wrapper server, and Stage 3 produces a minimal runtime image containing both the Rust engine and the .NET server.
 
 ---
 
@@ -117,7 +120,7 @@ ENTRYPOINT ["dotnet", "Velocity.Workflow.Server.dll"]
 ### Helm Chart Structure
 
 ```
-deploy/helm/velocity-workflow/
+infra/deploy/helm/velocity/
 ├── Chart.yaml
 ├── values.yaml
 ├── templates/
@@ -151,7 +154,7 @@ helm install velocity velocity/velocity-workflow \
 replicaCount: 3
 
 image:
-  repository: ghcr.io/velocity-workflow/server
+  repository: velocity-server
   tag: "latest"
   pullPolicy: IfNotPresent
 
@@ -176,8 +179,8 @@ autoscaling:
 
 service:
   type: ClusterIP
-  grpcPort: 7234
-  httpPort: 7233
+  grpcPort: 50051
+  httpPort: 5000
 
 config:
   logLevel: "info"
@@ -199,7 +202,7 @@ kubectl get pods -n velocity
 kubectl logs -n velocity deployment/velocity-workflow --tail=100
 
 # Port-forward for local testing
-kubectl port-forward -n velocity svc/velocity-workflow 7234:7234
+kubectl port-forward -n velocity-system svc/velocity-workflow 50051:50051
 ```
 
 ---
@@ -212,8 +215,8 @@ kubectl port-forward -n velocity svc/velocity-workflow 7234:7234
 |----------|---------|-------------|
 | `VELOCITY_LOG_LEVEL` | `info` | Log level: `trace`, `debug`, `info`, `warn`, `error` |
 | `VELOCITY_DATA_DIR` | `./data` | Directory for slab files and WAL segments |
-| `VELOCITY_GRPC_PORT` | `7234` | gRPC server listen port |
-| `VELOCITY_HTTP_PORT` | `7233` | HTTP API listen port |
+| `VELOCITY_GRPC_PORT` | `7234` | gRPC server listen port (Rust server) |
+| `VELOCITY_HTTP_PORT` | `7233` | HTTP API listen port (Rust server) |
 | `VELOCITY_MAX_WORKFLOWS` | `100000` | Maximum concurrent workflow instances |
 | `VELOCITY_SLAB_SIZE` | `4096` | Default slab size in bytes |
 | `VELOCITY_WAL_SYNC_POLICY` | `batch` | WAL sync: `every`, `batch`, `timed` |
@@ -224,6 +227,8 @@ kubectl port-forward -n velocity svc/velocity-workflow 7234:7234
 | `VELOCITY_TLS_ENABLED` | `false` | Enable TLS for gRPC transport |
 | `VELOCITY_TLS_CERT_PATH` | — | Path to TLS certificate file |
 | `VELOCITY_TLS_KEY_PATH` | — | Path to TLS private key file |
+
+> **Note:** `VELOCITY_GRPC_PORT` and `VELOCITY_HTTP_PORT` apply to the **Rust server** (VCTP/WAL flavor, default ports 7233/7234). The **.NET server** uses `ASPNETCORE_URLS` for HTTP port binding and `GRPC__PORT` for gRPC (default ports 5000/50051/50052).
 
 ### Configuration File
 
@@ -295,6 +300,8 @@ key_path = "/etc/velocity/tls/key.pem"
 
 ### Data
 
+- [ ] Production durability mode enabled (strict fsync enforced)
+- [ ] All WAL/fsync errors propagated (no silent drops)
 - [ ] WAL sync policy set to `batch` or `every` (not `timed`)
 - [ ] Backup schedule configured (slab files + WAL)
 - [ ] Retention policy defined for completed workflows
@@ -307,7 +314,7 @@ key_path = "/etc/velocity/tls/key.pem"
 
 ### Prometheus Metrics
 
-The server exposes Prometheus metrics at `http://localhost:7233/metrics`:
+The server exposes Prometheus metrics at `http://localhost:5000/metrics` (or `http://localhost:7233/metrics` for the Rust server):
 
 ```
 # Workflow metrics
@@ -333,11 +340,11 @@ velocity_wal_segments              # Current WAL segment count
 
 ### Grafana Dashboard
 
-Import the pre-built dashboard from `deploy/grafana/velocity-workflow.json`:
+Import the pre-built dashboard from `infra/deploy/grafana/velocity-workflow.json`:
 
 ```bash
 # Via Grafana UI
-Dashboards → Import → Upload JSON file → deploy/grafana/velocity-workflow.json
+Dashboards → Import → Upload JSON file → infra/deploy/grafana/velocity-workflow.json
 ```
 
 ### Alerting Rules
@@ -400,20 +407,20 @@ For production, use the comprehensive WAL backup script with encryption and veri
 
 ```bash
 # Encrypted backup with integrity verification
-./deploy/scripts/wal-backup.sh \
+./infra/deploy/scripts/wal-backup.sh \
   --wal-dir /data/velocity/wal \
   --backup-dir /backups/velocity/wal \
   --encrypt --gpg-key VELOCITY-PROD-KEY \
   --verify --retention 30
 
 # Include slab files for full state backup
-./deploy/scripts/wal-backup.sh --include-slabs --encrypt --gpg-key VELOCITY-PROD-KEY --verify
+./infra/deploy/scripts/wal-backup.sh --include-slabs --encrypt --gpg-key VELOCITY-PROD-KEY --verify
 
 # Upload to S3 for disaster recovery
-VELOCITY_S3_BUCKET=velocity-backups ./deploy/scripts/wal-backup.sh --encrypt --gpg-key VELOCITY-PROD-KEY --verify
+VELOCITY_S3_BUCKET=velocity-backups ./infra/deploy/scripts/wal-backup.sh --encrypt --gpg-key VELOCITY-PROD-KEY --verify
 ```
 
-The backup script (`deploy/scripts/wal-backup.sh`) provides:
+The backup script (`infra/deploy/scripts/wal-backup.sh`) provides:
 - **Crash-consistent snapshots** — WAL is append-only, safe to copy while server runs
 - **SHA-256 integrity checksums** — every backup includes a CHECKSUMS file
 - **AES-256-GPG encryption** — protects data at rest in backup storage
@@ -428,7 +435,7 @@ pg_dump -U velocity velocity > velocity-db-$(date +%Y%m%d).sql
 
 ### Automated Backup Script
 
-The Helm backup CronJob (`deploy/helm/velocity/templates/backup-cronjob.yaml`) runs both WAL and PostgreSQL backups:
+The Helm backup CronJob (`infra/deploy/helm/velocity/templates/backup-cronjob.yaml`) runs both WAL and PostgreSQL backups:
 
 ```bash
 # Enable in Helm values
@@ -441,7 +448,7 @@ backup:
     size: 50Gi
 
 # Deploy
-helm upgrade velocity ./deploy/helm/velocity --set backup.enabled=true -n velocity-system
+helm upgrade velocity ./infra/deploy/helm/velocity --set backup.enabled=true -n velocity-system
 ```
 
 For standalone or bare-metal deployments, use the cron-based script:
@@ -476,7 +483,7 @@ echo "Backup completed: $BACKUP_DIR"
 4. **Replay WAL**: The server automatically replays unflushed WAL entries on startup
 5. **Verify Merkle roots**: Server validates slab integrity via SHA-256 Merkle proofs
 6. **Start the server**: `systemctl start velocity-server`
-7. **Verify health**: `curl http://localhost:7233/health`
+7. **Verify health**: `curl http://localhost:5000/health` (or `http://localhost:7233/health` for the Rust server)
 
 ### Point-in-Time Recovery
 

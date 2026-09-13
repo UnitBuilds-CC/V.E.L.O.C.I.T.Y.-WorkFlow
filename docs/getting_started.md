@@ -40,54 +40,15 @@ VELOCITY-WorkFlow ships in three flavors. Choose the one that matches your use c
 
 | Flavor | Protocol | Best For | Quick Start |
 |--------|----------|----------|-------------|
-| **Velocity Classic** | gRPC | Temporal migration; full-featured | `cargo run -p velocity-dev-server -- --grpc-port 7234` |
-| **Velocity Runtime** | HTTP/JSON | Lightweight; serverless; Restate migration | `cargo run -p velocity-dev-server -- --port 7233` |
-| **Velocity Embedded** | HTTP + Postgres | DBOS migration; embedded durability | `cargo run -p velocity-dev-server -- --embedded-mode` |
+| **Velocity Server** | VCTP (UDP) + WAL | Temporal migration; maximum performance | `make run` |
+| **Velocity Binary** | HTTP/JSON + NMCP/shmem+WS | Restate migration; lightweight; no external DB | `make run` |
+| **Velocity Embedded** | HTTP + Postgres | DBOS migration; embedded durability | `make run-embedded` |
 
-### Flavor 1: Velocity Classic (gRPC)
-
-The gRPC flavor provides a full Temporal-compatible API. Connect any Temporal SDK directly.
+All flavors start on `localhost:7233` (HTTP) and `localhost:7234` (gRPC). For Embedded, start PostgreSQL first:
 
 ```bash
-# Start the server
-cargo run --release -p velocity-dev-server -- --grpc-port 7234
-
-# In another terminal, start a workflow via gRPC
-# (Use any Temporal SDK pointing to localhost:7234)
-```
-
-### Flavor 2: Velocity Runtime (HTTP)
-
-The HTTP flavor provides a REST API for lightweight workflow management.
-
-```bash
-# Start the server
-cargo run --release -p velocity-dev-server -- --port 7233
-
-# Start a workflow via HTTP
-curl -X POST http://localhost:7233/api/v1/namespaces/default/workflows \
-  -H "Content-Type: application/json" \
-  -d '{"workflow_type": "greeting", "task_queue": "greetings", "input": {"name": "World"}}'
-
-# Check health
-curl http://localhost:7233/health
-```
-
-### Flavor 3: Velocity Embedded (Postgres)
-
-The Embedded flavor uses PostgreSQL for persistence, compatible with DBOS.
-
-```bash
-# Start PostgreSQL
 docker run -d --name velocity-pg -p 5432:5432 -e POSTGRES_PASSWORD=velocity postgres:16
-
-# Start the server in embedded mode
-cargo run --release -p velocity-dev-server -- --embedded-mode --port 7233
-
-# Start a workflow
-curl -X POST http://localhost:7233/api/v1/namespaces/default/workflows \
-  -H "Content-Type: application/json" \
-  -d '{"workflow_type": "greeting", "task_queue": "greetings"}'
+make run-embedded
 ```
 
 ---
@@ -108,8 +69,8 @@ curl -X POST http://localhost:7233/api/v1/namespaces/default/workflows \
 - **Go** 1.21+
 - **Java** 17+
 - **Rust** 1.82+
-- **PHP** 8.2+
-- **Ruby** 3.2+
+- **PHP** 8.1+
+- **Ruby** 3.1+
 
 ---
 
@@ -121,65 +82,51 @@ curl -X POST http://localhost:7233/api/v1/namespaces/default/workflows \
 git clone https://github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow.git
 cd VELOCITY-WorkFlow
 
-# Build the Rust core engine
-cd velocity-workflow-core && cargo build --release && cd ..
+# Build everything (Rust core + server)
+make install
 
-# Build and start the server
-cd src/Velocity.Workflow.Server
-dotnet run
+# Start the dev server (HTTP :7233, gRPC :7234)
+make run
+
+# Or build just the Rust engine core (for embedded/serverless)
+make build
 ```
 
-The server starts on `localhost:7234` (gRPC) and `localhost:7233` (HTTP API).
+The server starts on `localhost:7233` (HTTP API) and `localhost:7234` (VCTP/UDP when enabled).
 
 ### 2. Install Your Language SDK
 
 **Python:**
 ```bash
-cd sdk/python
-pip install -r requirements.txt
-```
-
-**TypeScript:**
-```bash
-cd sdk/typescript
-npm install
+pip install velocity-workflow
 ```
 
 **Go:**
 ```bash
-cd sdk/go
-go mod download
+go get github.com/UnitBuilds-CC/velocity-workflow/shared/sdk/go
+```
+
+**TypeScript:**
+```bash
+npm install @velocity-workflow/sdk
 ```
 
 **Java:**
-```bash
-cd sdk/java
-./gradlew build
+```groovy
+implementation 'io.velocity:velocity-workflow:0.1.0'
 ```
 
-**Rust:**
-```bash
-cd sdk/rust
-cargo build
-```
-
-**PHP:**
-```bash
-cd sdk/php
-composer install
-```
-
-**Ruby:**
-```bash
-cd sdk/ruby
-bundle install
-```
+> **Building SDKs from source:** Use `make sdk-all` to build all SDKs, or individually:
+> `make sdk-python`, `make sdk-go`, `make sdk-ts`, `make sdk-java`
 
 ### 3. Docker (Alternative)
 
 ```bash
-# Start the full stack with Docker Compose
-docker compose up -d
+# Build Docker images (uses docker/build.sh)
+make docker
+
+# Start the full stack
+make docker-run
 
 # Verify the server is running
 curl http://localhost:7233/health
@@ -189,14 +136,74 @@ curl http://localhost:7233/health
 
 ## Quick Start: Your First Workflow
 
-### Step 1: Define a Workflow (TypeScript)
+### Step 1: Define a Workflow (Python)
+
+```python
+from velocity import workflow, signal, query
+
+@workflow()
+class GreetingWorkflow:
+    def __init__(self, name: str):
+        self.name = name
+        self.status = "initialized"
+
+    async def run(self) -> str:
+        self.status = "generating"
+        greeting = await self.generate_greeting()
+        self.status = "notifying"
+        await self.send_notification(greeting)
+        self.status = "completed"
+        return greeting
+
+    async def generate_greeting(self) -> str:
+        return f"Hello, {self.name}! Welcome to VELOCITY-WorkFlow."
+
+    async def send_notification(self, message: str) -> None:
+        print(f"[notification] {message}")
+
+    @signal
+    def confirm_payment(self, amount: float) -> None:
+        print(f"Payment confirmed: ${amount}")
+
+    @query
+    def get_status(self) -> str:
+        return self.status
+```
+
+### Step 2: Start a Worker
+
+```python
+from velocity import Worker
+
+worker = Worker("localhost:7234")
+worker.register(GreetingWorkflow, task_queue="greetings")
+worker.start()
+print("Worker is polling for tasks...")
+```
+
+### Step 3: Start a Workflow Execution
+
+```python
+from velocity import Client
+
+client = Client("localhost:7234")
+handle = client.start_workflow(
+    GreetingWorkflow,
+    args=["World"],
+    task_queue="greetings",
+)
+result = handle.result()
+print(f"Result: {result}")
+# Output: Result: Hello, World! Welcome to VELOCITY-WorkFlow.
+```
+
+### TypeScript Equivalent
 
 ```typescript
-import { Durable } from '@velocity/core';
+import { Durable, VelocityClient } from '@velocity-workflow/sdk';
 
 @Durable()
 export async function greetingWorkflow(name: string): Promise<string> {
-  // This code is durable — it survives crashes and restarts
   const greeting = await generateGreeting(name);
   await sendNotification(greeting);
   return greeting;
@@ -209,97 +216,40 @@ async function generateGreeting(name: string): Promise<string> {
 async function sendNotification(message: string): Promise<void> {
   console.log(`[notification] ${message}`);
 }
-```
 
-### Step 2: Start a Worker
-
-```typescript
-import { VelocityClient } from '@velocity/core';
-
+// Start a worker and execute
 const client = new VelocityClient('localhost:7234');
-
-// Register the worker on a task queue
 const worker = await client.createWorker({
   taskQueue: 'greetings',
   workflows: [greetingWorkflow],
 });
-
 await worker.start();
-console.log('Worker is polling for tasks...');
-```
 
-### Step 3: Start a Workflow Execution
-
-```typescript
-// From any client process
 const handle = await client.startWorkflow('greetingWorkflow', {
   taskQueue: 'greetings',
   args: ['World'],
 });
-
-const result = await handle.result();
-console.log(`Result: ${result}`);
-// Output: Result: Hello, World! Welcome to VELOCITY-WorkFlow.
-```
-
-### Python Equivalent
-
-```python
-from velocity_sdk import VelocityClient
-
-client = VelocityClient("localhost:7234")
-
-# Start a workflow
-handle = client.start_workflow(
-    workflow_type="greeting-workflow",
-    namespace="default",
-    task_queue="greetings",
-    total_steps=2,
-    input_data=b'{"name": "World"}',
-)
-
-print(f"Workflow started: key={handle.workflow_key}")
-
-# Poll until completion
-result = client.wait_for_completion(handle.workflow_key)
-print(f"Result: {result}")
+console.log(`Result: ${await handle.result()}`);
 ```
 
 ---
 
 ## Running a Worker
 
-Workers poll the server for tasks and execute workflow / activity logic. Every SDK follows the same pattern:
-
-1. **Connect** to the VELOCITY-WorkFlow server
-2. **Register** workflow and activity handlers on a task queue
-3. **Poll** for tasks in a loop
-4. **Execute** the task handler
-5. **Complete** or **fail** the task
-
 See the `examples/simple_worker` file in your SDK directory for a complete working example.
 
 ```bash
 # Python
-python sdk/python/examples/simple_worker.py
-
-# TypeScript
-npx ts-node sdk/typescript/examples/simple-worker.ts
+python shared/sdk/python/examples/simple_worker.py
 
 # Go
-go run sdk/go/examples/simple_worker.go
+cd shared/sdk/go && go run examples/simple_worker.go
+
+# TypeScript
+cd shared/sdk/typescript && npx ts-node examples/simple-worker.ts
 
 # Java
-cd sdk/java && ./gradlew run -PmainClass=io.velocity.examples.SimpleWorker
-
-# Rust
-cd sdk/rust && cargo run --example simple_worker
-
-# PHP
-php sdk/php/examples/simple_worker.php
-
-# Ruby
-ruby sdk/ruby/examples/simple_worker.rb
+cd shared/sdk/java && ./gradlew run -PmainClass=io.velocity.examples.SimpleWorker
 ```
 
 ---
@@ -308,25 +258,42 @@ ruby sdk/ruby/examples/simple_worker.rb
 
 ### Signals (External Events)
 
-Signals inject external events into a running workflow:
+Signals inject external events into a running workflow. Define them with the `@signal` decorator:
 
 ```python
-# Send a signal to a running workflow
-client.signal_workflow(
-    workflow_key,
-    "payment-confirmed",
-    b'{"amount": 99.99}',
-)
+# On the workflow class
+@workflow()
+class OrderWorkflow:
+    def __init__(self):
+        self.paid = False
+
+    async def run(self) -> str:
+        await self.wait_for_payment()  # blocks until signal received
+        return "order-fulfilled"
+
+    @signal
+    def confirm_payment(self, amount: float) -> None:
+        self.paid = True
+        print(f"Payment confirmed: ${amount}")
+
+# From the client
+handle = client.start_workflow(OrderWorkflow, task_queue="orders")
+handle.signal("confirm_payment", 99.99)
 ```
 
 ### Queries (Read-Only State)
 
-Queries read workflow state without modifying it:
+Queries read workflow state without modifying it. Define them with the `@query` decorator:
 
 ```python
-# Query the current state of a workflow
-state = client.query_workflow(workflow_key, "get-status")
-print(f"Current state: {state}")
+# On the workflow class
+@query
+def get_status(self) -> str:
+    return self.status
+
+# From the client
+status = handle.query("get_status")
+print(f"Current state: {status}")
 ```
 
 ---
@@ -347,10 +314,11 @@ Now that you have a running workflow, explore the deeper topics:
 
 ### Example Gallery
 
-Each SDK ships with ready-to-run examples:
+Each SDK ships with ready-to-run examples in `shared/sdk/{lang}/examples/`:
 
-- `basic_workflow` — Start, signal, query, and complete a workflow
+- `basic_workflow` — Start, signal, query, and complete a workflow using `@workflow` decorators
 - `simple_worker` — Worker registration, polling, and task execution
+- `order_workflow` — Full order processing with `@signal` and `@query` handlers
 - `saga_pattern` — Distributed transaction with compensating actions
 - `child_workflow` — Parent-child workflow orchestration
 - `cron_schedule` — Recurring workflow execution

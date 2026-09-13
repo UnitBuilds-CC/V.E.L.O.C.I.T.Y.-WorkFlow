@@ -2,11 +2,12 @@
 
 ## Overview
 
-Velocity servers come in two flavors:
-- **velocity-classic-server** (port 8093 health, 8083 WebSocket)
-- **velocity-embedded-server** (port 8094 health, 8084 WebSocket)
+Velocity servers come in three flavors:
+- **velocity-server** (VCTP/WAL) — Port 7234 gRPC, VCTP zero-copy UDP transport. Full Temporal-compatible API.
+- **velocity-classic-server** (port 8093 health, 8083 WebSocket) — NMCP/shmem+WS transport. Lightweight HTTP REST API.
+- **velocity-embedded-server** (port 8094 health, 8084 WebSocket) — NMCP/shmem+WS transport with PostgreSQL backend.
 
-Both share the same operational interface: health endpoints, metrics, TLS, and graceful shutdown.
+All three share the same operational interface: health endpoints, metrics, TLS, and graceful shutdown. Production mode enforces strict fsync — all WAL/fsync errors are properly propagated to callers.
 
 ---
 
@@ -152,8 +153,8 @@ The server performs a 5-step graceful shutdown on SIGINT/SIGTERM:
 
 1. **Stop accepting** new connections (shmem + WebSocket)
 2. **Drain in-flight** workflows (wait up to 30s for completion)
-3. **Flush WAL** — fsync all pending records to disk
-4. **Flush PG** — wait for all pending PostgreSQL writes
+3. **Flush WAL** — fsync all pending records to disk (strict mode: errors propagated, not swallowed)
+4. **Flush PG** — wait for all pending PostgreSQL writes (embedded flavor)
 5. **Shutdown engine** — stop task queue and timer engine
 
 Set `terminationGracePeriodSeconds: 60` in K8s to allow time for drain.
@@ -182,10 +183,18 @@ curl -s http://localhost:8093/metrics | grep velocity_pg_connected
 ### WAL Rotation
 WAL files rotate automatically when they exceed `--wal-max-size` (default 64MB). Rotated files are named `{wal_path}.1`, `{wal_path}.2`, etc.
 
+### WAL/fsync Errors
+
+In **Production** durability mode, all WAL append and `fsync()` errors are propagated to callers — nothing is silently dropped. If you see WAL errors in logs:
+- Check disk space: `df -h /data/velocity/`
+- Check disk health: `smartctl -a /dev/sdX`
+- Check file permissions: `ls -la velocity*.wal`
+- The server will return errors to clients rather than lose data
+
 ### Recovery
 On startup, the engine replays the WAL to restore state:
 ```
-Velocity Classic Server (NMCP transport, Rust + WAL)
+Velocity Binary (NMCP transport, Rust + WAL)
 WAL: velocity-classic.wal
   Recovered 1,234 WAL records, 56 workflows
 ```

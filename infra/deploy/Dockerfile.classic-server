@@ -1,0 +1,73 @@
+FROM rust:1.88-slim-bookworm AS builder
+
+RUN apt-get update && apt-get install -y build-essential pkg-config libssl-dev && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Copy core (dependency of engine)
+COPY shared/velocity-workflow-core/ /app/velocity-workflow-core/
+
+# Copy engine (dependency of classic and classic-server)
+COPY shared/velocity-workflow-engine/ /app/velocity-workflow-engine/
+
+# Copy migrations (needed by engine include_str!)
+# include_str!("../../../infra/migrations/...") resolves from /app/velocity-workflow-engine/src/
+# so we need /infra/migrations/ in the container
+COPY infra/migrations/ /infra/migrations/
+
+# Copy NMCP protocol (dependency of bootstrap)
+COPY shared/velocity-nmcp-protocol/ /app/velocity-nmcp-protocol/
+
+# Copy server bootstrap (dependency of classic-server)
+COPY shared/velocity-server-bootstrap/ /app/velocity-server-bootstrap/
+
+# Copy classic library (dependency of classic-server)
+COPY binary/server/classic/ /app/velocity-classic/
+
+# Copy classic server source
+COPY binary/server/classic-server/ /app/velocity-classic-server/
+
+# Fix paths for container layout
+# velocity-classic-server depends on: ../../../shared/velocity-workflow-engine, ../classic, ../../../shared/velocity-server-bootstrap
+# velocity-classic depends on: ../../../shared/velocity-workflow-engine, ../../../shared/velocity-workflow-core, ../../../shared/velocity-nmcp-protocol
+# velocity-server-bootstrap depends on: ../velocity-workflow-engine, ../velocity-workflow-core, ../velocity-nmcp-protocol
+# velocity-workflow-engine depends on: ../velocity-workflow-core
+RUN sed -i 's|path = "../../../shared/velocity-workflow-engine"|path = "/app/velocity-workflow-engine"|g' /app/velocity-classic-server/Cargo.toml && \
+    sed -i 's|path = "../classic"|path = "/app/velocity-classic"|g' /app/velocity-classic-server/Cargo.toml && \
+    sed -i 's|path = "../../../shared/velocity-server-bootstrap"|path = "/app/velocity-server-bootstrap"|g' /app/velocity-classic-server/Cargo.toml && \
+    sed -i 's|path = "../../../shared/velocity-workflow-engine"|path = "/app/velocity-workflow-engine"|g' /app/velocity-classic/Cargo.toml && \
+    sed -i 's|path = "../../../shared/velocity-workflow-core"|path = "/app/velocity-workflow-core"|g' /app/velocity-classic/Cargo.toml && \
+    sed -i 's|path = "../../../shared/velocity-nmcp-protocol"|path = "/app/velocity-nmcp-protocol"|g' /app/velocity-classic/Cargo.toml && \
+    sed -i 's|path = "../velocity-workflow-core"|path = "/app/velocity-workflow-core"|g' /app/velocity-workflow-engine/Cargo.toml && \
+    sed -i 's|path = "../velocity-workflow-engine"|path = "/app/velocity-workflow-engine"|g' /app/velocity-server-bootstrap/Cargo.toml && \
+    sed -i 's|path = "../velocity-workflow-core"|path = "/app/velocity-workflow-core"|g' /app/velocity-server-bootstrap/Cargo.toml && \
+    sed -i 's|path = "../velocity-nmcp-protocol"|path = "/app/velocity-nmcp-protocol"|g' /app/velocity-server-bootstrap/Cargo.toml
+
+WORKDIR /app/velocity-classic-server
+RUN cargo build --release --bin velocity-classic-server
+
+# ─── Runtime ──────────────────────────────────────────────────────────────────
+FROM debian:bookworm-slim AS runtime
+
+# Patch base OS CVEs and install runtime deps
+RUN apt-get update && apt-get upgrade -y && apt-get install -y ca-certificates curl && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /app/velocity-classic-server/target/release/velocity-classic-server /usr/local/bin/velocity-classic-server
+
+# Shmem path inside container
+RUN mkdir -p /tmp/velocity /var/lib/velocity
+
+EXPOSE 8083 8093
+
+HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
+  CMD curl -f http://localhost:8093/health || exit 1
+
+
+# Create non-root user for container security
+RUN groupadd -r velocity && useradd -r -g velocity -m -s /bin/false velocity && \
+    mkdir -p /var/lib/velocity && chown velocity:velocity /var/lib/velocity
+
+USER velocity
+
+ENTRYPOINT ["velocity-classic-server"]
+CMD ["--ws-bind", "0.0.0.0:8083", "--shmem-path", "/tmp/velocity/classic.nmcp", "--health-bind", "0.0.0.0:8093", "--wal-path", "/var/lib/velocity/classic.wal"]

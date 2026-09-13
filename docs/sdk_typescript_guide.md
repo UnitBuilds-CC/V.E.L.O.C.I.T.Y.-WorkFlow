@@ -25,9 +25,9 @@
 
 ## Overview
 
-The VELOCITY TypeScript SDK provides a natural, async/await-first API for defining and executing durable workflows. It connects to the VELOCITY-WorkFlow server via gRPC (Velocity Classic) or HTTP (Velocity Runtime).
+The VELOCITY TypeScript SDK provides a natural, async/await-first API for defining and executing durable workflows. It connects to the VELOCITY-WorkFlow server via VCTP (Velocity Server) or HTTP (Velocity Binary).
 
-**Package location:** `velocity-sdk-typescript/`
+**Package location:** `server/sdk-typescript/`
 
 ### Key Concepts
 
@@ -47,11 +47,11 @@ The VELOCITY TypeScript SDK provides a natural, async/await-first API for defini
 
 ```bash
 # From the SDK directory
-cd velocity-sdk-typescript
+cd server/sdk-typescript
 npm install
 
 # Or add to your project
-npm install velocity-sdk-typescript
+npm install @velocity-workflow/sdk
 ```
 
 ### Prerequisites
@@ -67,14 +67,14 @@ npm install velocity-sdk-typescript
 ## Connecting to the Server
 
 ```typescript
-import { Client, Connection } from 'velocity-sdk-typescript';
+import { Client, Connection } from '@velocity-workflow/sdk';
 
-// Default connection (localhost:7233)
+// Default connection (localhost:7234)
 const client = new Client();
 
 // Custom connection
 const client = new Client({
-  connection: { address: 'my-server:7233' },
+  connection: { address: 'my-server:7234' },
   namespace: 'default',
 });
 
@@ -86,7 +86,7 @@ client.close();
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `address` | `localhost:7233` | Server address (host:port) |
+| `address` | `localhost:7234` | Server address (host:port) |
 | `namespace` | `default` | Default namespace for workflows |
 
 ---
@@ -96,7 +96,7 @@ client.close();
 Workflows are durable functions that survive crashes. They must be deterministic — no direct I/O, random numbers, or time calls. Use activities for non-deterministic operations.
 
 ```typescript
-import { WorkflowContext, WorkflowHelpers } from 'velocity-sdk-typescript';
+import { WorkflowContext, WorkflowHelpers } from '@velocity-workflow/sdk';
 
 // Define a workflow function
 async function greetingWorkflow(ctx: WorkflowContext, input: { name: string }): Promise<string> {
@@ -149,7 +149,7 @@ console.log(`Running workflow: ${info.workflowId}`);
 Activities are non-deterministic functions that perform I/O. They run on workers and are retried on failure.
 
 ```typescript
-import { ActivityContext } from 'velocity-sdk-typescript';
+import { ActivityContext } from '@velocity-workflow/sdk';
 
 // Define an activity
 async function generateGreeting(ctx: ActivityContext, name: string): Promise<string> {
@@ -235,7 +235,7 @@ await client.cancel('order-12345');
 Workers poll the server for tasks and execute workflow/activity logic.
 
 ```typescript
-import { Worker } from 'velocity-sdk-typescript';
+import { Worker } from '@velocity-workflow/sdk';
 
 const worker = new Worker({
   taskQueue: 'greetings',
@@ -261,7 +261,7 @@ await worker.stop();
 | `taskQueue` | Yes | Queue to poll for tasks |
 | `workflows` | No | Map of workflow name → function |
 | `activities` | No | Map of activity name → function |
-| `connection` | No | Connection options (defaults to localhost:7233) |
+| `connection` | No | Connection options (defaults to localhost:7234) |
 | `namespace` | No | Namespace (defaults to `default`) |
 
 ### Worker Lifecycle
@@ -467,7 +467,7 @@ const batchClient = client.getBatchOperationClient();
 Implement distributed transactions with compensating actions:
 
 ```typescript
-import { Saga } from 'velocity-sdk-typescript';
+import { Saga } from '@velocity-workflow/sdk';
 
 const saga = new Saga();
 
@@ -491,7 +491,7 @@ await saga.execute();
 ### Local Execution (No Server Required)
 
 ```typescript
-import { Worker } from 'velocity-sdk-typescript';
+import { Worker } from '@velocity-workflow/sdk';
 
 const worker = new Worker({
   taskQueue: 'test-queue',
@@ -516,7 +516,7 @@ console.log(`Test result: ${result}`);
 A complete working example with worker and client:
 
 ```typescript
-import { Client, Worker, WorkflowContext, WorkflowHelpers, ActivityContext } from 'velocity-sdk-typescript';
+import { Client, Worker, WorkflowContext, WorkflowHelpers, ActivityContext } from '@velocity-workflow/sdk';
 
 // ─── Activities ──────────────────────────────────────────────────────────────
 
@@ -581,7 +581,7 @@ async function startWorker() {
 // ─── Client ──────────────────────────────────────────────────────────────────
 
 async function startOrder() {
-  const client = new Client({ connection: { address: 'localhost:7233' } });
+  const client = new Client({ connection: { address: 'localhost:7234' } });
 
   const result = await client.execute({
     workflowId: `order-${Date.now()}`,

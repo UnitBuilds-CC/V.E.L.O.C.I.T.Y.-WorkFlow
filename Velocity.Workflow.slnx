@@ -1,18 +1,18 @@
 <Solution>
-  <Folder Name="/benchmarks/">
-    <Project Path="benchmarks/Velocity.Workflow.Benchmarks/Velocity.Workflow.Benchmarks.csproj" />
+  <Folder Name="/server/net/benchmarks/">
+    <Project Path="server/net/benchmarks/Velocity.Workflow.Benchmarks/Velocity.Workflow.Benchmarks.csproj" />
   </Folder>
-  <Folder Name="/src/">
-    <Project Path="src/Velocity.Workflow.Core/Velocity.Workflow.Core.csproj" />
-    <Project Path="src/Velocity.Workflow.Generators/Velocity.Workflow.Generators.csproj" />
-    <Project Path="src/Velocity.Workflow.Server/Velocity.Workflow.Server.csproj" />
+  <Folder Name="/server/net/">
+    <Project Path="server/net/Velocity.Workflow.Core/Velocity.Workflow.Core.csproj" />
+    <Project Path="server/net/Velocity.Workflow.Generators/Velocity.Workflow.Generators.csproj" />
+    <Project Path="server/net/Velocity.Workflow.Server/Velocity.Workflow.Server.csproj" />
   </Folder>
-  <Folder Name="/tests/">
-    <Project Path="tests/temporal2velocity.Tests/temporal2velocity.Tests.csproj" />
-    <Project Path="tests/Velocity.Workflow.Core.Tests/Velocity.Workflow.Core.Tests.csproj" />
-    <Project Path="tests/Velocity.Workflow.Generators.Tests/Velocity.Workflow.Generators.Tests.csproj" />
+  <Folder Name="/server/net/tests/">
+    <Project Path="server/net/tests/temporal2velocity.Tests/temporal2velocity.Tests.csproj" />
+    <Project Path="server/net/tests/Velocity.Workflow.Core.Tests/Velocity.Workflow.Core.Tests.csproj" />
+    <Project Path="server/net/tests/Velocity.Workflow.Generators.Tests/Velocity.Workflow.Generators.Tests.csproj" />
   </Folder>
-  <Folder Name="/tools/">
-    <Project Path="tools/temporal2velocity/temporal2velocity.csproj" />
+  <Folder Name="/infra/tools/">
+    <Project Path="infra/tools/temporal2velocity/temporal2velocity.csproj" />
   </Folder>
 </Solution>

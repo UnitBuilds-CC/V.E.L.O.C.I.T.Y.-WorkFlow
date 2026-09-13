@@ -1,0 +1,36 @@
+# Velocity HTTP Bench Server Dockerfile
+# Real WorkflowEngine + WAL persistence for benchmarking
+
+FROM rust:1.87-slim AS builder
+
+WORKDIR /build
+
+# Install build dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    pkg-config libssl-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy entire workspace
+COPY . .
+
+# Build the velocity-bench-server
+RUN cargo build --release -p velocity-bench-server
+
+# Runtime image
+FROM debian:bookworm-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates curl bc \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY --from=builder /build/target/release/velocity-bench-server /usr/local/bin/velocity-bench-server
+COPY bench/bench-suite/velocity-bench-server/run_bench.sh /app/run_bench.sh
+RUN chmod +x /app/run_bench.sh
+
+EXPOSE 7234
+
+# Run with STRICT durability (per-step fsync)
+ENTRYPOINT ["/usr/local/bin/velocity-bench-server"]
+CMD ["--bind", "0.0.0.0:7234", "--direct-execution", "--sync-steps", "0"]

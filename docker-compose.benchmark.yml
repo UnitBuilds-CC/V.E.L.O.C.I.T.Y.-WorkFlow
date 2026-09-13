@@ -1,0 +1,282 @@
+# =============================================================================
+# Fair Comparison Benchmark — All 6 Engines
+# =============================================================================
+#
+# Velocity variants vs industry counterparts:
+#   1. Velocity Classic (WAL)          vs  Restate (durable journal)
+#   2. Velocity Server (WAL + PG)      vs  Temporal (PG + server)
+#   3. Velocity Embedded (PG)          vs  DBOS (PG)
+#
+# All services get IDENTICAL resource limits: 2 CPU, 2GB RAM
+# All PostgreSQL instances get: 2 CPU, 2GB RAM
+#
+# All services expose the same /bench/* HTTP endpoints:
+#   POST /bench/simple_workflow   — 10 durable steps
+#   POST /bench/signal_storm      — 100 signal processing steps
+#   POST /bench/cold_start        — single durable operation
+#   POST /bench/multi_step        — 100 sequential steps
+#   POST /bench/stateful          — stateful workflow
+#   POST /bench/echo              — echo workflow
+#   POST /bench/payload           — payload workflow
+#
+# Usage:
+#   docker compose -f docker-compose.benchmark.yml up -d
+#   docker compose -f docker-compose.benchmark.yml ps
+#   python bench/bench-suite/run_fair_bench.py
+#   docker compose -f docker-compose.benchmark.yml down -v
+# =============================================================================
+
+services:
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # VELOCITY CLASSIC — WAL persistence (Restate counterpart)
+  # ═══════════════════════════════════════════════════════════════════════════
+  velocity-classic:
+    build:
+      context: .
+      dockerfile: bench/bench-suite/docker/velocity-classic/Dockerfile
+    image: velocity-bench/classic:latest
+    container_name: fair-velocity-classic
+    ports:
+      - "18083:8083"
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2g
+    networks:
+      - bench-net
+    restart: unless-stopped
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # VELOCITY SERVER — WAL persistence (Temporal counterpart)
+  # ═══════════════════════════════════════════════════════════════════════════
+  velocity-server:
+    build:
+      context: .
+      dockerfile: bench/bench-suite/docker/velocity-runtime/Dockerfile
+    image: velocity-bench/runtime:latest
+    container_name: fair-velocity-server
+    ports:
+      - "17234:7234"
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2g
+    networks:
+      - bench-net
+    restart: unless-stopped
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # VELOCITY EMBEDDED — PostgreSQL persistence (DBOS counterpart)
+  # ═══════════════════════════════════════════════════════════════════════════
+  velocity-embedded-postgres:
+    image: postgres:16-alpine
+    container_name: fair-velocity-embedded-postgres
+    environment:
+      POSTGRES_USER: velocity
+      POSTGRES_PASSWORD: velocity_bench
+      POSTGRES_DB: velocity
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2g
+    networks:
+      - bench-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U velocity -d velocity"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  velocity-embedded:
+    build:
+      context: .
+      dockerfile: bench/bench-suite/docker/velocity-embedded/Dockerfile
+    image: velocity-bench/embedded:latest
+    container_name: fair-velocity-embedded
+    ports:
+      - "18082:18082"
+    depends_on:
+      velocity-embedded-postgres:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2g
+    networks:
+      - bench-net
+    restart: unless-stopped
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # DBOS — PostgreSQL + FastAPI (Velocity Embedded counterpart)
+  # ═══════════════════════════════════════════════════════════════════════════
+  dbos-postgres:
+    image: postgres:16-alpine
+    container_name: fair-dbos-postgres
+    environment:
+      POSTGRES_USER: dbos
+      POSTGRES_PASSWORD: dbos_bench
+      POSTGRES_DB: dbos_bench
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2g
+    networks:
+      - bench-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dbos -d dbos_bench"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  dbos-service:
+    build:
+      context: bench
+      dockerfile: bench-suite/docker/dbos/Dockerfile
+    container_name: fair-dbos-service
+    environment:
+      DBOS_DATABASE_URL: postgresql://dbos:dbos_bench@dbos-postgres:5432/dbos_bench
+      DBOS_HTTP_PORT: "8080"
+    ports:
+      - "18081:8080"
+    depends_on:
+      dbos-postgres:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2g
+    networks:
+      - bench-net
+    restart: unless-stopped
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # RESTATE — Server + Node.js service (Velocity Classic counterpart)
+  # ═══════════════════════════════════════════════════════════════════════════
+  restate-server:
+    image: restatedev/restate:latest
+    container_name: fair-restate-server
+    ports:
+      - "18080:8080"
+      - "19070:9070"
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2g
+    networks:
+      - bench-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9070/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  restate-service:
+    build:
+      context: bench
+      dockerfile: bench-suite/docker/restate/Dockerfile
+    container_name: fair-restate-service
+    ports:
+      - "19083:9080"
+    depends_on:
+      restate-server:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2g
+    networks:
+      - bench-net
+    restart: unless-stopped
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # TEMPORAL — Server (PostgreSQL-backed) + Python Worker (Velocity Server counterpart)
+  # ═══════════════════════════════════════════════════════════════════════════
+  temporal-postgres:
+    image: postgres:16-alpine
+    container_name: fair-temporal-postgres
+    environment:
+      POSTGRES_USER: temporal
+      POSTGRES_PASSWORD: temporal_bench
+      POSTGRES_DB: temporal
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2g
+    networks:
+      - bench-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U temporal -d temporal"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  temporal-server:
+    image: temporalio/auto-setup:latest
+    container_name: fair-temporal-server
+    ports:
+      - "17233:7233"
+    environment:
+      DB: postgres12
+      DB_PORT: "5432"
+      POSTGRES_USER: temporal
+      POSTGRES_PWD: temporal_bench
+      POSTGRES_SEEDS: temporal-postgres
+    depends_on:
+      temporal-postgres:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2g
+    networks:
+      - bench-net
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z $$(hostname -i) 7233 || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 30s
+    restart: unless-stopped
+
+  temporal-service:
+    build:
+      context: bench
+      dockerfile: bench-suite/docker/temporal/Dockerfile
+    container_name: fair-temporal-service
+    environment:
+      TEMPORAL_ADDRESS: temporal-server:7233
+      TEMPORAL_NAMESPACE: default
+      TEMPORAL_HTTP_PORT: "8080"
+      TEMPORAL_TASK_QUEUE: bench-queue
+    ports:
+      - "18084:8080"
+    depends_on:
+      temporal-server:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2g
+    networks:
+      - bench-net
+    restart: unless-stopped
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Networks
+# ═══════════════════════════════════════════════════════════════════════════
+networks:
+  bench-net:
+    driver: bridge

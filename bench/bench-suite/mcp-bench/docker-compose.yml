@@ -1,0 +1,53 @@
+# MCP Durable Execution Benchmark - Docker Compose
+# Runs all benchmark configurations in isolated containers
+#
+# Architecture:
+#   - velocity-bench: Rust bench server + Node.js MCP (Velocity engine)
+#   - bench-runner: Python harness + Temporal dev server + Temporal worker + Node.js MCP
+#
+# The bench-runner starts the Temporal dev server and worker internally
+# to avoid cross-container IPv4/IPv6 networking issues.
+#
+# Usage:
+#   docker compose up --build
+#   # Results written to ./results/mcp_bench_docker.json
+
+services:
+  # Velocity bench server (Rust + Node.js MCP)
+  velocity-bench:
+    build:
+      context: ../../..
+      dockerfile: bench/bench-suite/mcp-bench/Dockerfile.velocity
+    ports:
+      - "7234:7234"
+    environment:
+      - RUST_LOG=info
+    volumes:
+      - velocity-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:7234/health || exit 1"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+      start_period: 3s
+
+  # Benchmark runner (Python + Node.js + Temporal dev server + Temporal worker)
+  bench-runner:
+    build:
+      context: ../../..
+      dockerfile: bench/bench-suite/mcp-bench/Dockerfile.bench
+    depends_on:
+      velocity-bench:
+        condition: service_healthy
+    volumes:
+      - ./results:/app/results
+      - /var/run/docker.sock:/var/run/docker.sock
+      - velocity-data:/data
+    environment:
+      - VELOCITY_SERVER=velocity-bench:7234
+      - VELOCITY_CONTAINER=mcp-bench-velocity-bench-1
+      - TEMPORAL_ADDRESS=127.0.0.1:7233
+      - PYTHONUNBUFFERED=1
+
+volumes:
+  velocity-data:

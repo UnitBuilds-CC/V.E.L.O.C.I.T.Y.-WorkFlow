@@ -41,7 +41,7 @@ class MockVelocityClient:
         }
         self._signals[key] = []
 
-        return WorkflowHandle(workflow_key=key, workflow_id=key, run_id=key + 1000)
+        return WorkflowHandle(workflow_id=str(key), workflow_key=key, run_id=str(key + 1000))
 
     def describe_workflow(self, workflow_key: int) -> WorkflowDescription:
         """Describe a mock workflow."""
@@ -50,10 +50,8 @@ class MockVelocityClient:
 
         wf = self._workflows[workflow_key]
         return WorkflowDescription(
-            workflow_key=workflow_key,
+            workflow_id=str(workflow_key),
             status=wf["status"],
-            current_step=wf["current_step"],
-            total_steps=wf["total_steps"],
         )
 
     def signal_workflow(

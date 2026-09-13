@@ -1,0 +1,28 @@
+[package]
+name = "velocity-workflow-server"
+version = "1.0.0"
+edition = "2021"
+description = "Velocity Workflow Server — VCTP transport (zero-copy UDP) with HMAC-SHA256 authenticated encryption"
+license = "Apache-2.0"
+repository = "https://github.com/velocity-workflow/velocity"
+homepage = "https://github.com/velocity-workflow/velocity"
+readme = "README.md"
+keywords = ["workflow", "orchestration", "vctp", "zero-copy", "udp"]
+categories = ["network-programming", "asynchronous"]
+
+[[bin]]
+name = "velocity-server"
+path = "src/main.rs"
+
+[dependencies]
+velocity-workflow-engine = { path = "../../../shared/velocity-workflow-engine" }
+velocity-server-bootstrap = { path = "../../../shared/velocity-server-bootstrap" }
+tokio = { version = "1", features = ["full"] }
+clap = { version = "4", features = ["derive", "env"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+
+[features]
+default = ["grpc"]
+postgres = ["velocity-workflow-engine/postgres", "velocity-server-bootstrap/postgres"]
+grpc = ["velocity-workflow-engine/grpc"]

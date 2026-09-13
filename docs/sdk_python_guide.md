@@ -27,7 +27,7 @@
 
 The VELOCITY Python SDK provides an idiomatic Python API for building durable workflows. It uses dataclasses, type hints, and async/await patterns familiar to Python developers.
 
-**Package location:** `velocity-sdk-python/`
+**Package location:** `server/sdk-python/`
 
 ### Key Concepts
 
@@ -45,18 +45,18 @@ The VELOCITY Python SDK provides an idiomatic Python API for building durable wo
 ## Installation
 
 ```bash
-cd velocity-sdk-python
+cd server/sdk-python
 pip install -r requirements.txt
 
 # Or add to your project
-pip install velocity-sdk-python
+pip install velocity-workflow
 ```
 
 ### Prerequisites
 
 | Tool | Version | Purpose |
-|------|---------|---------|
-| Python | 3.10+ | Runtime |
+|------|---------|--------|
+| Python | 3.8+ | Runtime |
 | VELOCITY server | Running | Workflow engine |
 
 ---

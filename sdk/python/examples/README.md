@@ -4,22 +4,22 @@
 
 1. **Start the VELOCITY-WorkFlow server:**
    ```bash
-   cd VELOCITY-WorkFlow/src/Velocity.Workflow.Server
-   dotnet run
+   cd VELOCITY-WorkFlow
+cargo run --release -p velocity-workflow-server
    ```
 
 2. **Install Python dependencies:**
    ```bash
-   cd VELOCITY-WorkFlow/sdk/python
+   cd VELOCITY-WorkFlow/shared/sdk/python
    pip install -r requirements.txt
    ```
 
 3. **Generate gRPC stubs** (if not already done):
    ```bash
    python -m grpc_tools.protoc \
-       -I../../src/Velocity.Workflow.Server/Protos \
+       -I../../shared/proto/velocity/v1 \
        --python_out=velocity_sdk --grpc_python_out=velocity_sdk \
-       ../../src/Velocity.Workflow.Server/Protos/workflow_service.proto
+       ../../shared/proto/velocity/v1/workflow_service.proto
    ```
 
 ## Examples

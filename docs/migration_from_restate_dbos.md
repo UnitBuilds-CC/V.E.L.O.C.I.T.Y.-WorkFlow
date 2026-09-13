@@ -22,20 +22,48 @@ VELOCITY-WorkFlow provides two flavors that directly replace Restate and DBOS:
 
 | Legacy Engine | VELOCITY Flavor | Protocol | Key Difference |
 |---------------|-----------------|----------|----------------|
-| **Restate** | Velocity Runtime | HTTP/1.1 JSON | Same REST API, slab-based state instead of event sourcing |
-| **DBOS** | Velocity Embedded | HTTP + PostgreSQL | Same Postgres backend, zero-event-replay recovery |
+| **Restate** | Velocity Binary | HTTP/1.1 JSON + NMCP/shmem+WS | Same REST API, slab-based state instead of event sourcing |
+| **DBOS** | Velocity Embedded | HTTP + PostgreSQL | Same Postgres backend, zero-event-replay recovery, strict fsync |
 
 ### Why Migrate?
 
 | Feature | Restate | DBOS | VELOCITY-WorkFlow |
 |---------|---------|------|-------------------|
 | Crash recovery | Event replay | Transaction replay | O(1) pointer cast (< 0.001 ms) |
-| Memory model | Managed heap | JVM/managed | Zero-allocation slabs (128 bytes/workflow) |
+| Memory footprint | ~270 MB (server + service) | ~68 MB (Python service) | ~15 MB (Rust binary) |
+| Memory model | Managed heap (Node.js) | JVM/managed (Python) | Zero-allocation Rust slabs |
 | Encryption | TLS only | TLS only | AES-256-GCM at rest + key rotation + TLS |
 | Infrastructure | Single server | Postgres required | Single binary (no deps) or Postgres |
 | Observability | Basic logs | Basic logs | Prometheus metrics, deep health, X-Request-Id |
 | gRPC support | No | No | Full 33-RPC BenchmarkService |
 | State verification | Trust DB | Trust DB | SHA-256 Merkle root per slab |
+| Durability | Durable journal fsync | PG synchronous commit | WAL fsync + PG, strict error propagation |
+
+### Verified Benchmark Results (August 2026, full durability)
+
+**Velocity Classic vs Restate** — Velocity wins on simple workloads (1.4x–1.8x), Restate wins on multi-step/signal/concurrent (2.3x–10.7x) due to virtual object batching:
+
+| Workload | Velocity ops/s | Restate ops/s | Winner |
+|:---|---:|---:|:---|
+| simple_workflow | 56.4 | 33.7 | Velocity 1.7x |
+| cold_start | 208.5 | 115.1 | Velocity 1.8x |
+| echo | 211.7 | 120.9 | Velocity 1.8x |
+| multi_step | 7.7 | 82.0 | Restate 10.7x |
+| signal_storm | 14.4 | 83.3 | Restate 5.8x |
+| durable_promise | 167.2 | 118.4 | Velocity 1.4x |
+| concurrent | 55.1 | 125.6 | Restate 2.3x |
+
+**Velocity Embedded vs DBOS** — Velocity wins 6 of 7 workloads (2.1x–3.3x):
+
+| Workload | Velocity ops/s | DBOS ops/s | Advantage |
+|:---|---:|---:|:---|
+| simple_workflow | 66.5 | 20.3 | 3.3x |
+| cold_start | 330.7 | 100.0 | 3.3x |
+| echo | 319.6 | 152.2 | 2.1x |
+| multi_step | 9.2 | 2.8 | 3.3x |
+| signal_storm | 16.9 | 5.5 | 3.1x |
+| durable_promise | 228.3 | 72.9 | 3.1x |
+| concurrent | 66.3 | 96.3 | DBOS 1.5x |
 
 ---
 
@@ -43,7 +71,7 @@ VELOCITY-WorkFlow provides two flavors that directly replace Restate and DBOS:
 
 ### Step 1: Understand the API Mapping
 
-Velocity Runtime is API-compatible with Restate's HTTP workflow API:
+Velocity Binary is API-compatible with Restate's HTTP workflow API:
 
 | Restate Endpoint | VELOCITY Endpoint | Notes |
 |-----------------|-------------------|-------|
@@ -272,7 +300,7 @@ psql -h localhost -U velocity -d velocity -c "SELECT * FROM workflows;"
 
 ## API Comparison
 
-### HTTP API (Velocity Runtime vs Restate)
+### HTTP API (Velocity Binary vs Restate)
 
 | Operation | Restate | VELOCITY Runtime |
 |-----------|---------|-----------------|

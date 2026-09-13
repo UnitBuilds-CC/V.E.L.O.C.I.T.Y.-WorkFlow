@@ -1,0 +1,60 @@
+# Build in a full featured container
+ARG TARGETARCH
+FROM --platform=linux/$TARGETARCH mcr.microsoft.com/dotnet/sdk:8.0-jammy AS build
+
+# Install protobuf compiler and build tools
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive \
+    apt-get install --no-install-recommends --assume-yes \
+      protobuf-compiler=3.12.4* libprotobuf-dev=3.12.4* build-essential=12.*
+
+# Get go compiler
+ARG TARGETARCH
+RUN wget -q https://go.dev/dl/go1.21.12.linux-${TARGETARCH}.tar.gz \
+    && tar -C /usr/local -xzf go1.21.12.linux-${TARGETARCH}.tar.gz
+
+# Install Rust for compiling the core bridge - only required for installation from a repo but is cheap enough to install
+# in the "build" container (-y is for non-interactive install)
+# hadolint ignore=DL4006
+RUN wget -q -O - https://sh.rustup.rs | sh -s -- -y
+
+ENV PATH="$PATH:/root/.cargo/bin:/usr/local/go/bin"
+
+WORKDIR /app
+
+# Download Go dependencies first so this layer caches independently of source
+# changes. The harness/api replace target must be present for `go mod download`
+# to resolve the module graph.
+COPY go.mod go.sum ./
+COPY workers/go/harness/api ./workers/go/harness/api
+RUN go mod download
+
+# Copy CLI source and build the CLI.
+COPY cmd ./cmd
+COPY clioptions ./clioptions
+COPY loadgen ./loadgen
+COPY metrics ./metrics
+COPY scenarios ./scenarios
+COPY internal ./internal
+RUN CGO_ENABLED=0 go build -o temporal-omes ./cmd/omes
+
+ARG SDK_VERSION
+
+# Optional SDK dir to copy, defaults to unimportant file
+ARG SDK_DIR=.gitignore
+COPY ${SDK_DIR} ./repo
+
+# Copy the worker files
+COPY workers/proto/harness ./workers/proto/harness
+COPY workers/dotnet ./workers/dotnet
+
+# Prepare the worker
+RUN CGO_ENABLED=0 ./temporal-omes prepare-worker --language cs --dir-name prepared --version "$SDK_VERSION"
+
+# Copy the CLI and prepared feature to a distroless "run" container
+FROM --platform=linux/$TARGETARCH mcr.microsoft.com/dotnet/sdk:8.0-jammy
+
+COPY --from=build /app/temporal-omes /app/temporal-omes
+COPY --from=build /app/workers/dotnet /app/workers/dotnet
+# # Use entrypoint instead of command to "bake" the default command options
+ENTRYPOINT ["/app/temporal-omes", "run-worker", "--language", "cs", "--dir-name", "prepared"]

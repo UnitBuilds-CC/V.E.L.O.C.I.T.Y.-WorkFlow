@@ -1,0 +1,50 @@
+# NDA MCP Temporal Benchmark Docker Compose
+# Uses existing Temporal infrastructure from bench-suite
+
+services:
+  # NDA MCP Temporal Server
+  nda-mcp-temporal-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nda-mcp-temporal-server
+    volumes:
+      - shm:/dev/shm
+    environment:
+      - TEMPORAL_ADDRESS=172.21.0.3:7233
+    command: python server.py
+    healthcheck:
+      test: ["CMD", "test", "-f", "/dev/shm/nda-mcp-temporal-server.nmcp"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    networks:
+      - bench-net
+
+  # NDA MCP Benchmark Client
+  nda-mcp-temporal-bench:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nda-mcp-temporal-bench
+    depends_on:
+      nda-mcp-temporal-server:
+        condition: service_healthy
+    volumes:
+      - shm:/dev/shm
+    command: python bench.py
+    networks:
+      - bench-net
+
+volumes:
+  shm:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+
+networks:
+  bench-net:
+    name: bench-suite_bench-net
+    external: true

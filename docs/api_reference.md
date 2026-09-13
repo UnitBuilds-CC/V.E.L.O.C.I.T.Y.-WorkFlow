@@ -268,6 +268,7 @@ Lists workflow executions with optional filtering and pagination.
 | `type_filter` | `WorkflowType` | Filter by workflow type |
 | `start_time_min` | `Timestamp` | Earliest start time |
 | `start_time_max` | `Timestamp` | Latest start time |
+| `query` | `string` | Optional SQL-like visibility query string (`=`, `!=`, `<`, `>`, `AND`, `OR`, `NOT`, `BETWEEN`, `IN`, `LIKE`, `IS NULL`) |
 
 **Response: `ListWorkflowExecutionsResponse`**
 
@@ -317,6 +318,7 @@ Called by workflow workers to receive workflow tasks. Blocks until a task is ava
 | `task_queue` | `TaskQueue` | Queue to poll |
 | `identity` | `string` | Worker identity |
 | `build_id` | `string` | Worker build ID for versioning |
+| `long_poll_timeout_ms` | `int64` | Long poll timeout in milliseconds (0 = returns immediately) |
 
 **Response: `PollWorkflowTaskQueueResponse`**
 
@@ -336,7 +338,7 @@ Called by workflow workers to receive workflow tasks. Blocks until a task is ava
 
 Called by activity workers to receive activity tasks.
 
-**Request: `PollActivityTaskQueueRequest`** — same structure as `PollWorkflowTaskQueueRequest`.
+**Request: `PollActivityTaskQueueRequest`** — same structure as `PollWorkflowTaskQueueRequest` (including `long_poll_timeout_ms`).
 
 **Response: `PollActivityTaskQueueResponse`**
 
@@ -556,6 +558,264 @@ Returns server capabilities and version information.
 | `upsert_memo` | `bool` | Memo upsert support |
 | `eager_workflow_start` | `bool` | Eager start support |
 | `nexus` | `bool` | Nexus operations support |
+
+---
+
+## Advanced Visibility RPCs
+
+### CountWorkflowExecutions
+
+Returns the count of workflows matching a visibility query.
+
+**Request: `CountWorkflowExecutionsRequest`**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `namespace` | `string` | Target namespace |
+| `query` | `string` | SQL-like visibility query |
+
+**Response: `CountWorkflowExecutionsResponse`**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `count` | `int64` | Number of matching workflows |
+
+### ScanWorkflowExecutions
+
+Lists workflows using a scan pattern (eventual consistency).
+
+**Request: `ScanWorkflowExecutionsRequest`**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `namespace` | `string` | Target namespace |
+| `page_size` | `int32` | Maximum results per page |
+| `next_page_token` | `bytes` | Pagination token |
+| `query` | `string` | SQL-like visibility query |
+
+**Response: `ScanWorkflowExecutionsResponse`** — same structure as `ListWorkflowExecutionsResponse`.
+
+### ResetWorkflowExecution
+
+Resets a workflow execution to a specified point in history.
+
+**Request: `ResetWorkflowExecutionRequest`**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `namespace` | `string` | Target namespace |
+| `workflow_execution` | `WorkflowExecution` | Target workflow |
+| `reason` | `string` | Reason for reset |
+| `workflow_task_finish_event_id` | `int64` | Event ID to reset to |
+
+**Response: `ResetWorkflowExecutionResponse`**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `run_id` | `string` | New run ID after reset |
+
+### UpdateWorkflowExecution
+
+Sends a synchronous update to a running workflow.
+
+**Request: `UpdateWorkflowExecutionRequest`**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `namespace` | `string` | Target namespace |
+| `workflow_execution` | `WorkflowExecution` | Target workflow |
+| `update_id` | `string` | Unique update identifier |
+| `update_name` | `string` | Update handler name |
+| `args` | `Payload` | Update arguments |
+| `identity` | `string` | Caller identity |
+| `wait_policy` | `int32` | Wait policy: 0=admitted, 1=accepted, 2=completed |
+
+**Response: `UpdateWorkflowExecutionResponse`**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `update_id` | `string` | Update identifier |
+| `status` | `int32` | Status: 0=admitted, 1=accepted, 2=completed, 3=rejected |
+| `result` | `Payload` | Update result payload |
+| `failure` | `string` | Failure message (if rejected) |
+
+---
+
+## Schedule Management RPCs
+
+### CreateSchedule
+
+Creates a new schedule for recurring workflow executions.
+
+**Request: `CreateScheduleRequest`**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `namespace` | `string` | Target namespace |
+| `schedule_id` | `string` | Unique schedule identifier |
+| `spec` | `ScheduleSpec` | Schedule specification (cron, interval, calendar) |
+| `action` | `ScheduleAction` | Action to perform when schedule fires |
+| `policies` | `SchedulePolicies` | Overlap, catchup, pause-on-failure policies |
+| `identity` | `string` | Caller identity |
+| `request_id` | `string` | Idempotency key |
+| `memo` | `Memo` | Schedule metadata |
+| `search_attributes` | `SearchAttributes` | Indexed fields |
+
+**Response: `CreateScheduleResponse`**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `schedule_id` | `string` | Created schedule ID |
+
+### DescribeSchedule
+
+Returns information about a schedule.
+
+**Request: `DescribeScheduleRequest`**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `namespace` | `string` | Target namespace |
+| `schedule_id` | `string` | Schedule identifier |
+
+**Response: `DescribeScheduleResponse`**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `schedule_id` | `string` | Schedule identifier |
+| `spec` | `ScheduleSpec` | Schedule specification |
+| `action` | `ScheduleAction` | Schedule action |
+| `policies` | `SchedulePolicies` | Schedule policies |
+| `state` | `ScheduleState` | Current state (active/paused/completed) |
+| `create_time` | `int64` | Creation timestamp (epoch ms) |
+| `last_updated` | `int64` | Last update timestamp (epoch ms) |
+
+### ListSchedules
+
+Lists all schedules in a namespace.
+
+**Request: `ListSchedulesRequest`**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `namespace` | `string` | Target namespace |
+| `page_size` | `int32` | Maximum results per page |
+| `next_page_token` | `bytes` | Pagination token |
+| `query` | `string` | Optional filter query |
+
+**Response: `ListSchedulesResponse`**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `schedules` | `ScheduleListEntry[]` | Matching schedules |
+| `next_page_token` | `bytes` | Pagination token |
+
+### DeleteSchedule
+
+Deletes a schedule.
+
+**Request: `DeleteScheduleRequest`**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `namespace` | `string` | Target namespace |
+| `schedule_id` | `string` | Schedule to delete |
+| `identity` | `string` | Caller identity |
+
+**Response: `DeleteScheduleResponse`** — empty message.
+
+### UpdateSchedule
+
+Modifies an existing schedule.
+
+**Request: `UpdateScheduleRequest`**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `namespace` | `string` | Target namespace |
+| `schedule_id` | `string` | Schedule to update |
+| `spec` | `ScheduleSpec` | Updated specification |
+| `action` | `ScheduleAction` | Updated action |
+| `policies` | `SchedulePolicies` | Updated policies |
+| `identity` | `string` | Caller identity |
+| `request_id` | `string` | Idempotency key |
+
+**Response: `UpdateScheduleResponse`**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `schedule_id` | `string` | Updated schedule ID |
+
+---
+
+## Batch Operation RPCs
+
+### StartBatchOperation
+
+Starts a batch operation (terminate, cancel, signal many workflows).
+
+**Request: `StartBatchOperationRequest`**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `namespace` | `string` | Target namespace |
+| `job_id` | `string` | Job ID (generated if empty) |
+| `operation` | `int32` | Operation type: 0=terminate, 1=cancel, 2=signal, 3=query_status |
+| `visibility_query` | `string` | Query to select target workflows |
+| `signal_name` | `string` | Signal name (for signal operations) |
+| `signal_input` | `Payload` | Signal payload |
+| `reason` | `string` | Reason for the operation |
+| `identity` | `string` | Caller identity |
+
+**Response: `StartBatchOperationResponse`**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `job_id` | `string` | Batch job identifier |
+
+### DescribeBatchOperation
+
+Returns info about a batch operation.
+
+**Request: `DescribeBatchOperationRequest`**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `namespace` | `string` | Target namespace |
+| `job_id` | `string` | Batch job identifier |
+
+**Response: `DescribeBatchOperationResponse`**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `job_id` | `string` | Job identifier |
+| `operation` | `int32` | Operation type |
+| `status` | `int32` | Status: 0=pending, 1=running, 2=completed, 3=failed |
+| `total_workflows` | `int64` | Total target workflows |
+| `succeeded` | `int64` | Successfully processed |
+| `failed` | `int64` | Failed |
+| `reason` | `string` | Operation reason |
+| `start_time` | `Timestamp` | When the job started |
+| `close_time` | `Timestamp` | When the job completed |
+
+### ListBatchOperations
+
+Lists batch operations in a namespace.
+
+**Request: `ListBatchOperationsRequest`**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `namespace` | `string` | Target namespace |
+| `page_size` | `int32` | Maximum results per page |
+| `next_page_token` | `bytes` | Pagination token |
+
+**Response: `ListBatchOperationsResponse`**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `operations` | `BatchOperationInfo[]` | Batch operations |
+| `next_page_token` | `bytes` | Pagination token |
 
 ---
 
@@ -816,14 +1076,20 @@ grpcurl -plaintext localhost:7234 velocity.v1.WorkflowService/GetSystemInfo
 
 ## Proto Files
 
-The proto definitions are located in `proto/velocity/v1/`:
+The proto definitions are located in `shared/proto/velocity/v1/`:
 
 | File | Contents |
 |------|----------|
-| `workflow_service.proto` | Service definition and all request/response messages |
-| `messages.proto` | Shared messages (WorkflowExecution, History, NamespaceInfo, etc.) |
-| `common.proto` | Enums (Status, TaskKind), Payload, RetryPolicy, SearchAttributes |
+| `workflow_service.proto` | Service definition and all lifecycle/visibility/dispatch request/response messages |
+| `messages.proto` | Shared messages (WorkflowExecution, History, NamespaceInfo, SystemInfo, etc.) |
+| `common.proto` | Enums (Status, TaskKind, ParentClosePolicy), Payload, RetryPolicy, SearchAttributes |
 | `errordetails.proto` | gRPC error detail messages |
+| `health_service.proto` | Health check service definition |
+| `matching_service.proto` | Internal matching service (task dispatch) |
+| `history_service.proto` | Internal history service (event persistence) |
+| `worker_service.proto` | Internal worker service (task completion) |
+| `namespace_service.proto` | Internal namespace management |
+| `admin_service.proto` | Admin operations |
 
 Language-specific packages:
 - **Go:** `go.velocity.dev/api/velocity/v1`

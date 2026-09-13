@@ -13,20 +13,25 @@ services:
     image: ${VELOCITY_SERVER_IMAGE:-velocity-server:latest}
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: server/docker/Dockerfile
     container_name: velocity-server-e2e
     ports:
       - "5000:5000"
       - "50051:50051"
+      - "50052:50052"
     environment:
       - TZ=UTC
       - LOG_LEVEL=information
       - ASPNETCORE_ENVIRONMENT=Production
-      - ASPNETCORE_URLS=http://+:5000
-      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=velocity;Username=velocity;Password=${POSTGRES_PASSWORD:-velocity_secret}
+      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=velocity;Username=velocity;Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
       - GRPC__PORT=50051
       - VELOCITY__METRICS__ENABLED=true
       - VELOCITY__LOGGING__LEVEL=Information
+      - JWT__SIGNINGKEY=${JWT_SIGNING_KEY:-super-secret-key-for-testing-only-change-in-production-min-32-chars}
+      - JWT__ISSUER=velocity-workflow
+      - JWT__AUDIENCE=velocity-workflow-api
+    volumes:
+      - ./infra/deploy/certs:/app/certs:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -52,7 +57,7 @@ services:
     environment:
       - POSTGRES_DB=velocity
       - POSTGRES_USER=velocity
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-velocity_secret}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
       - POSTGRES_INITDB_ARGS=--auth-host=scram-sha-256
     tmpfs:
       - /var/lib/postgresql/data

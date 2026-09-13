@@ -1,0 +1,88 @@
+# Multi-instance Velocity Workflow servers for testing horizontal scaling
+# Each instance has its own database (embedded engine is per-instance)
+
+x-common-env:
+  TZ: UTC
+  LOG_LEVEL: information
+
+services:
+  # ── Instance 1 ──────────────────────────────────────────────────────────
+  velocity-server-1:
+    image: ${VELOCITY_SERVER_IMAGE:-velocity-server:latest}
+    container_name: velocity-server-1
+    ports:
+      - "5000:5000"
+      - "50051:50051"
+      - "50052:50052"
+    environment:
+      - TZ=UTC
+      - LOG_LEVEL=information
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=velocity;Username=velocity;Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      - VELOCITY__METRICS__ENABLED=true
+      - JWT__SIGNINGKEY=${JWT_SIGNING_KEY:-super-secret-key-for-testing-only-change-in-production-min-32-chars}
+      - JWT__ISSUER=velocity-workflow
+      - JWT__AUDIENCE=velocity-workflow-api
+    volumes:
+      - ./infra/deploy/certs:/app/certs:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+      start_period: 30s
+
+  # ── Instance 2 ──────────────────────────────────────────────────────────
+  velocity-server-2:
+    image: ${VELOCITY_SERVER_IMAGE:-velocity-server:latest}
+    container_name: velocity-server-2
+    ports:
+      - "5010:5000"
+      - "50061:50051"
+      - "50062:50052"
+    environment:
+      - TZ=UTC
+      - LOG_LEVEL=information
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=velocity;Username=velocity;Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      - VELOCITY__METRICS__ENABLED=true
+      - JWT__SIGNINGKEY=${JWT_SIGNING_KEY:-super-secret-key-for-testing-only-change-in-production-min-32-chars}
+      - JWT__ISSUER=velocity-workflow
+      - JWT__AUDIENCE=velocity-workflow-api
+    volumes:
+      - ./infra/deploy/certs:/app/certs:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+      start_period: 30s
+
+  # ── PostgreSQL (shared) ─────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: velocity-postgres-multi
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_DB=velocity
+      - POSTGRES_USER=velocity
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      - POSTGRES_INITDB_ARGS=--auth-host=scram-sha-256
+    tmpfs:
+      - /var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U velocity"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s

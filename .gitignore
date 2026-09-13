@@ -1,14 +1,20 @@
-﻿# Build outputs
+﻿# =============================================================================
+# Velocity Workflow - Git Ignore
+# =============================================================================
+
+# Build outputs
 target/
 bin/
 obj/
+.docker-build-tmp/
+.kube/
+
+# Large binaries (exceed GitHub 100MB limit)
+bench/bench-suite/mcp-bench/temporal-cli/
 *.dll
 *.pdb
 *.so
 *.dylib
-
-# Embedded repos
-V.A.L.I.D/
 
 # IDE
 .vs/
@@ -29,7 +35,30 @@ test_chaos_wal_*.wal
 test_*.journal
 *.wal
 
+# Scratch scripts at root
+/create_*.ps1
+/fix_*.ps1
+/diff_stat.txt
+/commit_msg.txt
+
+# Bench output files at root
+/bench_results.txt
+/bench_*.csv
+/bench_*.md
+/omes-migration-analysis.md
+/devto-post.md
+/velocity-workflow-devto-post.md
+
+# Standalone test scripts at root
+/test_chaos.py
+/test_dr_scale.py
+/test_multi_instance.py
+/test_penetration.py
+/test_soak.py
+/test_tls_soak.py
+
 # Build artifacts
+*.rlib
 *.tar.gz
 test_list.txt
 test_list_err.txt
@@ -57,11 +86,6 @@ sustained_front*.json
 /test_classic.json
 /bench_trend.jsonl
 
-# Ad-hoc scripts (proper ones live in bench-suite/ cloud-bench/ deploy/)
-/_*.ps1
-/check_*.ps1
-/compare_bench.ps1
-
 # Release artifacts
 release-artifacts/
 
@@ -84,3 +108,12 @@ go.sum.bak
 
 # Logs
 *.log
+
+# Qoder cache
+.qoder/
+
+# TLS certificates and private keys (never commit secrets)
+infra/deploy/certs/*.pem
+infra/deploy/certs/*.pfx
+infra/deploy/certs/*.key
+infra/deploy/certs/*.crt

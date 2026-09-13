@@ -1,0 +1,10 @@
+[package]
+name = "nmcp-bench"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+velocity-nmcp-protocol = { path = "../../../shared/velocity-nmcp-protocol" }
+velocity-classic = { path = "../../../binary/server/classic" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"

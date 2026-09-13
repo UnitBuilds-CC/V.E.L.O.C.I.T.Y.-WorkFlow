@@ -8,13 +8,13 @@
 
 | Language | Code |
 |----------|------|
-| **TypeScript** | `const client = new Client({ connection: { address: 'localhost:7233' } });` |
-| **Python** | `client = Client(ClientOptions(host_port="localhost:7233"))` |
-| **Go** | `client, _ := velocity.NewClient(velocity.ClientOptions{HostPort: "localhost:7233"})` |
-| **Java** | `Client client = new Client(new ClientOptions()); // setHostPort("localhost:7233")` |
+| **TypeScript** | `const client = new Client({ connection: { address: 'localhost:7234' } });` |
+| **Python** | `client = Client(ClientOptions(host_port="localhost:7234"))` |
+| **Go** | `client, _ := velocity.NewClient(velocity.ClientOptions{HostPort: "localhost:7234"})` |
+| **Java** | `Client client = new Client(new ClientOptions()); // setHostPort("localhost:7234")` — requires Java 17+ |
 | **Rust** | `let client = VelocityClient::new();` |
-| **PHP** | `$client = new VelocityClient("localhost:7233");` |
-| **Ruby** | `client = Velocity::Client.new("localhost:7233")` |
+| **PHP** | `$client = new VelocityClient("localhost:7234");` |
+| **Ruby** | `client = Velocity::Client.new("localhost:7234")` — requires Ruby 3.1+ |
 
 ---
 
@@ -38,7 +38,7 @@
 | **Python** | `@register_workflow("my_workflow")`<br>`async def my_workflow(ctx: WorkflowContext, input_data: dict): ...` |
 | **Go** | `func MyWorkflow(ctx velocity.WorkflowContext, input interface{}) (interface{}, error) { ... }` |
 | **Java** | `public static Object execute(WorkflowContext ctx, Object input) { ... }` |
-| **Rust** | `client.start_workflow(type_id, ns_id, tq_hash, total_steps);` |
+| **Rust** | `register_workflow::<T>()  // T: WorkflowHandler + Default` |
 
 ---
 
@@ -50,7 +50,7 @@
 | **Python** | `@register_activity("my_activity")`<br>`async def my_activity(ctx: ActivityContext, input_data: dict): ...` |
 | **Go** | `func MyActivity(ctx context.Context, input interface{}) (interface{}, error) { ... }` |
 | **Java** | `public static Object myActivity(ActivityContext ctx, Object input) { ... }` |
-| **Rust** | `client.complete_step(key, step_index, result_bytes)?;` |
+| **Rust** | `register_activity("name", \|ctx, input\| Ok(result))` |
 
 ---
 
@@ -74,7 +74,7 @@
 | **Python** | `worker = Worker(WorkerOptions(task_queue="q", workflows={...}, activities={...}))`<br>`await worker.start()` |
 | **Go** | `worker := velocity.NewWorker(velocity.WorkerOptions{TaskQueue: "q"})`<br>`worker.RegisterWorkflow("name", Fn)`<br>`worker.Start()` |
 | **Java** | `Worker worker = new Worker(workerOptions);`<br>`worker.start();` |
-| **Rust** | Engine runs in-process — no separate worker needed |
+| **Rust** | `let worker = Worker::new(WorkerOptions { task_queue: "q".into(), ..Default::default() });`<br>`worker.run();  // blocks until shutdown` |
 
 ---
 
@@ -122,31 +122,31 @@
 | **Python** | `RetryPolicy(initial_interval=1.0, backoff_coefficient=2.0, maximum_interval=30.0, maximum_attempts=5)` |
 | **Go** | `&velocity.RetryPolicy{InitialInterval: time.Second, BackoffCoefficient: 2.0, MaximumInterval: 30*time.Second, MaximumAttempts: 5}` |
 | **Java** | `RetryPolicy policy = new RetryPolicy(); policy.setInitialInterval(1000); ...` |
-| **Rust** | `RetryPolicy::new(RetryConfig { initial_interval: Duration::from_secs(1), ... })` |
+| **Rust** | `RetryPolicy::builder().max_attempts(5).initial_interval_ms(100).backoff_coefficient(2.0).build()` |
 
 ---
 
-## HTTP API (Velocity Runtime / Embedded)
+## HTTP API (Velocity Binary / Embedded)
 
 ```bash
 # Start workflow
-curl -X POST http://localhost:7233/api/v1/namespaces/default/workflows \
+curl -X POST http://localhost:5000/api/v1/namespaces/default/workflows \
   -H "Content-Type: application/json" \
   -d '{"workflow_type": "myWorkflow", "task_queue": "default", "input": {...}}'
 
 # List workflows
-curl http://localhost:7233/api/v1/namespaces/default/workflows
+curl http://localhost:5000/api/v1/namespaces/default/workflows
 
 # Signal workflow
-curl -X POST http://localhost:7233/api/v1/namespaces/default/workflows/WF_ID/signal \
+curl -X POST http://localhost:5000/api/v1/namespaces/default/workflows/WF_ID/signal \
   -H "Content-Type: application/json" \
   -d '{"signal_name": "event", "input": {...}}'
 
 # Health check
-curl http://localhost:7233/health
+curl http://localhost:5000/health
 
 # Prometheus metrics
-curl http://localhost:7233/metrics
+curl http://localhost:5000/metrics
 ```
 
 ---
@@ -154,15 +154,15 @@ curl http://localhost:7233/metrics
 ## Server Startup
 
 ```bash
-# Flavor 1: Classic (gRPC)
+# Flavor 1: Classic (gRPC dev server)
 cargo run --release -p velocity-dev-server -- --grpc-port 7234
 
 # Flavor 2: Runtime (HTTP)
-cargo run --release -p velocity-dev-server -- --port 7233
+cargo run --release -p velocity-dev-server -- --port 5000
 
 # Flavor 3: Embedded (Postgres)
 docker run -d --name velocity-pg -p 5432:5432 -e POSTGRES_PASSWORD=velocity postgres:16
-cargo run --release -p velocity-dev-server -- --embedded-mode --port 7233
+cargo run --release -p velocity-dev-server -- --embedded-mode --port 5000
 ```
 
 ---
@@ -175,3 +175,24 @@ cargo run --release -p velocity-dev-server -- --embedded-mode --port 7233
 4. **Declare total steps** (Rust) — slab allocator needs bitmask size
 5. **Register before start** — workflows and activities must be registered before worker starts
 6. **Idempotent activities** — activities may be retried on failure
+7. **Rust: `register_workflow::<T>()`** — `T` must implement `WorkflowHandler + Default`
+8. **Rust: `VelocityError` is a struct** — match on `e.kind == ErrorKind::*`, not enum variants
+
+---
+
+## Rust Error Handling
+
+```rust
+use velocity_sdk::errors::{self, ErrorKind};
+
+// Create errors via free functions
+let err = errors::workflow_not_found(42);
+let err = errors::internal("something broke");
+
+// Inspect errors by kind
+match some_operation() {
+    Err(e) if e.kind == ErrorKind::WorkflowNotFound => { /* handle */ }
+    Err(e) if e.kind == ErrorKind::Timeout => { /* retry */ }
+    Err(e) => { /* other */ }
+}
+```

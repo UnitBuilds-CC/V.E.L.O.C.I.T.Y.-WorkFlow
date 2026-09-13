@@ -14,10 +14,12 @@ Client Request → Auth → Rate Limit → Circuit Breaker → Dispatch → Step
 
 **Key spans:**
 - `workflow.execute` — Full workflow execution
-- `step.persist` — Step persistence (WAL/PG write)
+- `step.persist` — Step persistence (WAL/PG write), includes fsync latency
 - `signal.deliver` — Signal delivery latency
 - `vctp.receive` — VCTP UDP packet receive + pipeline
 - `vctp.dispatch` — VCTP method dispatch
+- `wal.append` — WAL append + fsync (in production mode, fsync errors are captured as span events)
+- `wal.fsync` — Individual fsync call latency
 
 ---
 

@@ -1,0 +1,86 @@
+# Build and run the Velocity dev server (Rust-based HTTP+gRPC)
+FROM rust:1.88-slim-bookworm AS builder
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    pkg-config libssl-dev protobuf-compiler make gcc && \
+    rm -rf /var/lib/apt/lists/*
+
+WORKDIR /build
+
+# Copy workspace root
+COPY Cargo.toml Cargo.lock ./
+
+# Copy ALL workspace member Cargo.toml files for workspace resolution
+COPY shared/velocity-workflow-core/Cargo.toml shared/velocity-workflow-core/Cargo.toml
+COPY shared/velocity-workflow-engine/Cargo.toml shared/velocity-workflow-engine/Cargo.toml
+COPY server/server/velocity-workflow-server/Cargo.toml server/server/velocity-workflow-server/Cargo.toml
+COPY shared/velocity-workflow-daemon/Cargo.toml shared/velocity-workflow-daemon/Cargo.toml
+COPY shared/velocity-nmcp-protocol/Cargo.toml shared/velocity-nmcp-protocol/Cargo.toml
+COPY shared/velocity-server-bootstrap/Cargo.toml shared/velocity-server-bootstrap/Cargo.toml
+COPY binary/bench/Cargo.toml binary/bench/Cargo.toml
+COPY binary/dev-server/Cargo.toml binary/dev-server/Cargo.toml
+COPY shared/velocity-test-framework/Cargo.toml shared/velocity-test-framework/Cargo.toml
+COPY embedded/server/embedded/Cargo.toml embedded/server/embedded/Cargo.toml
+COPY embedded/server/embedded-server/Cargo.toml embedded/server/embedded-server/Cargo.toml
+COPY binary/server/classic/Cargo.toml binary/server/classic/Cargo.toml
+COPY binary/server/classic-server/Cargo.toml binary/server/classic-server/Cargo.toml
+COPY bench/bench-suite/prod-bench/Cargo.toml bench/bench-suite/prod-bench/Cargo.toml
+COPY bench/bench-suite/velocity-bench-server/Cargo.toml bench/bench-suite/velocity-bench-server/Cargo.toml
+COPY shared/sdk/rust/Cargo.toml shared/sdk/rust/Cargo.toml
+COPY bench/bench-suite/nmcp-bench/Cargo.toml bench/bench-suite/nmcp-bench/Cargo.toml
+COPY bench/bench-suite/nmcp-mcp-server/Cargo.toml bench/bench-suite/nmcp-mcp-server/Cargo.toml
+COPY bench/bench-suite/nmcp-mcp-bench/Cargo.toml bench/bench-suite/nmcp-mcp-bench/Cargo.toml
+COPY bench/bench-suite/nda-mcp-server/Cargo.toml bench/bench-suite/nda-mcp-server/Cargo.toml
+COPY bench/bench-suite/nda-mcp-bench/Cargo.toml bench/bench-suite/nda-mcp-bench/Cargo.toml
+COPY bench/bench-suite/nda-mcp-durable-server/Cargo.toml bench/bench-suite/nda-mcp-durable-server/Cargo.toml
+COPY bench/bench-suite/nda-mcp-durable-bench/Cargo.toml bench/bench-suite/nda-mcp-durable-bench/Cargo.toml
+
+# Create dummy source files for all workspace members
+RUN mkdir -p shared/velocity-workflow-core/src && echo "pub fn dummy(){}" > shared/velocity-workflow-core/src/lib.rs && \
+    mkdir -p shared/velocity-workflow-engine/src && echo "pub fn dummy(){}" > shared/velocity-workflow-engine/src/lib.rs && \
+    mkdir -p server/server/velocity-workflow-server/src && echo "fn main(){}" > server/server/velocity-workflow-server/src/main.rs && \
+    mkdir -p shared/velocity-workflow-daemon/src && echo "fn main(){}" > shared/velocity-workflow-daemon/src/main.rs && \
+    mkdir -p shared/velocity-nmcp-protocol/src && echo "pub fn dummy(){}" > shared/velocity-nmcp-protocol/src/lib.rs && \
+    mkdir -p shared/velocity-server-bootstrap/src && echo "pub fn dummy(){}" > shared/velocity-server-bootstrap/src/lib.rs && \
+    mkdir -p binary/bench/src && echo "fn main(){}" > binary/bench/src/main.rs && \
+    mkdir -p binary/dev-server/src && echo "fn main(){}" > binary/dev-server/src/main.rs && \
+    mkdir -p shared/velocity-test-framework/src && echo "pub fn dummy(){}" > shared/velocity-test-framework/src/lib.rs && \
+    mkdir -p embedded/server/embedded/src && echo "fn main(){}" > embedded/server/embedded/src/main.rs && \
+    mkdir -p embedded/server/embedded-server/src && echo "fn main(){}" > embedded/server/embedded-server/src/main.rs && \
+    mkdir -p binary/server/classic/src && echo "fn main(){}" > binary/server/classic/src/main.rs && \
+    mkdir -p binary/server/classic-server/src && echo "fn main(){}" > binary/server/classic-server/src/main.rs && \
+    mkdir -p bench/bench-suite/prod-bench/src && echo "fn main(){}" > bench/bench-suite/prod-bench/src/main.rs && \
+    mkdir -p bench/bench-suite/velocity-bench-server/src && echo "fn main(){}" > bench/bench-suite/velocity-bench-server/src/main.rs && \
+    mkdir -p shared/sdk/rust/src && echo "pub fn dummy(){}" > shared/sdk/rust/src/lib.rs && \
+    mkdir -p bench/bench-suite/nmcp-bench/src && echo "fn main(){}" > bench/bench-suite/nmcp-bench/src/main.rs && \
+    mkdir -p bench/bench-suite/nmcp-mcp-server/src && echo "fn main(){}" > bench/bench-suite/nmcp-mcp-server/src/main.rs && \
+    mkdir -p bench/bench-suite/nmcp-mcp-bench/src && echo "fn main(){}" > bench/bench-suite/nmcp-mcp-bench/src/main.rs && \
+    mkdir -p bench/bench-suite/nda-mcp-server/src && echo "fn main(){}" > bench/bench-suite/nda-mcp-server/src/main.rs && \
+    mkdir -p bench/bench-suite/nda-mcp-bench/src && echo "fn main(){}" > bench/bench-suite/nda-mcp-bench/src/main.rs && \
+    mkdir -p bench/bench-suite/nda-mcp-durable-server/src && echo "fn main(){}" > bench/bench-suite/nda-mcp-durable-server/src/main.rs && \
+    mkdir -p bench/bench-suite/nda-mcp-durable-bench/src && echo "fn main(){}" > bench/bench-suite/nda-mcp-durable-bench/src/main.rs
+
+# Copy actual dev-server source (only what's needed)
+COPY shared/velocity-workflow-core/ shared/velocity-workflow-core/
+COPY shared/velocity-workflow-engine/ shared/velocity-workflow-engine/
+COPY binary/dev-server/ binary/dev-server/
+COPY binary/bench/ binary/bench/
+
+RUN cargo build --profile ci -p velocity-dev-server
+
+# Runtime stage
+FROM debian:bookworm-slim
+
+# Patch base OS CVEs and install runtime deps
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends curl && \
+    rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /build/target/ci/velocity-dev /usr/local/bin/velocity-dev
+
+EXPOSE 7233 7234
+
+HEALTHCHECK --interval=5s --timeout=3s --start-period=10s --retries=3 \
+    CMD curl -f http://localhost:7233/health || exit 1
+
+ENTRYPOINT ["velocity-dev"]
+CMD ["--ip", "0.0.0.0", "--headless"]

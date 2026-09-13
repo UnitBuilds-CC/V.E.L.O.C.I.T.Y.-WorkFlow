@@ -1,0 +1,21 @@
+# Temporal Dev Server
+# Downloads the Temporal CLI binary for running an in-memory dev server
+
+FROM debian:bookworm-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
+    bash \
+    && rm -rf /var/lib/apt/lists/*
+
+ARG TEMPORAL_VERSION=1.8.2
+ARG TARGETARCH=amd64
+
+RUN curl -fsSL "https://github.com/temporalio/cli/releases/download/v${TEMPORAL_VERSION}/temporal_cli_${TEMPORAL_VERSION}_linux_${TARGETARCH}.tar.gz" \
+    | tar xz -C /usr/local/bin
+
+EXPOSE 7233
+
+ENTRYPOINT ["temporal"]
+CMD ["server", "start-dev", "--port", "7233", "--ip", "0.0.0.0", "--headless", "--log-level", "error"]

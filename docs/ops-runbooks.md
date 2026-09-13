@@ -1,6 +1,6 @@
 # Velocity Server — Operations Runbooks
 
-Production incident response procedures for all 3 server flavors (VCTP, Classic, Embedded).
+Production incident response procedures for all 3 server flavors (Server, Binary, Embedded).
 
 ---
 
@@ -348,9 +348,9 @@ grep "hmac\|mac.*fail\|authentication.*fail" /var/log/velocity/*.log | tail -20
 
 ---
 
-## 14. VCTP Gateway TLS Failure
+## 14. TLS Certificate Issues (Classic/Binary Server)
 
-**Symptoms:** HTTPS/WSS clients cannot connect. TLS handshake errors in logs.
+**Symptoms:** HTTPS/WSS clients cannot connect. TLS handshake errors in logs. Note: The legacy `ws_vctp_gateway.rs` and `http_vctp_ingress.rs` gateway modules have been removed; TLS is now handled directly by the classic server's axum/tokio-rustls layers.
 
 **Diagnosis:**
 ```bash
@@ -364,7 +364,7 @@ curl -vk https://localhost:8443/health
 # Test WSS endpoint
 wscat -c wss://localhost:8444 --no-check
 
-# Check gateway logs for TLS errors
+# Check server logs for TLS errors
 grep "tls\|ssl\|rustls\|handshake" /var/log/velocity/*.log | tail -20
 ```
 
@@ -377,6 +377,7 @@ grep "tls\|ssl\|rustls\|handshake" /var/log/velocity/*.log | tail -20
    openssl x509 -noout -modulus -in tls.crt | openssl md5
    openssl rsa -noout -modulus -in tls.key | openssl md5
    ```
+5. **Gateway removal note:** If upgrading from a pre-cleanup version, the `--ws-bind` and HTTP ingress TLS is now configured via `--tls-cert` and `--tls-key` flags on the classic server binary directly.
 
 ---
 

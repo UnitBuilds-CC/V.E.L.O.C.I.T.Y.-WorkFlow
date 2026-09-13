@@ -20,7 +20,7 @@
 
 ## Overview
 
-VELOCITY-WorkFlow is a hardware-native workflow engine designed as a high-performance alternative to Temporal. It shares Temporal's core concepts — workflows, activities, signals, queries, task queues, and namespaces — but implements them with a zero-allocation Rust engine, slab memory model, and Merkle-verified state.
+VELOCITY-WorkFlow is a hardware-native workflow engine designed as a high-performance alternative to Temporal. It shares Temporal's core concepts — workflows, activities, signals, queries, task queues, and namespaces — but implements them with a zero-allocation Rust engine, slab memory model, and Merkle-verified state. Three deployment flavors are available: Server (VCTP/WAL, gRPC), Binary (NMCP/shmem+WS, HTTP), and Embedded (PostgreSQL).
 
 ### Why Migrate?
 
@@ -30,8 +30,8 @@ VELOCITY-WorkFlow is a hardware-native workflow engine designed as a high-perfor
 | Memory model | Managed heap | Slab allocator with bitmask tracking |
 | State verification | Event sourcing replay | SHA-256 Merkle root per slab |
 | Task dispatch | Matching service | Zero-alloc task queue with priority |
-| Persistence | Cassandra/MySQL/PostgreSQL | WAL + PostgreSQL adapter |
-| Latency | ms-range for dispatch | O(1) resumption, sub-ms dispatch |
+| Persistence | Cassandra/MySQL/PostgreSQL | WAL + PostgreSQL adapter (strict fsync in production) |
+| Latency | 50–300 ms p50 (simple workflows) | 4–16 ms p50 (simple workflows), ~17x advantage |
 
 ---
 
@@ -383,18 +383,23 @@ psql -h velocity-db -U velocity velocity_db < velocity_schema.sql
 
 ## Performance Comparison Expectations
 
+Verified benchmark results (August 2026, full durability, Docker Desktop Windows 11, 2 CPU / 2 GB RAM per container, 30 ops per workload):
+
 | Metric | Temporal | VELOCITY-WorkFlow | Improvement |
 |--------|----------|-------------------|-------------|
-| Workflow start latency | 2-5 ms | <1 ms | 2-5x |
-| Signal delivery | 1-3 ms | <0.5 ms | 2-6x |
-| Task dispatch | 5-15 ms | <2 ms | 3-7x |
-| Memory per workflow | ~2 KB (Go) | ~256 bytes (slab) | 8x |
-| GC pause impact | 1-10 ms | 0 ms | Eliminated |
-| Query response | 2-5 ms | <1 ms | 2-5x |
-| History replay | Full scan | O(1) slab resumption | Orders of magnitude |
-| Throughput (single node) | ~10K wf/s | ~100K+ wf/s | 10x+ |
+| simple_workflow p50 | 304 ms | 16 ms | **19x** |
+| cold_start p50 | 53 ms | 4.4 ms | **12x** |
+| multi_step p50 | 9,075 ms | 126 ms | **72x** |
+| signal_storm p50 | 949 ms | 66 ms | **14x** |
+| durable_promise p50 | 52 ms | 5.5 ms | **9.5x** |
+| concurrent p50 | 58 ms | 16 ms | **3.7x** |
+| Memory (server process) | ~330 MB | ~15 MB | **22x less** |
+| Storage (after bench) | 28.7 MB (PG) | 0.4 MB (WAL) | **72x less** |
+| GC pause impact | Periodic (Go) | 0 ms (Rust) | Eliminated |
+| History replay | Full scan O(N) | O(1) slab resumption | Orders of magnitude |
+| Throughput (geomean) | Baseline | ~17x faster | **~17x** |
 
-*Numbers are approximate and depend on workload characteristics.*
+*Full results: `bench/bench-suite/bench_results/comprehensive_bench.md`*
 
 ---
 

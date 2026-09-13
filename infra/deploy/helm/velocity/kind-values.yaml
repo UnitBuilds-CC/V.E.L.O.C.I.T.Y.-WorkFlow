@@ -1,0 +1,157 @@
+# Kind cluster overrides for Velocity Helm deployment
+image:
+  repository: velocity-server
+  tag: latest
+  pullPolicy: Never
+
+replicaCount: 1
+
+# Match Docker image uid (velocity user = 999)
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 999
+  runAsGroup: 999
+  fsGroup: 999
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: false
+  capabilities:
+    drop:
+      - ALL
+
+# Health probes use HTTP port (5000)
+service:
+  type: ClusterIP
+  httpPort: 5000
+  grpcPort: 50051
+  grpcTlsPort: 50052
+  healthPort: 5001
+
+livenessProbe:
+  httpGet:
+    path: /health
+    port: http
+  initialDelaySeconds: 15
+  periodSeconds: 15
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+readinessProbe:
+  httpGet:
+    path: /health
+    port: http
+  initialDelaySeconds: 5
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+startupProbe:
+  enabled: true
+  httpGet:
+    path: /health
+    port: http
+  initialDelaySeconds: 5
+  periodSeconds: 5
+  failureThreshold: 12
+
+# Disable autoscaling (no metrics-server in kind)
+autoscaling:
+  enabled: false
+
+# Disable topology spread (single-node kind)
+topologySpreadConstraints:
+  enabled: false
+
+# Reduced resources for kind
+resources:
+  limits:
+    cpu: "1"
+    memory: 1Gi
+  requests:
+    cpu: 250m
+    memory: 256Mi
+
+# PostgreSQL configuration
+postgresql:
+  enabled: true
+  auth:
+    username: velocity
+    password: velocity_test_2026
+    database: velocity
+  persistence:
+    enabled: true
+    size: 1Gi
+  resources:
+    limits:
+      cpu: "500m"
+      memory: 512Mi
+    requests:
+      cpu: 100m
+      memory: 128Mi
+
+# Disable optional components
+monitoring:
+  enabled: false
+  dashboards:
+    enabled: false
+  prometheus:
+    enabled: false
+    rules:
+      enabled: false
+    podMonitor:
+      enabled: false
+
+# Disable Prometheus Operator CRDs (not installed in kind)
+serviceMonitor:
+  enabled: false
+
+# Disable observability stack
+grafana:
+  enabled: false
+
+jaeger:
+  enabled: false
+
+loki:
+  enabled: false
+
+tempo:
+  enabled: false
+
+# Disable service mesh
+istio:
+  enabled: false
+
+linkerd:
+  enabled: false
+
+# Disable operator
+operator:
+  enabled: false
+
+# Disable optional security
+networkPolicy:
+  enabled: false
+
+podSecurityPolicy:
+  enabled: false
+
+rbac:
+  enabled: false
+
+certManager:
+  enabled: false
+
+# Disable backup
+velero:
+  enabled: false
+
+backup:
+  enabled: false
+
+# Disable redis
+redis:
+  enabled: false

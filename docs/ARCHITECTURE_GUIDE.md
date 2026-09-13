@@ -69,6 +69,8 @@ V.E.L.O.C.I.T.Y.:       [.slab File]   ──> [mmap Pointer Cast O(1)] ──�
 │  - Tier 1: Fixed-size repr(C) unmanaged byte slabs with reserved slot padding           │
 │  - Tier 2: Lock-free off-slab bump-allocation arenas for dynamic string/blob overflow │
 │  - Zero-copy mmap persistence (.slab files) with vectorized fsync journal              │
+│  - Three-mode durability: InMemory | WalOnly | Production (strict fsync per op)        │
+│  - append_durable_event(): unified interface for all lifecycle persistence             │
 └───────────────────────────────────────────┬────────────────────────────────────────────┘
                                             │ Shared Memory / io_uring / RDMA Ring
                                             ▼
@@ -210,6 +212,8 @@ pub struct VctpPacketHeader {
 
 ## 7. Roslyn AST Transpilation & Compile-Time Determinism Analyzers
 
+> **Note (September 2026):** The core engine is now Rust-based. The .NET server wraps the Rust engine via FFI (cdylib). Roslyn source generators remain available for .NET-native workflow development but are not the primary transpilation path.
+
 ### Roslyn Incremental Generator (`DurableWorkflowGenerator.cs`)
 Generates static state machine runners for methods decorated with `[DurableWorkflow]` at build time:
 
@@ -259,9 +263,9 @@ dotnet run --project tools/temporal2velocity -- --hydrate 1001 25
 
 ---
 
-## 9. Empirical BenchmarkDotNet Verification & Scaling Matrices
+## 9. Empirical Benchmark Verification & Scaling Matrices
 
-*Environment: Intel Core i7-10510U CPU @ 1.80GHz, Windows 11 X64, .NET 10.0.5 RyuJIT AVX2. Benchmarks executed InProcess via BenchmarkDotNet v0.14.0.*
+> **Note (September 2026):** Benchmarks are now executed via Rust `cargo test` and the `velocity-bench-server` crate. The BenchmarkDotNet results below were from the legacy .NET-first architecture and are retained for historical reference. Current production benchmarks use the Rust core engine.
 
 ### Head-to-Head Benchmark Matrix (Temporal Replay vs V.E.L.O.C.I.T.Y. Pointer Cast):
 
@@ -283,7 +287,7 @@ dotnet run --project tools/temporal2velocity -- --hydrate 1001 25
 
 ## 10. Crash Recovery Fuzzing & Resilience Harness
 
-The crash fuzzing harness ([`CrashFuzzHarness.cs`](file:///e:/Temporal-V2/VELOCITY-WorkFlow/benchmarks/Velocity.Workflow.Benchmarks/CrashFuzzHarness.cs)) simulates hard process kills (`kill -9`) mid-step, flushes bytes to disk, restarts the process, and verifies instant pointer-cast state recovery.
+The crash fuzzing harness ([`chaos_load_tests.rs`](../shared/velocity-workflow-engine/tests/chaos_load_tests.rs)) simulates hard process kills, flushes bytes to disk, restarts the process, and verifies instant pointer-cast state recovery. 12 chaos tests cover network partitions, resource exhaustion, crash recovery, and data integrity.
 
 ### Test Execution Result:
 ```
@@ -340,23 +344,41 @@ lib.velocity_slab_create(1001, 2002, 100, ctypes.byref(header))
 
 ## 12. Production Deployment & Operational Runbook
 
+### Durability Mode Configuration
+
+The engine supports three durability modes, selected at construction time:
+
+| Mode | Constructor | Guarantees | Best For |
+|------|-------------|------------|----------|
+| `InMemory` | `WorkflowEngine::new()` | None — all state lost on crash | Testing, development |
+| `WalOnly` | `WorkflowEngine::with_wal(path, size)` | WAL file + background fsync | Lightweight persistence |
+| `Production` | `WorkflowEngine::with_production_wal(path, size)` | WAL + strict fsync per event + full event history + replay verification | Production deployments |
+
+In **Production** mode, all workflow lifecycle events (start, step, complete, signal, fail, cancel, terminate) flow through `append_durable_event()`, which performs:
+1. WAL append with CRC-32 checksum
+2. **Strict fsync** — data is durable on disk before returning
+3. Full event payload capture in history store for replay verification
+
+All errors are propagated via `Result<(), String>` — no WAL or fsync errors are silently discarded.
+
 ### Build Requirements:
 - **Rust Toolchain**: `cargo 1.80+`
-- **.NET SDK**: `.NET 10.0+`
+- **.NET SDK**: `.NET 10.0+` (for .NET FFI wrapper server)
 
 ### Build & Deploy Commands:
 ```powershell
-# 1. Build Rust FFI Core Library
-cd velocity-workflow-core
+# 1. Build Rust Core Engine
 cargo build --release
 
-# 2. Build .NET Master Solution
-cd ..
-dotnet build -c Release
+# 2. Build .NET FFI Wrapper Server
+dotnet build -c Release server/server/velocity-workflow-server/
 
-# 3. Execute Complete Test Suite
-dotnet test
+# 3. Execute Rust Test Suite (2,165+ tests)
+cargo test -p velocity-workflow-engine --lib
 
-# 4. Run Reproducible Benchmark Script
-powershell -ExecutionPolicy Bypass -File ./benchmarks/run_reproducible_benchmarks.ps1
+# 4. Execute Chaos Tests (12 tests)
+cargo test -p velocity-workflow-engine --test chaos_load_tests
+
+# 5. Run Benchmarks
+cargo run --release -p velocity-bench-server --bin velocity-bench
 ```

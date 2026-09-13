@@ -1,0 +1,9 @@
+[package]
+name = "nda-mcp-server"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+velocity-nmcp-protocol = { path = "../../../shared/velocity-nmcp-protocol" }
+velocity-workflow-core = { path = "../../../shared/velocity-workflow-core" }
+serde = { version = "1.0", features = ["derive"] }

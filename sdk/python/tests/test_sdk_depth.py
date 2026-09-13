@@ -199,8 +199,8 @@ class TestMockVelocityClient:
         handle = client.start_workflow("test_workflow", total_steps=3)
 
         assert handle.workflow_key > 0
-        assert handle.workflow_id > 0
-        assert handle.run_id > 0
+        assert handle.workflow_id == str(handle.workflow_key)
+        assert handle.run_id == str(handle.workflow_key + 1000)
 
     def test_mock_client_describe_workflow(self):
         """Test describing a workflow."""
@@ -208,10 +208,8 @@ class TestMockVelocityClient:
         handle = client.start_workflow("test_workflow", total_steps=5)
 
         description = client.describe_workflow(handle.workflow_key)
-        assert description.workflow_key == handle.workflow_key
+        assert description.workflow_id == str(handle.workflow_key)
         assert description.status == WorkflowStatus.RUNNING
-        assert description.total_steps == 5
-        assert description.current_step == 0
 
     def test_mock_client_signal_workflow(self):
         """Test signaling a workflow."""

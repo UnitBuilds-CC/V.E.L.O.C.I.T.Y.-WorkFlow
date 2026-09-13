@@ -20,7 +20,7 @@
 
 | Error | Cause | Solution |
 |-------|-------|----------|
-| `Failed to bind to port 7234` | Port already in use | Change `VELOCITY_GRPC_PORT` or stop the conflicting process |
+| `Failed to bind to port 7234` | Port already in use | Change `VELOCITY_VCTP_PORT` or stop the conflicting process |
 | `Rust FFI library not found` | Native library not built | Run `cargo build --release` in `velocity-workflow-core/` |
 | `Data directory not writable` | Permission denied | Check `VELOCITY_DATA_DIR` permissions |
 | `Slab file corrupted` | Previous crash left bad state | Delete corrupted `.slab` files and restart |
@@ -35,7 +35,7 @@ ConnectionError: Failed to connect to localhost:7234
 
 **Checklist:**
 1. Verify the server is running: `curl http://localhost:7233/health`
-2. Check the port is correct (default: 7234 for gRPC)
+2. Check the port is correct (default: 7234 for VCTP/UDP)
 3. Verify no firewall is blocking the port
 4. Check TLS settings match between client and server
 5. If using Docker, ensure port mapping is correct: `-p 7234:7234`
@@ -113,6 +113,36 @@ assert ok, "Signal was rejected"
 3. Increase `VELOCITY_MAX_WORKFLOWS` if hitting the limit
 4. Check network latency between workers and server
 
+### WAL fsync Errors
+
+**Symptom:** Server logs show `fsync failed` or `WAL write error`. In production mode, these errors are propagated to clients as `Internal` errors.
+
+**Causes:**
+- Disk full or nearly full
+- Disk I/O errors (failing hardware)
+- File permissions changed on WAL file
+- Filesystem mounted read-only after error
+
+**Solutions:**
+1. Check disk space: `df -h /data/velocity/`
+2. Check disk health: `smartctl -a /dev/sdX`
+3. Verify WAL file permissions: `ls -la velocity*.wal`
+4. Check filesystem mount status: `mount | grep data`
+5. **Do NOT disable strict fsync in production** — this risks data loss. Fix the underlying disk issue instead.
+6. If WAL is corrupted, the server can start fresh (data from last PG sync is preserved in embedded mode)
+
+### Production Durability Mode
+
+**Symptom:** Server refuses to start or rejects writes with durability-related errors.
+
+**Context:** Production mode (`DurabilityMode::Production`) enforces strict `fsync()` after every step. All WAL/fsync errors are propagated — the server will never silently drop data.
+
+**Solutions:**
+1. Ensure the data volume supports low-latency fsync (NVMe SSD recommended)
+2. Check that the WAL directory is on a filesystem that supports fsync (not tmpfs)
+3. Monitor `velocity_wal_unsynced_bytes` metric — should be near zero in production mode
+4. If throughput is too low, consider the `batch` fsync policy (fsync every N steps) with appropriate monitoring
+
 ---
 
 ## Debugging Techniques
@@ -123,7 +153,7 @@ Set the log level to `debug` or `trace`:
 
 ```bash
 # Environment variable
-VELOCITY_LOG_LEVEL=debug dotnet run
+VELOCITY_LOG_LEVEL=debug cargo run -p velocity-dev-server
 
 # Or in configuration file
 [server]
@@ -189,14 +219,13 @@ logging.basicConfig(level=logging.DEBUG)
 
 **TypeScript:**
 ```typescript
-const client = new VelocityClient('localhost:7234', {
-  debug: true,  // Enables request/response logging
-});
+import { Client } from '@velocity-workflow/sdk';
+const client = new Client({ connection: { address: 'localhost:7234' }, debug: true });
 ```
 
 **Go:**
 ```go
-client, _ := velocity_sdk.NewClient("localhost:7234", "", velocity_sdk.WithDebug())
+client, _ := velocity.NewClient("localhost:7234", "", velocity.WithDebug())
 ```
 
 ---
@@ -206,7 +235,7 @@ client, _ := velocity_sdk.NewClient("localhost:7234", "", velocity_sdk.WithDebug
 ### General
 
 **Q: Do I need a database to run VELOCITY-WorkFlow?**
-A: No. VELOCITY uses slab files and WAL segments for persistence. PostgreSQL is optional and only needed for the visibility/query feature.
+A: No. The Server and Binary flavors use slab files and WAL segments for persistence (with strict fsync in production). PostgreSQL is optional — used as a secondary persistence layer (step_journal) or for the Embedded flavor and visibility/query feature.
 
 **Q: Can I run VELOCITY embedded in my application?**
 A: Yes. The Rust core can be linked directly via FFI. See the Rust SDK for examples.

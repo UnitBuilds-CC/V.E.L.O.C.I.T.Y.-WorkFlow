@@ -1,0 +1,13 @@
+{
+  "name": "mcp-bench-server",
+  "version": "1.0.0",
+  "description": "Standard JSON-RPC MCP server for durable execution benchmark",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "bench": "node server.js --bench-mode"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1"
+  }
+}

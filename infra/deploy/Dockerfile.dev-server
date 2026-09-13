@@ -1,0 +1,32 @@
+FROM rust:1.88-slim-bookworm
+
+RUN apt-get update && apt-get install -y protobuf-compiler && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Copy proto files
+COPY binary/bench/proto/ /proto/
+
+# Copy dev server source
+COPY binary/dev-server/Cargo.toml velocity-dev-server/Cargo.toml
+COPY binary/dev-server/build.rs velocity-dev-server/build.rs
+COPY binary/dev-server/src/ velocity-dev-server/src/
+
+# Fix build.rs to use the correct proto path
+RUN sed -i 's|../velocity-bench/proto/|/proto/|g' velocity-dev-server/build.rs
+
+WORKDIR /app/velocity-dev-server
+
+# Build
+RUN cargo build --release
+
+EXPOSE 7233 7234 8233
+
+
+# Create non-root user for container security
+RUN groupadd -r velocity && useradd -r -g velocity -m -s /bin/false velocity && \
+    mkdir -p /var/lib/velocity && chown velocity:velocity /var/lib/velocity
+
+USER velocity
+
+CMD ["./target/release/velocity-dev", "--port", "7233", "--grpc-port", "7234", "--ui-port", "8233"]

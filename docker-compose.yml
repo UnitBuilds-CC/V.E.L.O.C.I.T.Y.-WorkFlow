@@ -22,7 +22,7 @@ services:
     image: ${VELOCITY_SERVER_IMAGE:-velocity-server:latest}
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: server/docker/Dockerfile
     container_name: velocity-server
     ports:
       - "5000:5000"   # HTTP API
@@ -31,8 +31,7 @@ services:
       - TZ=UTC
       - LOG_LEVEL=information
       - ASPNETCORE_ENVIRONMENT=Production
-      - ASPNETCORE_URLS=http://+:5000
-      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=velocity;Username=velocity;Password=${POSTGRES_PASSWORD:-velocity_secret}
+      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=velocity;Username=velocity;Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
       - GRPC__PORT=50051
       - VELOCITY__METRICS__ENABLED=true
       - VELOCITY__LOGGING__LEVEL=Information
@@ -67,11 +66,11 @@ services:
     image: postgres:16-alpine
     container_name: velocity-postgres
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     environment:
       - POSTGRES_DB=velocity
       - POSTGRES_USER=velocity
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-velocity_secret}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set — do not use default credentials in production}
       - POSTGRES_INITDB_ARGS=--auth-host=scram-sha-256
     volumes:
       - postgres-data:/var/lib/postgresql/data
@@ -105,7 +104,7 @@ services:
     ports:
       - "9090:9090"
     volumes:
-      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
@@ -142,11 +141,11 @@ services:
       - "3000:3000"
     environment:
       - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
-      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD must be set — do not use default credentials in production}
       - GF_USERS_ALLOW_SIGN_UP=false
     volumes:
       - grafana-data:/var/lib/grafana
-      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/deploy/grafana/provisioning:/etc/grafana/provisioning:ro
     depends_on:
       prometheus:
         condition: service_healthy
@@ -177,7 +176,7 @@ services:
   velocity-cli:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: server/docker/Dockerfile
     container_name: velocity-cli
     entrypoint: ["dotnet", "Velocity.Workflow.Server.dll"]
     command: ["cli", "--help"]
@@ -185,7 +184,7 @@ services:
       - TZ=UTC
       - LOG_LEVEL=information
       - ASPNETCORE_ENVIRONMENT=Production
-      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=velocity;Username=velocity;Password=${POSTGRES_PASSWORD:-velocity_secret}
+      - ConnectionStrings__Postgres=Host=postgres;Port=5432;Database=velocity;Username=velocity;Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
       - VELOCITY__SERVER__URL=http://velocity-server:5000
       - VELOCITY__GRPC__URL=http://velocity-server:50051
     depends_on:
@@ -211,7 +210,7 @@ services:
     image: ${VELOCITY_WEB_IMAGE:-velocity-web:latest}
     build:
       context: .
-      dockerfile: Dockerfile.web
+      dockerfile: server/docker/Dockerfile.web
     container_name: velocity-web
     ports:
       - "8080:80"

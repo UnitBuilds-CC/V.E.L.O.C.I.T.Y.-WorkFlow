@@ -10,8 +10,8 @@
 2. [Prerequisites](#prerequisites)
 3. [Building the Dev Server](#building-the-dev-server)
 4. [Starting the Server](#starting-the-server)
-5. [Flavor 1: Velocity Classic (gRPC)](#flavor-1-velocity-classic-grpc)
-6. [Flavor 2: Velocity Runtime (HTTP)](#flavor-2-velocity-runtime-http)
+5. [Flavor 1: Velocity Server (VCTP)](#flavor-1-velocity-server-vctp)
+6. [Flavor 2: Velocity Binary (HTTP)](#flavor-2-velocity-binary-http)
 7. [Flavor 3: Velocity Embedded (Postgres)](#flavor-3-velocity-embedded-postgres)
 8. [API Reference](#api-reference)
 9. [Health and Metrics](#health-and-metrics)
@@ -27,8 +27,8 @@ The VELOCITY Dev Server is a single binary that provides a complete in-memory wo
 
 **Key features:**
 - In-memory workflow engine with WAL persistence
-- HTTP REST API (Velocity Runtime flavor)
-- gRPC BenchmarkService (Velocity Classic flavor)
+- HTTP REST API (Velocity Binary flavor)
+- VCTP zero-copy UDP transport (Velocity Server flavor)
 - Deep health checks (`/health`) with version, uptime, workflow counts
 - Prometheus metrics (`/metrics`)
 - AES-256-GCM encryption at rest with key rotation
@@ -110,9 +110,9 @@ The server starts and logs:
 
 ---
 
-## Flavor 1: Velocity Classic (gRPC)
+## Flavor 1: Velocity Server (VCTP)
 
-Start with gRPC enabled for Temporal-compatible API:
+Start with gRPC enabled for Temporal-compatible API with VCTP zero-copy UDP transport and WAL persistence:
 
 ```bash
 cargo run --release -p velocity-dev-server -- --grpc-port 7234
@@ -121,6 +121,8 @@ cargo run --release -p velocity-dev-server -- --grpc-port 7234
 This starts:
 - HTTP API on port 7233 (default)
 - gRPC on port 7234
+
+**Durability:** Production mode enforces strict `fsync()` after every WAL write. All fsync errors are propagated to callers.
 
 ### Connect with Temporal SDKs
 
@@ -142,9 +144,9 @@ client = await Client.connect("localhost:7234")
 
 ---
 
-## Flavor 2: Velocity Runtime (HTTP)
+## Flavor 2: Velocity Binary (HTTP)
 
-The default mode — HTTP REST API:
+The default mode — HTTP REST API with NMCP shared memory IPC and WebSocket transport:
 
 ```bash
 cargo run --release -p velocity-dev-server -- --port 7233

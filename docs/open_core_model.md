@@ -28,7 +28,7 @@ compliance, and support.
 | **SDKs** | C# FFI Bridge, Go SDK, Python SDK, TypeScript SDK, Java SDK |
 | **Tooling** | Roslyn AST Transpiler, Source Generators (VEL0001-0003), Slab Visualizer |
 | **Hardware** | HAL, Merkle ECC Self-Healing, Hardware Traits |
-| **Operations** | Metrics, Cluster Management, Network Replication (TCP/UDP), Chaos Endurance |
+| **Operations** | Metrics, Cluster Management, Network Replication (TCP/UDP), Chaos Endurance, OTLP Tracing |
 | **Migration** | temporal2velocity Migration Tool |
 
 ### Community Support
@@ -79,14 +79,16 @@ Raft consensus                     ✓            ✓
 Search attribute indexing          ✓            ✓
 Chaos engineering                  ✓            ✓
 Slab visualizer                    ✓            ✓
+Distributed tracing (OTLP)         ✓            ✓
 Binary hot-swapping                ✗            ✓
 SSO/SAML auth                      ✗            ✓
 Multi-region replication           ✗            ✓
 SOC 2 / HIPAA tooling             ✗            ✓
 Smart NIC offload                  ✗            ✓
-Distributed tracing                ✗            ✓
 24/7 support                       ✗            ✓
 ```
+
+> **Note:** Distributed tracing integration (OpenTelemetry/OTLP) is available in the Community Edition. Enterprise adds custom metric export pipelines, real-time workflow inspector, and performance profiling dashboards.
 
 ---
 

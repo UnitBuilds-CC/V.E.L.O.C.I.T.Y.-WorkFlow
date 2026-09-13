@@ -24,27 +24,31 @@
 
 The VELOCITY Java SDK provides an idiomatic Java API with annotation-based workflow definitions, typed exceptions, and a high-level client. It uses gRPC for communication with the VELOCITY server.
 
-**Package location:** `velocity-sdk-java/`
+**Package location:** `server/sdk-java/`
 
 ---
 
 ## Installation
 
 ```bash
-cd velocity-sdk-java
-./gradlew build
+cd server/sdk-java
+mvn clean install
 
 # Or use as a dependency in your project
-# Add to build.gradle:
-# implementation project(':velocity-sdk-java')
+# Add to pom.xml:
+# <dependency>
+#   <groupId>io.velocity</groupId>
+#   <artifactId>velocity-sdk-java</artifactId>
+#   <version>1.0.0</version>
+# </dependency>
 ```
 
 ### Prerequisites
 
 | Tool | Version | Purpose |
-|------|---------|---------|
+|------|---------|--------|
 | Java | 17+ | Runtime |
-| Gradle | 8.0+ | Build system |
+| Maven | 3.8+ | Build system |
 | VELOCITY server | Running | Workflow engine |
 
 ---
@@ -197,7 +201,9 @@ Workers poll for tasks and execute workflows/activities:
 import io.velocity.*;
 
 WorkerOptions workerOptions = new WorkerOptions();
+workerOptions.setHostPort("localhost:50051");
 workerOptions.setTaskQueue("orders");
+workerOptions.setUseTls(true);  // Enable TLS for production deployments
 workerOptions.setWorkflows(Map.of("orderWorkflow", OrderWorkflow::execute));
 workerOptions.setActivities(Map.of(
     "fetchOrderData", FetchOrderActivity::execute,
@@ -207,7 +213,7 @@ workerOptions.setActivities(Map.of(
 Worker worker = new Worker(workerOptions);
 
 // Start (blocks until stopped)
-worker.start();
+worker.run(); // blocks until stop() is called
 
 // Stop gracefully
 worker.stop();

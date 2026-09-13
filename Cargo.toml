@@ -1,21 +1,33 @@
 [workspace]
 members = [
-    "velocity-workflow-core",
-    "velocity-workflow-engine",
-    "velocity-workflow-daemon",
-    "velocity-workflow-server",
-    "velocity-nmcp-protocol",
-    "velocity-server-bootstrap",
-    "velocity-bench",
-    "velocity-dev-server",
-    "velocity-test-framework",
-    "velocity-embedded",
-    "velocity-embedded-server",
-    "velocity-classic",
-    "velocity-classic-server",
-    "bench-suite/prod-bench",
-    "bench-suite/velocity-bench-server",
-    "sdk/rust",
+    # Shared engine
+    "shared/velocity-workflow-core",
+    "shared/velocity-workflow-engine",
+    "shared/velocity-workflow-daemon",
+    "shared/velocity-nmcp-protocol",
+    "shared/velocity-server-bootstrap",
+    "shared/velocity-test-framework",
+    "shared/sdk/rust",
+    # Flavor 1: Server (VCTP)
+    "server/server/velocity-workflow-server",
+    # Flavor 2: Binary (HTTP/NMCP)
+    "binary/server/classic",
+    "binary/server/classic-server",
+    "binary/bench",
+    "binary/dev-server",
+    # Flavor 3: Embedded (PostgreSQL)
+    "embedded/server/embedded",
+    "embedded/server/embedded-server",
+    # Benchmarks
+    "bench/bench-suite/prod-bench",
+    "bench/bench-suite/velocity-bench-server",
+    "bench/bench-suite/nmcp-bench",
+    "bench/bench-suite/nmcp-mcp-server",
+    "bench/bench-suite/nmcp-mcp-bench",
+    "bench/bench-suite/nda-mcp-server",
+    "bench/bench-suite/nda-mcp-bench",
+    "bench/bench-suite/nda-mcp-durable-server",
+    "bench/bench-suite/nda-mcp-durable-bench",
 ]
 resolver = "2"
 

@@ -12,12 +12,12 @@
 
 ## Key Features
 
-- **Three deployment flavors** — Classic (gRPC, replaces Temporal), Runtime (HTTP, replaces Restate), Embedded (PostgreSQL, replaces DBOS)
-- **Zero-allocation core** — `repr(C)` slab allocator, O(1) bitmask delta tracking, `#![no_std]` Rust validation crate
-- **Production server** — WAL persistence, AES-256-GCM encryption with key rotation, Merkle root integrity verification, slab allocator
+- **Three deployment flavors** — Server (VCTP/WAL, replaces Temporal), Binary (NMCP/shmem+WS, replaces Restate), Embedded (PostgreSQL/SERIALIZABLE, replaces DBOS)
+- **Zero-allocation core** — `repr(C)` slab allocator, O(1) bitmask delta tracking, zero-allocation Rust core crate
+- **Production durability** — Three-mode WAL (InMemory/WalOnly/Production), strict fsync per operation, all errors propagated via `Result<(), String>`
 - **7 language SDKs** — TypeScript, Python, Go, Java, Rust, PHP, Ruby — all connecting via gRPC to the same server
 - **Sub-4ms p99 latency** — Measured on GCE e2-standard-4 production servers under real gRPC workloads
-- **5 MB memory footprint** — Production server runs lightweight enough for edge and container-constrained environments
+- **~15 MB memory footprint** — Rust binary uses ~15 MB containerized (Docker), ~5 MB bare-metal (GCE). 22x less than Temporal (~330 MB), 18x less than Restate (~270 MB), 4.5x less than DBOS (~68 MB)
 - **Roslyn source generators** — C# workflows compile directly via `[DurableWorkflow]` attribute with determinism analysis at build time
 - **Automatic migration** — `temporal2velocity` CLI transpiles Temporal TypeScript/C# workflows; `velocity-migrate` converts between SDK flavors
 - **No external database required** — Core engine persists to memory-mapped `.slab` files with cryptographic SHA-256 Merkle proofs
@@ -29,14 +29,14 @@
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
 │  LANGUAGE SDKs (TypeScript, Python, Go, Java, Rust, PHP, Ruby)     │
-│  Connect via gRPC (BenchmarkService proto) or HTTP (Runtime)       │
+│  Connect via VCTP/UDP or gRPC (BenchmarkService proto for benchmarks) or NMCP (Binary)       │
 └──────────────────────────────────┬──────────────────────────────────┘
                                    │ gRPC / HTTP
                                    ▼
 ┌─────────────────────────────────────────────────────────────────────┐
 │  VELOCITY SERVER (binary: velocity-server)                          │
 │  Production server wrapping WorkflowEngine with gRPC/HTTP API      │
-│  • BenchmarkService (33 RPCs)  • Namespace registry                │
+│  • BenchmarkService (38 RPCs)  • Namespace registry                │
 │  • Task queue dispatch         • Timer engine                      │
 │  • Prometheus /metrics         • Health checks                     │
 └──────────────────────────────────┬──────────────────────────────────┘
@@ -44,7 +44,7 @@
                                    ▼
 ┌─────────────────────────────────────────────────────────────────────┐
 │  WORKFLOW ENGINE (velocity-workflow-engine)                         │
-│  • Task queue, timer engine, WAL persistence                        │
+│  • Task queue, timer engine, 3-mode WAL (InMemory/WalOnly/Production)│
 │  • AES-256-GCM encryption with key rotation (RwLock<EncryptionState>)│
 │  • Slab allocator, history store, saga orchestrator                 │
 │  • Batch executor, heartbeat tracker, replay engine, worker versioning│
@@ -67,9 +67,9 @@
 
 | Flavor | Replaces | Protocol | Crate / Package | Status |
 |--------|----------|----------|-----------------|--------|
-| **Velocity Classic** | Temporal | gRPC (HTTP/2) | `velocity-classic` (Rust), `@velocity-workflow/classic` (TS) | Benchmarked |
-| **Velocity Runtime** | Restate | HTTP/1.1 JSON | `velocity-runtime-python`, `@velocity-workflow/runtime` (TS) | Benchmarked |
-| **Velocity Embedded** | DBOS | HTTP + PostgreSQL | `velocity-embedded` (Rust), `@velocity-workflow/embedded` (TS) | Complete |
+| **Velocity Server** | Temporal | VCTP (zero-copy UDP) + WAL | `velocity-server` (Rust), `@velocity-workflow/server` (TS) | Benchmarked |
+| **Velocity Binary** | Restate | NMCP (shmem + WebSocket) + WAL | `velocity-classic-server` (Rust), `@velocity-workflow/binary` (TS) | Benchmarked |
+| **Velocity Embedded** | DBOS | PostgreSQL (SERIALIZABLE) | `velocity-embedded` (Rust), `@velocity-workflow/embedded` (TS) | Complete |
 
 All three flavors share the same `velocity-workflow-engine` core. For local development, the `velocity-dev-server` (binary: `velocity-dev`) provides a zero-setup in-memory experience with HTTP API, gRPC, and web UI.
 
@@ -92,7 +92,7 @@ cargo run --release -p velocity-dev-server -- --port 7233 --grpc-port 7234
 
 ```bash
 # Start the production server (real WorkflowEngine)
-cargo run --release -p velocity-workflow-server -- --ip 0.0.0.0 --grpc-port 7234
+cargo run --release -p velocity-workflow-server -- --ip 0.0.0.0 --vctp-port 7234
 
 # Production features: WAL persistence, AES-256-GCM encryption,
 # slab allocator, Merkle root verification, Prometheus /metrics
@@ -102,14 +102,18 @@ cargo run --release -p velocity-workflow-server -- --ip 0.0.0.0 --grpc-port 7234
 
 **Docker:**
 ```bash
-docker pull ghcr.io/unitbuilds-cc/velocity-workflow:latest
-docker run -p 7234:7234 ghcr.io/unitbuilds-cc/velocity-workflow:latest
+# Build the .NET server image (Rust engine + .NET gRPC/HTTP wrapper)
+docker build -t velocity-server:latest -f server/docker/Dockerfile .
+docker run -p 5000:5000 -p 50051:50051 -p 50052:50052 velocity-server:latest
+# Ports: 5000 (HTTP API), 50051 (gRPC), 50052 (gRPC+TLS)
 ```
 
 **Helm (Kubernetes):**
 ```bash
-helm repo add velocity https://charts.velocity-workflow.io
-helm install velocity velocity/velocity --set replicas=3
+# Deploy to any K8s cluster (tested with kind, Docker Desktop, GKE)
+helm install velocity infra/deploy/helm/velocity/ \
+    --set postgresql.auth.password=<your-password> \
+    --namespace velocity-system --create-namespace
 ```
 
 **npm (TypeScript SDK):**
@@ -193,10 +197,10 @@ Seven language SDKs connect to the Velocity server over gRPC. Each SDK provides 
 | **TypeScript** | `@velocity-workflow/sdk` | `npm install @velocity-workflow/sdk` | Node 18+ |
 | **Python** | `velocity-workflow` | `pip install velocity-workflow` | Python 3.8+ |
 | **Go** | `github.com/velocity-workflow/sdk-go` | `go get github.com/velocity-workflow/sdk-go` | Go 1.21+ |
-| **Java** | `io.velocity:velocity-sdk-java` | Maven dependency | Java 11+ |
+| **Java** | `io.velocity:velocity-sdk-java` | Maven dependency | Java 17+ |
 | **Rust** | `velocity-sdk` | `cargo add velocity-sdk` | Rust 1.82+ |
 | **PHP** | `velocity/workflow-sdk` | `composer require velocity/workflow-sdk` | PHP 8.1+ |
-| **Ruby** | `velocity_sdk` | `gem install velocity_sdk` | Ruby 3.0+ |
+| **Ruby** | `velocity_sdk` | `gem install velocity_sdk` | Ruby 3.1+ |
 
 ### Flavor-Specific SDKs
 
@@ -215,13 +219,13 @@ Each SDK ships with ready-to-run worker examples:
 
 | Language | Example | Path |
 |----------|---------|------|
-| TypeScript | `simple-worker.ts` | `sdk/typescript/examples/simple-worker.ts` |
+| TypeScript | `simple-worker.ts` | `shared/sdk/typescript/examples/simple-worker.ts` |
 | Python | `simple_worker.py` | `sdk/python/examples/simple_worker.py` |
-| Go | `simple_worker.go` | `sdk/go/examples/simple_worker.go` |
-| Java | `HelloWorld.java` | `velocity-sdk-java/examples/HelloWorld.java` |
-| Rust | `simple_worker.rs` | `sdk/rust/examples/simple_worker.rs` |
-| PHP | `simple_worker.php` | `sdk/php/examples/simple_worker.php` |
-| Ruby | `simple_worker.rb` | `sdk/ruby/examples/simple_worker.rb` |
+| Go | `simple_worker.go` | `shared/sdk/go/examples/simple_worker.go` |
+| Java | `SimpleWorker.java` | `server/sdk-java/src/main/java/io/velocity/examples/SimpleWorker.java` |
+| Rust | `simple_worker.rs` | `shared/sdk/rust/examples/simple_worker.rs` |
+| PHP | `simple_worker.php` | `shared/sdk/php/examples/simple_worker.php` |
+| Ruby | `simple_worker.rb` | `shared/sdk/ruby/examples/simple_worker.rb` |
 
 ---
 
@@ -229,9 +233,9 @@ Each SDK ships with ready-to-run worker examples:
 
 ### Cloud Benchmark — August 2026 (GCE Production Server)
 
-Measured on **6 dedicated GCE VMs** (e2-standard-4, 4 vCPU, 16GB RAM, us-east1-b, Debian 12) using the **production server** (`velocity-server`) with WAL persistence, AES-256-GCM encryption, and slab allocator. Both Velocity Classic and Runtime were benchmarked through identical gRPC paths via the `BenchmarkService` proto.
+Measured on **6 dedicated GCE VMs** (e2-standard-4, 4 vCPU, 16GB RAM, us-east1-b, Debian 12) using the **production server** (`velocity-server`) with WAL persistence, AES-256-GCM encryption, and slab allocator. Both Velocity Server and Binary were benchmarked through identical paths.
 
-#### Velocity Classic vs Runtime — p99 Latency
+#### Velocity Server vs Binary — p99 Latency
 
 | Workload | Classic p99 | Runtime p99 | Delta | Runtime Memory |
 |:---|---:|---:|---:|---:|
@@ -240,25 +244,97 @@ Measured on **6 dedicated GCE VMs** (e2-standard-4, 4 vCPU, 16GB RAM, us-east1-b
 | cold_start | 4,534 µs | 4,050 µs | **-11%** | 5.2 MB |
 
 **Key findings:**
-- Velocity Runtime is **14–27% faster** than Classic across all workloads on production hardware
+- Velocity Binary is **14–27% faster** than Server across all workloads on production hardware
 - Memory footprint is **5.1 MB** — suitable for edge and container-constrained environments
 - The production engine uses 5-second long-poll for `PollWorkflowTask` (by design for real workflows), making single-client ops/sec artificially low — **p99 latency is the meaningful metric**
 - Real-world throughput with concurrent clients is significantly higher than single-client measurements
 
-### Local Benchmark — Dev Server vs Temporal (18 Workloads)
+### Comprehensive Benchmark — 6 Engines, Full Durability (August 2026)
 
-Measured on Windows 11 x64 via `velocity-bench`. Both engines connect through identical gRPC paths (same `BenchmarkService` proto, 33 RPCs). Full report: [`bench_results.md`](bench_results.md).
+All 6 engines ran with **full synchronous persistence** (WAL fsync per step for Velocity, PostgreSQL synchronous commit for Temporal/DBOS, durable journal fsync for Restate). 30 iterations per workload, 7 workloads, 0% error rate across 126 service-workload combinations. Docker Desktop, Windows 11, 2 CPU / 2 GB RAM per container.
 
-| Workload | VELOCITY ops/s | Temporal ops/s | Δ | VELOCITY p99 | Temporal p99 |
+#### Velocity Server vs Temporal
+
+| Workload | Velocity ops/s | Temporal ops/s | Throughput Δ | Velocity p50 | Temporal p50 |
 |:---|---:|---:|---:|---:|---:|
-| **simple_workflow** | **847** | 749 | **+13%** | 553µs | 525µs |
-| query_burst | — | — | — | 457µs | 1,534µs |
-| concurrent_1k | — | — | — | 462µs | 509µs |
-| child_workflows | — | — | — | 480µs | 547µs |
-| saga_pattern | — | — | — | 534µs | 507µs |
-| crash_recovery | — | — | — | 584µs | 519µs |
+| simple_workflow | 59.7 | 1.9 | **31.6x** | 16.0 ms | 304.3 ms |
+| cold_start | 221.5 | 18.4 | **12.0x** | 4.4 ms | 53.4 ms |
+| echo | 230.3 | 16.7 | **13.8x** | 4.1 ms | 53.5 ms |
+| multi_step | 7.8 | 0.1 | **74.3x** | 126.1 ms | 9,075 ms |
+| signal_storm | 15.0 | 0.7 | **22.0x** | 66.4 ms | 948.9 ms |
+| durable_promise | 173.4 | 18.8 | **9.2x** | 5.5 ms | 52.2 ms |
+| concurrent | 62.6 | 16.2 | **3.9x** | 15.6 ms | 57.9 ms |
 
-*18 workloads total. Signal/query workloads report latency only. Full matrix in [bench_results.md](bench_results.md).*
+**Geometric mean: ~17x throughput advantage, ~17x latency advantage.**
+Memory: Velocity ~15 MB vs Temporal ~330 MB (22x less). Storage: Velocity WAL 0.4 MB vs Temporal PG 28.7 MB (72x less).
+
+#### Velocity Classic vs Restate
+
+| Workload | Velocity ops/s | Restate ops/s | Winner |
+|:---|---:|---:|:---|
+| simple_workflow | 56.4 | 33.7 | **Velocity 1.7x** |
+| cold_start | 208.5 | 115.1 | **Velocity 1.8x** |
+| echo | 211.7 | 120.9 | **Velocity 1.8x** |
+| multi_step | 7.7 | 82.0 | Restate 10.7x |
+| signal_storm | 14.4 | 83.3 | Restate 5.8x |
+| durable_promise | 167.2 | 118.4 | **Velocity 1.4x** |
+| concurrent | 55.1 | 125.6 | Restate 2.3x |
+
+Velocity wins on simple/fast workloads; Restate's virtual object batching excels on multi-step/signal/concurrent patterns. Memory: Velocity ~15 MB vs Restate ~270 MB (18x less).
+
+#### Velocity Embedded vs DBOS
+
+| Workload | Velocity ops/s | DBOS ops/s | Throughput Δ |
+|:---|---:|---:|:---|
+| simple_workflow | 66.5 | 20.3 | **3.3x** |
+| cold_start | 330.7 | 100.0 | **3.3x** |
+| echo | 319.6 | 152.2 | **2.1x** |
+| multi_step | 9.2 | 2.8 | **3.3x** |
+| signal_storm | 16.9 | 5.5 | **3.1x** |
+| durable_promise | 228.3 | 72.9 | **3.1x** |
+| concurrent | 66.3 | 96.3 | DBOS 1.5x |
+
+**Geometric mean: ~2.4x throughput advantage.** Memory: Velocity ~15 MB vs DBOS ~68 MB (4.5x less).
+
+Full results: [`bench/bench-suite/bench_results/comprehensive_bench.md`](bench/bench-suite/bench_results/comprehensive_bench.md)
+
+---
+
+## Production Readiness — Verified September 2026
+
+All three deployment flavors have been hardened and verified through comprehensive testing.
+
+### Test Results
+
+| Test Suite | Result | Details |
+|:-----------|:-------|:--------|
+| **Engine unit tests** | 2,165+ passed | Core slab allocator, WAL, timers, sagas, encryption |
+| **Chaos load tests** | 12/12 passed | Network partition, resource exhaustion, pool capacity |
+| **Bootstrap tests** | 49 passed | Server startup, configuration, health probes |
+| **Auth E2E tests** | 35 passed | HMAC-SHA256, JWT, RBAC, forged signature rejection |
+| **Penetration tests** | 30/30 passed | Auth bypass, JWT, RBAC, REST, rate limiting, transport, DoS |
+| **Chaos engineering** | 6/6 phases survived | PG I/O stall, network partition, burst recovery, PG kill |
+| **Soak test** | 306,347 workflows | 5-minute sustained load, 0 failures, 1,021 wf/sec avg |
+| **DR failover** | PASS | 5,000 workflows at 1,293 wf/s, PG killed, recovered in 1s |
+| **K8s integration** | All checks passed | Pods, services, health (HTTP+TLS), metrics, REST API, batch |
+| **K8s chaos** | 5/5 scenarios passed | Pod kill, PG kill, scale 1→3, rolling restart, scale down |
+
+### Docker Image Hardening
+
+- **Non-root**: runs as `velocity` user (uid=999)
+- **Self-signed TLS**: auto-generated at build time via OpenSSL (PFX cert for Kestrel)
+- **Health check**: `/health` endpoint on HTTP port, Docker `HEALTHCHECK` directive
+- **Three endpoints**: HTTP :5000, gRPC :50051, gRPC+TLS :50052
+
+### Kubernetes Deployment
+
+Verified on **kind** (Kubernetes v1.36.1) with full Helm chart deployment:
+- PostgreSQL StatefulSet with persistent volume
+- Server Deployment with liveness/readiness/startup probes
+- ClusterIP Service exposing all endpoints
+- Pod kill recovery in 5s, PG kill recovery with zero server downtime
+- Rolling restart with zero-downtime (3 replicas)
+- Scale 1→3→1 with all pods healthy throughout
 
 ---
 
@@ -274,6 +350,7 @@ Measured on Windows 11 x64 via `velocity-bench`. Both engines connect through id
 | **Cluster Topology** | 4 services (Frontend, History, Matching, Worker) | Single binary or embedded in-process |
 | **Backing Database** | Required (Cassandra / PostgreSQL / MySQL) | Zero external DB (`.slab` mmap files) |
 | **Local Dev Setup** | Docker Compose + CLI server containers | `cargo run -p velocity-dev-server` (no containers) |
+| **Memory Footprint** | ~330 MB (server + worker) | ~15 MB containerized, ~5 MB bare-metal |
 
 ---
 
@@ -285,7 +362,7 @@ The .NET side of the project provides Roslyn source generators and native intero
 |---------|--------|-------------|
 | `Velocity.Workflow.Core` | net10.0 | C# structs (`DurableSlabHeader`, `NdaHeader`, `VctpPacketHeader`) with P/Invoke to native Rust via `NativeBridge` |
 | `Velocity.Workflow.Generators` | netstandard2.0 | Roslyn incremental source generator — `[DurableWorkflow]` attribute auto-generates state machine runners; `DeterminismAnalyzer` flags non-deterministic API calls at build time |
-| `Velocity.Workflow.Server` | net10.0 | C# server entry point |
+| `Velocity.Workflow.Server` | net10.0 | C# gRPC+HTTP admin server wrapping the Rust engine via P/Invoke; serves REST API, SSE events, gRPC (WorkflowGrpcService, AdminGrpcService), JWT auth, Prometheus metrics, and TLS on :50052 |
 
 ```csharp
 using Velocity.Workflow.Core;
@@ -333,55 +410,49 @@ npx @velocity-workflow/migration-toolkit --from temporal --to classic ./workflow
 ├── Velocity.Workflow.slnx                # .NET 10.0 solution (C# core, generators, server, tests)
 │
 │  ── Rust Crates (Cargo workspace) ──
-├── velocity-workflow-core/               # #![no_std] slab engine, C-ABI FFI, SHA-256 Merkle root
-├── velocity-workflow-engine/             # Production engine: WAL, timers, sagas, encryption, task queue
-├── velocity-workflow-server/             # Production gRPC server (binary: velocity-server)
-├── velocity-dev-server/                  # Dev server, in-memory engine (binary: velocity-dev)
-├── velocity-workflow-daemon/             # CLI management tool (binary: velocity)
-├── velocity-bench/                       # Benchmark harness (velocity-bench, temporal-bridge, velocity-bench-http)
-├── velocity-classic/                     # Classic flavor library (Temporal-compatible)
-├── velocity-embedded/                    # Embedded flavor library (DBOS-compatible, Postgres adapter)
+├── shared/velocity-workflow-core/        # Slab engine, C-ABI FFI, SHA-256 Merkle root
+├── shared/velocity-workflow-engine/      # Production engine: WAL, timers, sagas, encryption, task queue
+├── server/server/velocity-workflow-server/ # Production gRPC server (binary: velocity-server)
+├── binary/dev-server/                    # Dev server, in-memory engine (binary: velocity-dev)
+├── shared/velocity-workflow-daemon/      # CLI management tool (binary: velocity)
+├── binary/bench/                         # Benchmark harness (velocity-bench, temporal-bridge, velocity-bench-http)
+├── binary/server/classic/                # Classic flavor library (Temporal-compatible)
+├── embedded/server/embedded/             # Embedded flavor library (DBOS-compatible, Postgres adapter)
 ├── velocity-test-framework/              # Test framework for workflow unit testing
 │
 │  ── Language SDKs ──
-├── sdk/
-│   ├── typescript/                       # @velocity-workflow/sdk (gRPC client)
-│   ├── python/                           # velocity-workflow (gRPC client)
-│   ├── go/                               # github.com/velocity-workflow/sdk-go
-│   ├── java/                             # (symlink/copy — see velocity-sdk-java/)
-│   ├── rust/                             # velocity-sdk (wraps engine as library)
-│   ├── php/                              # velocity/workflow-sdk (FFI or gRPC)
-│   └── ruby/                             # velocity_sdk (FFI or gRPC)
-├── velocity-sdk-python/                  # Python SDK (standalone package)
-├── velocity-sdk-go/                      # Go SDK (standalone module)
-├── velocity-sdk-java/                    # Java SDK (Maven: io.velocity:velocity-sdk-java)
-├── velocity-sdk-typescript/              # TypeScript SDK (standalone package)
+├── shared/sdk/                           # Shared SDK code (go, java, php, python, ruby, rust, typescript)
+├── server/
+│   ├── sdk-typescript/                   # @velocity-workflow/sdk (gRPC client)
+│   ├── sdk-python/                       # velocity-workflow (gRPC client)
+│   ├── sdk-go/                           # github.com/velocity-workflow/sdk-go
+│   ├── sdk-java/                         # io.velocity:velocity-sdk-java (Maven)
+│   └── velocity-workflow-server/         # Production gRPC server
 │
 │  ── Flavor-Specific SDKs ──
-├── velocity-classic-ts/                  # @velocity-workflow/classic (Temporal-compatible TS)
-├── velocity-embedded-ts/                 # @velocity-workflow/embedded (DBOS-compatible TS)
-├── velocity-runtime-python/              # velocity-runtime (Restate-compatible Python)
-├── velocity-runtime-typescript/          # @velocity-workflow/runtime (Restate-compatible TS)
+├── binary/ts-client/                     # @velocity-workflow/classic (Temporal-compatible TS)
+├── embedded/ts-client/                   # @velocity-workflow/embedded (DBOS-compatible TS)
+├── server/runtime-python/                # velocity-runtime (Restate-compatible Python)
+├── server/runtime-typescript/            # @velocity-workflow/runtime (Restate-compatible TS)
 │
 │  ── Migration & Tooling ──
-├── velocity-migration-toolkit/           # @velocity-workflow/migration-toolkit (CLI: velocity-migrate)
-├── tools/temporal2velocity/              # C# CLI: transpile Temporal workflows + hydrate histories
+├── infra/migration-toolkit/              # @velocity-workflow/migration-toolkit (CLI: velocity-migrate)
+├── infra/tools/temporal2velocity/        # C# CLI: transpile Temporal workflows + hydrate histories
 │
 │  ── Infrastructure ──
-├── proto/velocity/v1/                    # Protobuf definitions (10 .proto files, BenchmarkService)
-├── deploy/                               # Dockerfiles, Helm chart, K8s manifests, Kustomize, operator
-├── cloud-bench/                          # Cloud benchmark orchestration (GCE/AWS)
-├── migrations/                           # PostgreSQL schema migrations (001–006)
-├── benchmarks/                           # BenchmarkDotNet micro-benchmarks & crash fuzzing
+├── shared/proto/velocity/v1/             # Protobuf definitions (10 .proto files, BenchmarkService)
+├── infra/deploy/                         # Dockerfiles, Helm chart, K8s manifests, Kustomize, operator
+├── infra/migrations/                     # PostgreSQL schema migrations
+├── bench/                                # Benchmark suites (cloud, OMES, prod, head-to-head)
 │
 │  ── .NET Projects ──
-├── src/Velocity.Workflow.Core/           # C# blittable structs, NativeBridge P/Invoke
-├── src/Velocity.Workflow.Generators/     # Roslyn incremental source generators
-├── src/Velocity.Workflow.Server/         # C# server
-├── tests/                                # Unit tests (Core, Generators, transpiler)
+├── server/net/Velocity.Workflow.Core/    # C# blittable structs, NativeBridge P/Invoke
+├── server/net/Velocity.Workflow.Generators/ # Roslyn incremental source generators
+├── server/net/Velocity.Workflow.Server/  # C# server
+├── server/net/tests/                     # Unit tests (Core, Generators, transpiler)
 │
 │  ── Documentation ──
-└── docs/                                 # 33 documentation files (guides, references, reports)
+└── docs/                                 # Documentation (guides, references, runbooks)
 ```
 
 ---
@@ -391,29 +462,32 @@ npx @velocity-workflow/migration-toolkit --from temporal --to classic ./workflow
 ### Docker
 
 ```bash
-# Production server
-docker build -f deploy/Dockerfile.production-server -t velocity-server .
-docker run -p 7234:7234 velocity-server
+# .NET server (Rust engine + gRPC/HTTP/TLS wrapper)
+docker build -t velocity-server:latest -f server/docker/Dockerfile .
+docker run -p 5000:5000 -p 50051:50051 -p 50052:50052 velocity-server:latest
 
-# Dev server
-docker build -f deploy/Dockerfile.dev-server -t velocity-dev .
+# Dev server (Rust, in-memory, no dependencies)
+docker build -t velocity-dev -f infra/deploy/Dockerfile.dev-server .
 docker run -p 7233:7233 -p 7234:7234 velocity-dev
+
+# Docker Compose (server + PostgreSQL + Prometheus + Grafana)
+docker compose up -d
 ```
 
 ### Kubernetes
 
-Full Helm chart, Kustomize overlays (dev/staging/production/HA/multi-region), and a Kubernetes operator are provided in `deploy/`:
+Full Helm chart, Kustomize overlays (dev/staging/production/HA/multi-region), and a Kubernetes operator are provided in `infra/deploy/`:
 
 ```bash
 # Helm
-helm install velocity deploy/helm/velocity/
+helm install velocity infra/deploy/helm/velocity/
 
 # Kustomize
-kubectl apply -k deploy/kustomize/overlays/production/
+kubectl apply -k infra/deploy/kustomize/overlays/production/
 
 # Operator
-kubectl apply -f deploy/operator/crd.yaml
-kubectl apply -f deploy/operator/deployment.yaml
+kubectl apply -f infra/deploy/operator/crd.yaml
+kubectl apply -f infra/deploy/operator/deployment.yaml
 ```
 
 ### Cloud Benchmarks
@@ -422,9 +496,9 @@ Run reproducible benchmarks on dedicated GCE VMs:
 
 ```bash
 # Orchestrate 6 VMs (one per engine)
-python cloud-bench/run_cloud_bench_v3.py setup    # Install Rust, build on all VMs
-python cloud-bench/run_cloud_bench_v3.py bench    # Run all benchmarks
-python cloud-bench/run_cloud_bench_v3.py collect  # Gather results
+python cloud-bench/cloud_master.sh setup    # Install Rust, build on all VMs
+python cloud-bench/cloud_master.sh bench    # Run all benchmarks
+python cloud-bench/cloud_master.sh collect  # Gather results
 ```
 
 ---
@@ -436,10 +510,10 @@ python cloud-bench/run_cloud_bench_v3.py collect  # Gather results
 cargo build --release
 
 # 2. Start the production server (Terminal 1)
-cargo run --release -p velocity-workflow-server -- --ip 0.0.0.0 --grpc-port 7234
+cargo run --release -p velocity-workflow-server -- --ip 0.0.0.0 --vctp-port 7234
 
 # 3. Run benchmarks (Terminal 2)
-cargo run --release -p velocity-bench --bin velocity-bench -- \
+cargo run --release -p velocity-bench-server --bin velocity-bench -- \
     --workloads smoke --engine velocity \
     --velocity-address http://localhost:7234 \
     --output bench_results.md
@@ -508,13 +582,13 @@ cargo run --release -p velocity-bench --bin velocity-bench -- \
 | **Node.js** | 18+ — for TypeScript SDK and tooling |
 | **Python** | 3.8+ (SDK client), 3.10+ (Runtime flavor) |
 | **Go** | 1.21+ — for Go SDK |
-| **Java** | 11+ — for Java SDK |
+| **Java** | 17+ — for Java SDK |
 | **PHP** | 8.1+ — for PHP SDK |
-| **Ruby** | 3.0+ — for Ruby SDK |
+| **Ruby** | 3.1+ — for Ruby SDK |
 | **Docker** | Required for Temporal benchmark comparison |
 | **PostgreSQL** | 16+ — only for Velocity Embedded flavor |
 
-**Minimum server resources:** 2 vCPU, 4 GB RAM. Production server runs in ~5 MB.
+**Minimum server resources:** 2 vCPU, 4 GB RAM. Production server runs in ~5 MB bare-metal (~15 MB containerized).
 
 ---
 

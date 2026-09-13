@@ -42,22 +42,27 @@ VELOCITY-WorkFlow is designed as a drop-in replacement for Temporal with compati
 | **State model** | Event sourcing (append-only log) | Slab allocator (in-place mutation) |
 | **Recovery** | O(N) replay from event #1 | O(1) pointer cast (< 0.001 ms) |
 | **Memory** | Managed heap + GC pressure | Zero-allocation Rust slabs |
-| **Persistence** | Cassandra / PostgreSQL / MySQL | WAL + slab files (+ optional PostgreSQL) |
+| **Persistence** | Cassandra / PostgreSQL / MySQL | WAL + slab files (+ optional PostgreSQL); strict fsync in production |
 | **Infrastructure** | 4 services (Frontend, History, Matching, Worker) | Single binary or embedded |
-| **Transport** | gRPC / HTTP/2 | gRPC + VCTP zero-copy UDP |
+| **Transport** | gRPC / HTTP/2 | gRPC + VCTP zero-copy UDP + NMCP shmem/WS |
 | **Verification** | Trust database | SHA-256 Merkle root per slab |
 | **Versioning** | `Workflow.GetVersion()` branches | Declarative slot padding |
 | **Non-determinism** | Runtime error in production | Compile-time build error |
 
 ### Performance Comparison
 
+Verified benchmark results (August 2026, full durability, 30 ops per workload):
+
 | Metric | Temporal | VELOCITY-WorkFlow |
 |--------|----------|-------------------|
+| simple_workflow p50 | 304 ms | 16 ms (**19x faster**) |
+| multi_step p50 | 9,075 ms | 126 ms (**72x faster**) |
+| signal_storm p50 | 949 ms | 66 ms (**14x faster**) |
+| Throughput (geomean) | Baseline | ~17x faster |
+| Server memory | ~330 MB | ~15 MB (**22x less**) |
+| Storage footprint | 28.7 MB (PostgreSQL) | 0.4 MB (WAL) (**72x less**) |
 | Crash recovery | 50-150 ms (seconds for large histories) | < 0.001 ms |
-| Step latency | 32 µs (10 steps) | 0.0003 ns (10 steps) |
-| Memory per workflow | 2.8 KB (10 steps) | 128 bytes (fixed) |
-| Storage per 10k steps | Gigabytes | Megabytes |
-| GC pauses | Periodic stop-the-world | Zero GC pressure |
+| GC pauses | Periodic stop-the-world (Go) | Zero GC pressure (Rust) |
 
 ---
 
@@ -143,6 +148,13 @@ VELOCITY-WorkFlow is designed as a drop-in replacement for Temporal with compati
 | Batch operations | Planned | Script via SDK client |
 | Cloud service | Planned | Self-hosted |
 | Multi-cluster failover | Available via CRDT | Manual failover |
+
+### Durability Advantage
+
+VELOCITY-WorkFlow's production mode enforces strict `fsync()` after every WAL write, with all errors properly propagated to callers. This means:
+- **Zero silent data loss** — the server will never acknowledge a write that wasn't persisted to physical media
+- **Dual-layer persistence** — WAL survives PostgreSQL outages; PostgreSQL survives WAL corruption
+- **Step-level recovery** — only uncompleted steps need re-execution after crash (O(1) vs O(N) event replay)
 
 ---
 

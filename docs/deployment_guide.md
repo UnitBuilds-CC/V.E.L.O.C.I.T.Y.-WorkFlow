@@ -2,10 +2,10 @@
 
 > Complete guide for deploying the VELOCITY-WorkFlow platform — from local development to multi-region production clusters. Related operational documentation:
 > - [Operations Runbooks](ops-runbooks.md) — Incident response procedures (15 runbooks)
-> - [Security Audit Checklist](security-audit-checklist.md) — 65-point pre-go-live security review
+> - [Security Audit Checklist](security-audit-checklist.md) — 66-point pre-go-live security review
 > - [OTLP Tracing Guide](otlp-tracing-guide.md) — Distributed tracing configuration
-> - [WAL Backup Script](../deploy/scripts/wal-backup.sh) — Encrypted WAL backup with S3 support
-> - [Production Load Test](../deploy/scripts/vctp-prod-loadtest.sh) — Kubernetes-native VCTP load test
+> - [WAL Backup Script](../infra/deploy/scripts/wal-backup.sh) — Encrypted WAL backup with S3 support
+> - [Production Load Test](../infra/deploy/scripts/vctp-prod-loadtest.sh) — Kubernetes-native VCTP load test
 
 ---
 
@@ -52,21 +52,21 @@
 
 VELOCITY-WorkFlow can be deployed in three flavors:
 
-### Flavor 1: Velocity Classic (gRPC)
+### Flavor 1: Velocity Server (VCTP/WAL)
 
-Full Temporal-compatible gRPC API. Use when migrating from Temporal or when you need the full 33-RPC BenchmarkService.
+Full Temporal-compatible gRPC API with VCTP zero-copy UDP transport and WAL persistence. Use when migrating from Temporal or when you need the full 33-RPC BenchmarkService. Production mode enforces strict fsync.
 
 ```bash
 # Dev server with gRPC
 cargo run --release -p velocity-dev-server -- --grpc-port 7234
 
 # Production server
-cargo run --release -p velocity-workflow-server -- --ip 0.0.0.0 --grpc-port 7234
+cargo run --release -p velocity-workflow-server -- --ip 0.0.0.0 --vctp-port 7234
 ```
 
-### Flavor 2: Velocity Runtime (HTTP)
+### Flavor 2: Velocity Binary (NMCP/shmem+WS)
 
-Lightweight HTTP REST API. Use for serverless, lightweight integrations, or when migrating from Restate.
+Lightweight HTTP REST API using NMCP shared memory IPC and WebSocket transport. Use for serverless, lightweight integrations, or when migrating from Restate. No external database required.
 
 ```bash
 cargo run --release -p velocity-dev-server -- --port 7233
@@ -99,13 +99,13 @@ cargo run --release -p velocity-dev-server -- --embedded-mode --port 7233
 cd VELOCITY-WorkFlow
 
 # Build the core library
-cargo build --release --manifest-path velocity-workflow-core/Cargo.toml
+cargo build --release -p velocity-workflow-core
 
 # Build the engine (default features — no gRPC)
-cargo build --release --manifest-path velocity-workflow-engine/Cargo.toml
+cargo build --release -p velocity-workflow-engine
 
 # Build with gRPC support
-cargo build --release --manifest-path velocity-workflow-engine/Cargo.toml --features grpc
+cargo build --release -p velocity-workflow-engine --features grpc
 ```
 
 The engine produces two shared libraries:
@@ -118,41 +118,41 @@ The engine produces two shared libraries:
 # Copy native libraries to the expected location
 # Linux:
 cp target/release/libvelocity_workflow_core.so \
-   src/Velocity.Workflow.Core/runtimes/linux-x64/native/
+   server/net/Velocity.Workflow.Core/runtimes/linux-x64/native/
 
 # Windows:
 copy target\release\velocity_workflow_core.dll \
-   src\Velocity.Workflow.Core\runtimes\win-x64\native\
+   server\net\Velocity.Workflow.Core\runtimes\win-x64\native\
 
 # Build and run
-dotnet build src/Velocity.Workflow.Server/Velocity.Workflow.Server.csproj
-dotnet run --project src/Velocity.Workflow.Server/Velocity.Workflow.Server.csproj
+dotnet build server/net/Velocity.Workflow.Server/Velocity.Workflow.Server.csproj
+dotnet run --project server/net/Velocity.Workflow.Server/Velocity.Workflow.Server.csproj
 ```
 
 The server starts on:
-- **HTTP API:** `http://localhost:7233`
-- **gRPC:** `localhost:7234` (when gRPC feature is enabled)
+- **HTTP API:** `http://localhost:5000`
+- **gRPC:** `localhost:50051` (when gRPC feature is enabled)
 
 ### 3. Run Tests
 
 ```bash
 # Engine unit and integration tests
-cargo test --manifest-path velocity-workflow-engine/Cargo.toml
+cargo test -p velocity-workflow-engine --lib
 
 # Core library tests
-cargo test --manifest-path velocity-workflow-core/Cargo.toml
+cargo test -p velocity-workflow-core --lib
 
 # .NET server tests
-dotnet test src/Velocity.Workflow.Server/Velocity.Workflow.Server.csproj
+dotnet test server/net/Velocity.Workflow.Server/Velocity.Workflow.Server.csproj
 ```
 
 ### 4. Run Benchmarks
 
 ```bash
-cargo bench --manifest-path velocity-workflow-engine/Cargo.toml
+cargo bench -p velocity-workflow-engine
 
 # Or use the reproducible benchmark script
-pwsh benchmarks/run_reproducible_benchmarks.ps1
+cargo run --release -p velocity-bench-server --bin velocity-bench
 ```
 
 ---
@@ -165,7 +165,7 @@ The included `docker-compose.yml` starts four services:
 
 | Service | Port | Description |
 |---------|------|-------------|
-| `velocity-server` | 7233 (HTTP), 7234 (gRPC) | Workflow engine + API |
+| `velocity-server` | 5000 (HTTP), 50051 (gRPC), 50052 (gRPC+TLS) | Workflow engine + API |
 | `postgres` | 5432 | PostgreSQL 16 database |
 | `prometheus` | 9090 | Metrics collection |
 | `grafana` | 3000 | Dashboards and visualization |
@@ -189,14 +189,14 @@ docker compose logs -f velocity-server
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `ASPNETCORE_ENVIRONMENT` | `Production` | Runtime environment |
-| `ASPNETCORE_URLS` | `http://+:7233` | HTTP listen addresses |
+| `ASPNETCORE_URLS` | `http://+:5000` | HTTP listen addresses (.NET server) |
 | `ConnectionStrings__Postgres` | — | PostgreSQL connection string |
-| `GRPC__PORT` | `7234` | gRPC listen port |
+| `GRPC__PORT` | `50051` | gRPC listen port (.NET server) |
 | `VELOCITY__METRICS__ENABLED` | `true` | Enable Prometheus metrics |
 | `VELOCITY__LOGGING__LEVEL` | `Information` | Log level (Trace/Debug/Info/Warning/Error) |
-| `POSTGRES_PASSWORD` | `velocity_secret` | Database password |
-| `GRAFANA_ADMIN_USER` | `admin` | Grafana admin username |
-| `GRAFANA_ADMIN_PASSWORD` | `admin` | Grafana admin password |
+| `POSTGRES_PASSWORD` | `${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}` | Database password |
+| `GRAFANA_ADMIN_USER` | `${GRAFANA_ADMIN_USER:-admin}` | Grafana admin username |
+| `GRAFANA_ADMIN_PASSWORD` | `${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD must be set}` | Grafana admin password |
 
 ### Building the Docker Image
 
@@ -204,13 +204,15 @@ The multi-stage `Dockerfile` builds in three stages:
 
 1. **Rust Builder** — compiles engine shared libraries
 2. **.NET Builder** — publishes the server with native libs
-3. **Runtime** — minimal `dotnet/aspnet:9.0` image with non-root user
+3. **Runtime** — minimal `rust:1.88-slim-bookworm` image with non-root user
+
+> **Note:** The .NET server Dockerfile at [`server/docker/Dockerfile`](../server/docker/Dockerfile) builds a multi-stage image: Stage 1 compiles the Rust engine shared libraries, Stage 2 publishes the .NET gRPC/HTTP wrapper server, and Stage 3 produces a minimal runtime image containing both the Rust engine and the .NET server.
 
 ```bash
-docker build -t velocity-workflow:latest .
-docker run -p 7233:7233 -p 7234:7234 \
-  -e ConnectionStrings__Postgres="Host=db;Database=velocity;Username=velocity;Password=secret" \
-  velocity-workflow:latest
+docker build -t velocity-server:latest .
+docker run -p 5000:5000 -p 50051:50051 -p 50052:50052 \
+  -e ConnectionStrings__Postgres="Host=db;Database=velocity;Username=velocity;Password=${POSTGRES_PASSWORD}" \
+  velocity-server:latest
 ```
 
 ---
@@ -221,9 +223,9 @@ docker run -p 7233:7233 -p 7234:7234 \
 
 ```bash
 # Add the repository (or use local chart)
-helm install velocity ./deploy/helm/velocity \
+helm install velocity ./infra/deploy/helm/velocity \
   --namespace velocity-system --create-namespace \
-  --set postgres.password=your_secure_password \
+  --set postgresql.auth.password=your_secure_password \
   --set server.replicas=3
 ```
 
@@ -233,19 +235,19 @@ Apply the manifests in order:
 
 ```bash
 # 1. Create namespace
-kubectl apply -f deploy/k8s/namespace.yaml
+kubectl apply -f infra/deploy/k8s/namespace.yaml
 
 # 2. Set up RBAC
-kubectl apply -f deploy/k8s/rbac.yaml
+kubectl apply -f infra/deploy/k8s/rbac.yaml
 
 # 3. Deploy PostgreSQL
-kubectl apply -f deploy/k8s/postgres.yaml
+kubectl apply -f infra/deploy/k8s/postgres.yaml
 
 # 4. Deploy Prometheus
-kubectl apply -f deploy/k8s/prometheus.yaml
+kubectl apply -f infra/deploy/k8s/prometheus.yaml
 
 # 5. Deploy the Velocity server
-kubectl apply -f deploy/k8s/velocity-server.yaml
+kubectl apply -f infra/deploy/k8s/velocity-server.yaml
 ```
 
 ### Resource Requests and Limits
@@ -295,7 +297,9 @@ ALTER SYSTEM SET max_connections = 200;
 
 ### TLS Configuration
 
-Enable TLS for both HTTP and gRPC:
+Enable TLS for both HTTP and gRPC.
+
+> **Note:** The .NET server auto-generates a self-signed TLS certificate at Docker build time for development convenience. For Kubernetes and production deployments, you should provision your own certificates and mount them via Kubernetes Secrets (or a cert-manager issuer) rather than relying on the auto-generated cert.
 
 ```yaml
 # appsettings.Production.json
@@ -391,6 +395,8 @@ Frame types: `Handshake`, `TaskBatch`, `Ack`, `Ping`, `Pong`, `Shutdown`.
 
 **Failover:** The `FailoverController` monitors region health and promotes standby regions automatically when the active region fails.
 
+> **Note:** `ShardManager`, `MultiRegionReplicator`, and `FailoverController` are **design-level components** that define the multi-region architecture. The multi-region DR system was tested with PostgreSQL kill/recovery scenarios (5,000 workflows at 1,293 wf/s, recovered in 1 s). Full cross-region failover requires deploying and coordinating separate Velocity server instances in each target region.
+
 ---
 
 ## Backup and Disaster Recovery
@@ -416,6 +422,7 @@ The engine uses a **Write-Ahead Log (WAL)** for crash recovery. On startup, the 
 2. Record format: `[event_type: u8][workflow_key: u64][data_len: u32][data: bytes][crc32: u32]`
 3. Each record is CRC-verified during replay — corrupted records halt recovery
 4. After successful replay, the WAL is truncated
+5. **Production mode** (`DurabilityMode::Production`): strict `fsync()` after every step; all WAL/fsync errors are propagated to callers — no silent data loss
 
 ### VCTP WAL Backup (Kubernetes)
 
@@ -431,19 +438,19 @@ backup:
     enabled: true
     size: 50Gi
 
-helm upgrade velocity ./deploy/helm/velocity -n velocity-system
+helm upgrade velocity ./infra/deploy/helm/velocity -n velocity-system
 ```
 
 For bare-metal or standalone deployments, use the comprehensive backup script:
 
 ```bash
 # Encrypted WAL backup with integrity verification
-./deploy/scripts/wal-backup.sh \
+./infra/deploy/scripts/wal-backup.sh \
   --encrypt --gpg-key VELOCITY-PROD-KEY \
   --verify --include-slabs --retention 30
 
 # With S3 disaster recovery
-VELOCITY_S3_BUCKET=velocity-dr ./deploy/scripts/wal-backup.sh --encrypt --gpg-key VELOCITY-PROD-KEY --verify
+VELOCITY_S3_BUCKET=velocity-dr ./infra/deploy/scripts/wal-backup.sh --encrypt --gpg-key VELOCITY-PROD-KEY --verify
 ```
 
 ### Velero Backup (Kubernetes Disaster Recovery)
@@ -508,7 +515,7 @@ The engine exports Prometheus metrics at `GET /metrics` when `VELOCITY__METRICS_
 
 ### Grafana Dashboards
 
-Pre-built dashboards are provisioned from `deploy/grafana/provisioning/`. Default access:
+Pre-built dashboards are provisioned from `infra/deploy/grafana/provisioning/`. Default access:
 
 - **URL:** `http://localhost:3000`
 - **Credentials:** `admin` / `admin` (change in production)

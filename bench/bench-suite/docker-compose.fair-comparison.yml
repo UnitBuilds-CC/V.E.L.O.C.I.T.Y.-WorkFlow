@@ -1,0 +1,157 @@
+# Fair Comparison: Velocity Server vs Temporal — Fully Containerized
+#
+# Both stacks get IDENTICAL resource limits:
+#   - Server/Bench: 2 CPU, 2GB RAM
+#   - PostgreSQL:   2 CPU, 2GB RAM
+#   - Worker:       2 CPU, 2GB RAM
+#
+# Total per stack: 6 CPU, 6GB RAM
+#
+# Architecture:
+#   Velocity: [bench-client] → [velocity-bench-server:8083] → [WAL + velocity-postgres]
+#   Temporal: [bench-client] → [temporal-bench-server:8090] → [temporal-server:7233] → [temporal-postgres]
+#
+# Usage:
+#   docker compose -f docker-compose.fair-comparison.yml up -d
+#   python head_to_head_final.py
+#
+# Ports exposed to host:
+#   Velocity bench server: 7246
+#   Temporal bench server:  8090
+
+services:
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # VELOCITY STACK
+  # ═══════════════════════════════════════════════════════════════════════════
+
+  velocity-postgres:
+    image: postgres:16-alpine
+    container_name: fair-velocity-postgres
+    environment:
+      POSTGRES_USER: velocity
+      POSTGRES_PASSWORD: velocity_bench
+      POSTGRES_DB: velocity
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2g
+    networks:
+      - velocity-bench-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U velocity -d velocity"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  velocity-bench-server:
+    build:
+      context: ../..
+      dockerfile: bench/bench-suite/docker/velocity-classic/Dockerfile
+    image: velocity-bench/classic:latest
+    container_name: fair-velocity-bench-server
+    ports:
+      - "7246:8083"
+    environment:
+      PG_HOST: velocity-postgres
+      PG_PORT: "5432"
+      PG_USER: velocity
+      PG_PASS: velocity_bench
+      PG_DB: velocity
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2g
+    depends_on:
+      velocity-postgres:
+        condition: service_healthy
+    networks:
+      - velocity-bench-net
+    restart: unless-stopped
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # TEMPORAL STACK
+  # ═══════════════════════════════════════════════════════════════════════════
+
+  temporal-postgres:
+    image: postgres:16-alpine
+    container_name: fair-temporal-postgres
+    environment:
+      POSTGRES_USER: temporal
+      POSTGRES_PASSWORD: temporal_bench
+      POSTGRES_DB: temporal
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2g
+    networks:
+      - temporal-bench-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U temporal -d temporal"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  temporal-server:
+    image: temporalio/auto-setup:latest
+    container_name: fair-temporal-server
+    environment:
+      DB: postgres12
+      DB_PORT: "5432"
+      POSTGRES_USER: temporal
+      POSTGRES_PWD: temporal_bench
+      POSTGRES_SEEDS: temporal-postgres
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2g
+    depends_on:
+      temporal-postgres:
+        condition: service_healthy
+    networks:
+      - temporal-bench-net
+    healthcheck:
+      test: ["CMD-SHELL", "tctl --address $(hostname):7233 cluster health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+    restart: unless-stopped
+
+  temporal-bench-server:
+    build:
+      context: .
+      dockerfile: docker/temporal-bench-server/Dockerfile
+    image: temporal-bench-server:latest
+    container_name: fair-temporal-bench-server
+    ports:
+      - "8090:8090"
+    environment:
+      TEMPORAL_ADDRESS: temporal-server:7233
+      TEMPORAL_NAMESPACE: default
+      TEMPORAL_TASK_QUEUE: bench-task-queue
+      HTTP_PORT: "8090"
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2g
+    depends_on:
+      temporal-server:
+        condition: service_healthy
+    networks:
+      - temporal-bench-net
+    restart: unless-stopped
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Networks — separate so neither stack can see the other's internals
+# ═══════════════════════════════════════════════════════════════════════════
+networks:
+  velocity-bench-net:
+    driver: bridge
+  temporal-bench-net:
+    driver: bridge

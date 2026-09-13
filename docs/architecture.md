@@ -25,41 +25,44 @@
 
 VELOCITY-WorkFlow ships in three deployment flavors, each designed to replace a specific legacy workflow engine while sharing the same core slab engine:
 
-| Flavor | Replaces | Protocol | Port | Use Case |
-|--------|----------|----------|------|----------|
-| **Velocity Classic** | Temporal | gRPC (HTTP/2) | 7234 | Direct Temporal drop-in replacement; gRPC SDKs |
-| **Velocity Runtime** | Restate | HTTP/1.1 JSON | 7233 | Lightweight HTTP-based workflows; serverless |
-| **Velocity Embedded** | DBOS | HTTP + PostgreSQL | 7233 + 5432 | Postgres-backed durability; embedded in-app |
+| Flavor | Replaces | Protocol | Durability | Port | Use Case |
+|--------|----------|----------|------------|------|----------|
+| **Velocity Server** | Temporal | VCTP (zero-copy UDP) + HTTP | WalOnly / Production (WAL + fsync) | 7234 (VCTP/UDP), 8095 (health) | Flagship production deployment; maximum performance |
+| **Velocity Binary** | Restate | HTTP/1.1 JSON + NMCP (shmem + WebSocket) | WalOnly (local WAL) | 8083 (WebSocket), 8093 (health) | REST API + keyed services; local WAL durability |
+| **Velocity Embedded** | DBOS | HTTP + PostgreSQL | Production (PostgreSQL / SERIALIZABLE) | 8084 (WebSocket), 8094 (health) | Single-binary; Postgres-backed durability |
 
 ### Flavor Architecture
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│  FLAVOR 1 — Velocity Classic (gRPC / Temporal-compatible)                  │
-│  • Full gRPC BenchmarkService (33 RPCs) for apples-to-apples comparison    │
-│  • Temporal SDKs connect via gRPC with zero code changes                   │
+│  FLAVOR 1 — Velocity Server (VCTP / Temporal-compatible)                   │
+│  • VCTP: io_uring zero-copy UDP with HMAC-SHA256 + AES-256-GCM            │
+│  • HTTP bench endpoint for cross-engine comparison                         │
 │  • Task queues, timer engine, history store, namespace registry            │
-│  • Deploy: `cargo run --release -p velocity-dev-server -- --grpc-port 7234`│
+│  • Deploy: `velocity-server --vctp-port 7234 --health-port 8095`        │
 └────────────────────────────────┬────────────────────────────────────────────┘
-                                 │ gRPC (HTTP/2)
+                                 │ VCTP (zero-copy UDP) + HTTP
                                  ▼
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│  FLAVOR 2 — Velocity Runtime (HTTP / Restate-compatible)                   │
-│  • REST API: POST /api/v1/namespaces/{ns}/workflows                        │
-│  • JSON request/response, Content-Type validation, X-Request-Id tracking   │
-│  • 10 MB body size limit with Content-Length fast-path rejection           │
-│  • Deploy: `cargo run --release -p velocity-dev-server -- --port 7233`     │
+│  FLAVOR 2 — Velocity Binary (HTTP + NMCP / Restate-compatible)             │
+│  • REST API: POST /bench/simple_workflow, /bench/echo, etc.                │
+│  • Keyed services: /keyed_bench/:key/stateful (Restate Virtual Objects)    │
+│  • NMCP: shared-memory IPC (local) + WebSocket (remote)                    │
+│  • Local WAL persistence — no external DB required                         │
+│  • Deploy: `velocity-bench-server --bind 0.0.0.0:8083`                    │
 └────────────────────────────────┬────────────────────────────────────────────┘
-                                 │ HTTP/1.1 JSON
+                                 │ HTTP/1.1 JSON + NMCP
                                  ▼
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │  FLAVOR 3 — Velocity Embedded (Postgres / DBOS-compatible)                 │
 │  • PostgreSQL as primary persistence backend                               │
 │  • HTTP API + direct Postgres access for hybrid durability                 │
-│  • pgbench-compatible for raw database TPS benchmarking                    │
-│  • Deploy: `cargo run --release -p velocity-dev-server -- --embedded-mode` │
-└─────────────────────────────────────────────────────────────────────────────┘
+│  • Single-binary deployment; embed in your application                     │
+│  • Deploy: `velocity-embedded-server --ws-bind 0.0.0.0:8084`              │
+└────────────────────────────────┴────────────────────────────────────────────┘
 ```
+
+> **Note:** All three flavors verified September 2026 — see [Production Readiness Guide](production-readiness-guide.md) for test results.
 
 ### Shared Engine Core
 
@@ -109,8 +112,11 @@ VELOCITY-WorkFlow is a four-layer system. Each layer communicates through zero-c
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │  LAYER 4 — Transport & Persistence                                          │
 │  • VCTP: zero-copy UDP ring buffer transport (kernel bypass)                │
-│  • ChaCha20-Poly1305: native Rust encryption via FFI                        │
-│  • WAL: vectorized micro-batch journal with io_uring fsync                  │
+│  • VCTP encryption: AES-256-GCM (primary), ChaCha20-Poly1305           │
+│    (alternative), XOR stream cipher (lightweight cluster-internal)      │
+│    — selected via `EncryptionMode` enum                                 │
+│  • WAL: vectorized micro-batch journal with io_uring fsync                │
+│  • Durability modes: InMemory | WalOnly | Production (strict fsync)       │
 │  • Slab files: fixed-size .slab mmap persistence                            │
 │  • PostgreSQL adapter: optional relational persistence backend              │
 └─────────────────────────────────────────────────────────────────────────────┘
@@ -130,7 +136,7 @@ VELOCITY-WorkFlow is a four-layer system. Each layer communicates through zero-c
 | **TaskQueue** | `velocity-workflow-engine/` | Priority FIFO dispatch with blocking poll |
 | **TimerEngine** | `velocity-workflow-engine/` | Binary min-heap for delayed/cron tasks |
 | **NdaEngine** | `velocity-workflow-core/src/nda.rs` | 48-byte binary document proof verification |
-| **VctpTransport** | `velocity-workflow-core/src/vctp.rs` | 32-byte UDP packet header, AIMD pacing |
+| **VctpTransport** | `velocity-workflow-core/src/vctp.rs` | 28-byte UDP packet header, AIMD pacing |
 | **Arena** | `velocity-workflow-core/src/arena.rs` | Tier-2 lock-free bump allocation page |
 | **CrdtStore** | `velocity-workflow-core/src/crdt.rs` | PNCounter, AWORSet for convergence |
 | **VisibilityStore** | `velocity-workflow-engine/` | SQL-indexed workflow metadata |
@@ -166,7 +172,7 @@ Client SDK ──gRPC──► WorkflowEngine
 3. Bitmask256 initialized to all-zeros (no steps completed)
 4. Merkle root computed over initial slab state
 5. Task dispatched to TaskQueue for the specified task queue
-6. WAL entry written (vectorized micro-batch)
+6. append_durable_event() writes WAL entry (mode-dispatched)
 7. Visibility index updated
 8. Response returned to client with workflow_key
 ```
@@ -181,7 +187,7 @@ Client SDK ──gRPC──► WorkflowEngine
 5. Worker calls CompleteStep or CompleteWorkflow
 6. Bitmask256 updated: O(1) bit set for completed step
 7. Merkle root recomputed (incremental SHA-256)
-8. WAL entry appended
+8. append_durable_event() persists step completion (fsync in Production mode)
 9. If all steps complete → workflow marked COMPLETED
 10. Next task dispatched (or workflow finalized)
 ```
@@ -193,8 +199,11 @@ Client SDK ──gRPC──► WorkflowEngine
 2. On restart, slab file is mmap'd back into memory
 3. Bitmask256 reveals exactly which steps completed
 4. WorkflowEngine resumes from the first incomplete step
-5. No event replay — O(1) pointer cast to resume state
-6. Recovery latency: < 0.001 ms regardless of history size
+5. In WalOnly mode: WAL replay restores unflushed events — O(1) pointer cast to resume
+6. In Production mode: replay_verify() reconstructs state from full event log
+   and compares against in-memory slab state to detect divergence
+7. Recovery latency: < 0.001 ms (WalOnly, micro-benchmark) or proportional to event count (Production)
+   *Note: WalOnly figure is a data structure micro-benchmark, not end-to-end recovery time.*
 ```
 
 ---
@@ -242,7 +251,7 @@ Offset  Size  Field              Description
 |----------|-------|
 | Header size | 128 bytes (fixed) |
 | Max steps per slab | 256 (Bitmask256) |
-| Allocation latency | 0.0157 ns (pointer cast) |
+| Allocation latency | 0.0157 ns (pointer cast, micro-benchmark — not end-to-end) |
 | GC pressure | Zero (stack + bump arenas) |
 | Access latency | 0.12 ns (direct pointer lookup) |
 
@@ -250,19 +259,66 @@ Offset  Size  Field              Description
 
 ## WAL and Durability
 
-### Write-Ahead Log Design
+### Three-Mode Durability Model
 
-The WAL provides crash durability without the overhead of per-step event log inserts.
+The engine enforces a configurable durability model via `DurabilityMode`. Each mode provides a different trade-off between performance and crash-safety:
 
+| Mode | Persistence | fsync | Use Case |
+|------|-------------|-------|----------|
+| **InMemory** | None | None | Testing/development only — all state lost on crash |
+| **WalOnly** | WAL file | Background fsync thread | Basic crash recovery via WAL replay |
+| **Production** | WAL file + full event history | **Strict fsync per operation** | Zero data loss; matches Temporal-level guarantees |
+
+In **Production** mode, every state mutation is fsynced to disk before the caller receives acknowledgment. The full event payload (input, output, metadata, timestamp) is captured and stored in both the WAL and the in-memory history store for replay verification.
+
+### `append_durable_event()` — Unified Durability Interface
+
+All workflow lifecycle events are persisted through a single entry point:
+
+```rust
+pub fn append_durable_event(
+    &self,
+    event_type: WalEventType,
+    workflow_key: u64,
+    input: &[u8],
+    output: &[u8],
+    metadata: &[u8],
+) -> Result<(), String>
 ```
-┌──────────────────────────────────────────────────┐
-│  WAL Segment (4 MB default)                       │
-│  ┌────────┐ ┌────────┐ ┌────────┐ ┌──────────┐  │
-│  │ Entry  │ │ Entry  │ Entry  │ │ Entry    │  │
-│  │ 64B    │ │ 128B   │ │ 96B    │ │ 48B      │  │
-│  └────────┘ └────────┘ └────────┘ └──────────┘  │
-│  ── Vectorized micro-batch ──► io_uring fsync     │
-└──────────────────────────────────────────────────┘
+
+This function dispatches based on the active `DurabilityMode`:
+
+- **InMemory**: No-op, returns `Ok(())` immediately.
+- **WalOnly**: Appends to WAL via background fsync thread. Returns `Result<(), String>` — errors are propagated, never silently discarded.
+- **Production**: Appends to WAL, performs **strict fsync**, then records the full event payload in the history store. Returns `Result<(), String>` — both WAL append and fsync errors are propagated.
+
+### Event Types
+
+All lifecycle events flow through `append_durable_event()`:
+
+| `WalEventType` | Value | Triggered By |
+|----------------|-------|-------------|
+| `WorkflowStarted` | 1 | `start_workflow()` |
+| `StepCompleted` | 2 | `complete_step()` |
+| `WorkflowCompleted` | 3 | `complete_workflow()` |
+| `WorkflowFailed` | 4 | `fail_workflow()` |
+| `WorkflowCanceled` | 5 | `cancel_workflow()` |
+| `WorkflowTerminated` | 6 | `terminate_workflow()` |
+| `SignalReceived` | 7 | `signal_workflow()` |
+| `TimerScheduled` | 8 | Timer engine |
+| `ActivityScheduled` | 9 | Activity dispatch |
+| `ChildWorkflowStarted` | 10 | Child workflow start |
+
+### Error Propagation
+
+All WAL and fsync errors are propagated via `Result<(), String>` return types. No errors are silently discarded with `let _ =` patterns in the durability path. Callers of `append_durable_event()` use `if let Err(e) = ...` to handle failures:
+
+```rust
+if let Err(e) = self.append_durable_event(
+    WalEventType::WorkflowStarted, key, &input_data, &[], &[],
+) {
+    return Err(format!("Failed to persist workflow start: {}", e));
+}
 ```
 
 ### WAL Entry Format
@@ -273,16 +329,16 @@ Offset  Size  Field          Description
 0x00    4     entry_size     Size of this entry in bytes
 0x04    4     checksum       CRC-32 of entry payload
 0x08    8     sequence       Monotonic sequence number
-0x10    4     entry_type     Type enum (Step, Signal, Timer, etc.)
+0x10    4     entry_type     WalEventType enum (1–10)
 0x14    var   payload        Entry-specific data
 ```
 
-### Durability Guarantees
+### Crash Recovery
 
-- **fsync policy**: Configurable — every commit, every N entries, or timed interval
-- **Crash recovery**: WAL replay from last known good checkpoint
-- **Segment rotation**: Old segments archived or compacted automatically
-- **Checksum verification**: CRC-32 on every entry to detect corruption
+- **WalOnly mode**: WAL replay from last flushed position. Background fsync thread ensures periodic durability.
+- **Production mode**: Full event history stored alongside WAL. `replay_verify()` reconstructs state from the event log and compares against in-memory slab state to detect divergence.
+- **Segment rotation**: Old segments archived or compacted automatically.
+- **Checksum verification**: CRC-32 on every entry to detect corruption.
 
 ### Performance
 
@@ -290,7 +346,8 @@ Offset  Size  Field          Description
 |--------|-------|
 | Write latency (batched) | < 10 µs per entry |
 | fsync latency (NVMe) | < 50 µs |
-| Recovery time | Proportional to unflushed entries only |
+| Recovery time (WalOnly) | Proportional to unflushed entries only |
+| Recovery time (Production) | Full event replay with verify |
 | IOPS reduction vs Temporal | 99% (vectorized batching) |
 
 ---
@@ -386,7 +443,7 @@ TimerEngine (Binary Min-Heap)
 
 | Layer | Mechanism |
 |-------|-----------|
-| Transport | ChaCha20-Poly1305 (Rust native, 1.51x faster than TLS) + optional TLS via tokio-rustls |
+| Transport | AES-256-GCM primary VCTP transport encryption; ChaCha20-Poly1305 available as alternative cipher; XOR stream cipher for lightweight cluster-internal mode (`EncryptionMode` enum) + optional TLS via tokio-rustls |
 | Encryption at rest | AES-256-GCM with automatic key rotation and retired key chain |
 | Authentication | JWT tokens (optional, anonymous by default) |
 | Authorization | Namespace-level ACLs |
@@ -423,6 +480,8 @@ EncryptionState {
 
 ### Latency
 
+> **Caveat:** The following numbers are from internal micro-benchmarks (`engine_benchmarks.rs`) that measure individual data structure operations in isolation. They are **not** representative of end-to-end engine performance and should not be used for capacity planning.
+
 | Operation | Latency |
 |-----------|---------|
 | Slab creation + Merkle hash | 935 ns |
@@ -434,6 +493,8 @@ EncryptionState {
 | O(1) pointer resumption | 0.0157 ns |
 
 ### Throughput
+
+> **Caveat:** Same as above — these are micro-benchmark measurements, not real-world throughput figures.
 
 | Metric | Value |
 |--------|-------|
@@ -456,12 +517,13 @@ VELOCITY-WorkFlow is designed for Kubernetes-native deployment. The following ar
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│  GKE Cluster (velocity-bench namespace)                                     │
+│  GKE Cluster (velocity-system namespace)                                     │
 │                                                                              │
 │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐                      │
 │  │ velocity-    │  │ velocity-    │  │ velocity-    │   Deployments         │
 │  │ classic      │  │ runtime      │  │ embedded     │   (1 replica each)    │
-│  │ :7234 (gRPC) │  │ :7233 (HTTP) │  │ :7233 (HTTP) │                      │
+│  │ :7234 (VCTP/UDP) │  │ :8083 (WS)   │  │ :8084 (WS)   │                      │
+│  │ :8095 (health)   │  │ :8093 (health)│  │ :8094 (health)│                     │
 │  └──────┬───────┘  └──────┬───────┘  └──────┬───────┘                      │
 │         │                  │                  │                               │
 │  ┌──────┴───────┐  ┌──────┴───────┐  ┌──────┴───────┐                      │
@@ -471,7 +533,7 @@ VELOCITY-WorkFlow is designed for Kubernetes-native deployment. The following ar
 │                                                                              │
 │  ┌──────────────────────────────────────────────────┐                       │
 │  │ postgres (StatefulSet) — PostgreSQL 16           │                       │
-│  │ PVC: 20Gi pd-ssd                                 │                       │
+│  │ PVC: 10Gi (configurable)                                 │                       │
 │  │ Used by: velocity-embedded, all engines for PG   │                       │
 │  └──────────────────────────────────────────────────┘                       │
 │                                                                              │

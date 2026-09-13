@@ -4,6 +4,28 @@ All notable changes to the Velocity Workflow Engine are documented in this file.
 
 ---
 
+## [Unreleased]
+
+### Added — Production Verification & K8s Testing (September 2026)
+
+- **Docker image hardening**: Multi-stage Dockerfile (`server/docker/Dockerfile`) generates self-signed TLS cert at build time, runs as non-root (uid=999), Docker HEALTHCHECK directive
+- **Kubernetes deployment verified**: Full Helm chart deployment tested on kind (K8s v1.36.1) — PostgreSQL StatefulSet, server Deployment with probes, ClusterIP Service, 42 templates
+- **K8s chaos testing**: Pod kill recovery in 5s, PG kill with zero server downtime, scale 1→3→1, rolling restart with zero downtime
+- **Penetration testing**: 30/30 tests passed (auth, JWT, RBAC, REST, rate limiting, transport, DoS)
+- **Chaos engineering**: 6/6 phases survived (PG I/O stall, network partition, burst recovery, PG kill/restart)
+- **Soak testing**: 306,347 workflows over 5 minutes, 0 failures, 1,021 wf/sec sustained average
+- **DR failover**: 5,000 workflows at 1,293 wf/sec, PG killed, recovered in 1s, 761 wf/sec post-recovery
+- **.NET server fixes**: AdminGrpcService ulong.TryParse, JwtTokenValidator long.TryParse, Program.cs Fnv1a64 scope fix, Dockerfile EXPOSE 50052
+- **Java SDK audit**: Added `useTls` field to WorkerOptions, configurable gRPC call deadlines
+- **K8s operator audit**: Added `Close()` to VelocityClient interface, `defer velClient.Close()` for connection cleanup
+- **Chaos tests fixed**: All 12 chaos load tests pass (pool exhaustion handled via periodic `purge_completed()`)
+- **Helm values.yaml**: Removed hardcoded default PostgreSQL password
+
+### Changed
+- Documentation: comprehensive update across 14+ docs — port tables, Docker paths, SDK versions, benchmark caveats, production verification evidence
+
+---
+
 ## [1.0.0] — 2026-08-17
 
 Initial production release. A hardware-native, zero-allocation durable workflow engine with VCTP (Velocity Compact Transport Protocol) providing authenticated encryption, replay protection, and sub-millisecond latency.
@@ -11,7 +33,7 @@ Initial production release. A hardware-native, zero-allocation durable workflow 
 ### Server Flavors
 
 - **Velocity Server (VCTP)** — Zero-copy UDP transport with HMAC-SHA256 authenticated encryption, 64-depth replay protection window, and circuit breaker overload protection
-- **Velocity Classic Server** — HTTP/HTTPS + WebSocket/WSS gateways with TLS 1.3 (rustls), per-connection rate limiting, and JWT/API key authentication
+- **Velocity Binary Server** — HTTP/HTTPS + WebSocket/WSS gateways with TLS 1.3 (rustls), per-connection rate limiting, and JWT/API key authentication
 - **Velocity Embedded Server** — PostgreSQL-backed single binary for simplified deployment with full WAL crash recovery
 
 ### Transport Security
@@ -22,7 +44,7 @@ Initial production release. A hardware-native, zero-allocation durable workflow 
 - cert-manager integration for automatic certificate issuance and renewal
 - HMAC-SHA256 packet-level authenticated encryption with constant-time verification
 - 64-depth sliding window replay detection (≥10M checks/s)
-- XOR cipher with AES-256 key schedule for defense-in-depth
+- XOR stream cipher with SHA-256 key derivation for defense-in-depth; AES-256-GCM for encryption at rest
 
 ### Access Control
 
@@ -84,7 +106,7 @@ Initial production release. A hardware-native, zero-allocation durable workflow 
 
 ### Distribution
 
-- Docker images: `ghcr.io/velocity-workflow/velocity-workflow-server` (linux/amd64, linux/arm64)
+- Docker images: `velocity-server:latest` (linux/amd64, linux/arm64)
 - Helm chart: `velocity/velocity` v1.0.0
 - Native binaries: linux/amd64, linux/arm64, darwin/amd64, darwin/arm64, windows/amd64
 - 3 server variants per platform: `velocity-server`, `velocity-classic-server`, `velocity-embedded-server`
@@ -93,7 +115,7 @@ Initial production release. A hardware-native, zero-allocation durable workflow 
 ### Operational Documentation
 
 - [Operations Runbooks](docs/ops-runbooks.md) — 15 incident response procedures
-- [Security Audit Checklist](docs/security-audit-checklist.md) — 65-point pre-go-live review
+- [Security Audit Checklist](docs/security-audit-checklist.md) — 66-point pre-go-live review
 - [OTLP Tracing Guide](docs/otlp-tracing-guide.md) — Distributed tracing configuration
 - [WAL Backup Script](deploy/scripts/wal-backup.sh) — Encrypted backup with S3 support
 - [Production Load Test](deploy/scripts/vctp-prod-loadtest.sh) — Kubernetes-native VCTP load validation

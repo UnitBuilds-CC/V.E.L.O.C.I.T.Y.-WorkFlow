@@ -1,0 +1,1708 @@
+{
+  "benchmark": "Comprehensive Durable Execution",
+  "timestamp": "2026-08-28T20:54:41Z",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "resource_limits": {
+    "cpu": "2.0",
+    "memory": "2GiB"
+  },
+  "durability": {
+    "velocity": "WAL fsync per step (sync_steps=0)",
+    "temporal": "PostgreSQL synchronous commit",
+    "dbos": "PostgreSQL synchronous commit",
+    "restate": "Durable journal with fsync"
+  },
+  "results": [
+    {
+      "service": "Velocity Server",
+      "workload": "simple_workflow",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 0.503,
+      "ops_per_sec": 59.7,
+      "p50_ms": 15.984,
+      "p99_ms": 22.919,
+      "p999_ms": 22.919,
+      "mean_ms": 16.739,
+      "min_ms": 14.379,
+      "max_ms": 22.919,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-runtime": 15.1,
+          "bench-temporal-server": 274.5,
+          "bench-temporal-service": 55.2
+        },
+        "peak_total_mb": 344.8,
+        "avg_total_mb": 344.8,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-runtime": 15.1,
+            "bench-temporal-server": 274.5,
+            "bench-temporal-service": 55.2
+          },
+          "total_mb": 344.8
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-runtime": 15.1,
+            "bench-temporal-server": 274.6,
+            "bench-temporal-service": 55.1
+          },
+          "total_mb": 344.8
+        }
+      }
+    },
+    {
+      "service": "Temporal",
+      "workload": "simple_workflow",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 15.901,
+      "ops_per_sec": 1.89,
+      "p50_ms": 304.287,
+      "p99_ms": 1052.252,
+      "p999_ms": 1052.252,
+      "mean_ms": 530.03,
+      "min_ms": 269.741,
+      "max_ms": 1052.252,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-runtime": 15.1,
+          "bench-temporal-server": 274.9,
+          "bench-temporal-service": 55.4
+        },
+        "peak_total_mb": 345.2,
+        "avg_total_mb": 342.7,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-runtime": 15.1,
+            "bench-temporal-server": 274.9,
+            "bench-temporal-service": 55.2
+          },
+          "total_mb": 345.2
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-runtime": 15.1,
+            "bench-temporal-server": 269.9,
+            "bench-temporal-service": 54.9
+          },
+          "total_mb": 339.9
+        }
+      }
+    },
+    {
+      "service": "Velocity Server",
+      "workload": "cold_start",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 0.135,
+      "ops_per_sec": 221.53,
+      "p50_ms": 4.399,
+      "p99_ms": 6.962,
+      "p999_ms": 6.962,
+      "mean_ms": 4.505,
+      "min_ms": 3.875,
+      "max_ms": 6.962,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-runtime": 15.1,
+          "bench-temporal-server": 269.9,
+          "bench-temporal-service": 54.9
+        },
+        "peak_total_mb": 339.8,
+        "avg_total_mb": 339.8,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-runtime": 15.1,
+            "bench-temporal-server": 269.9,
+            "bench-temporal-service": 54.9
+          },
+          "total_mb": 339.8
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-runtime": 15.1,
+            "bench-temporal-server": 269.9,
+            "bench-temporal-service": 54.9
+          },
+          "total_mb": 339.9
+        }
+      }
+    },
+    {
+      "service": "Temporal",
+      "workload": "cold_start",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 1.628,
+      "ops_per_sec": 18.43,
+      "p50_ms": 53.401,
+      "p99_ms": 73.997,
+      "p999_ms": 73.997,
+      "mean_ms": 54.242,
+      "min_ms": 49.672,
+      "max_ms": 73.997,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-runtime": 15.1,
+          "bench-temporal-server": 269.9,
+          "bench-temporal-service": 55.1
+        },
+        "peak_total_mb": 340.1,
+        "avg_total_mb": 340.1,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-runtime": 15.1,
+            "bench-temporal-server": 269.9,
+            "bench-temporal-service": 55.1
+          },
+          "total_mb": 340.1
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-runtime": 15.1,
+            "bench-temporal-server": 270.4,
+            "bench-temporal-service": 54.9
+          },
+          "total_mb": 340.4
+        }
+      }
+    },
+    {
+      "service": "Velocity Server",
+      "workload": "echo",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 0.13,
+      "ops_per_sec": 230.3,
+      "p50_ms": 4.147,
+      "p99_ms": 6.728,
+      "p999_ms": 6.728,
+      "mean_ms": 4.334,
+      "min_ms": 3.78,
+      "max_ms": 6.728,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-runtime": 15.1,
+          "bench-temporal-server": 270.6,
+          "bench-temporal-service": 54.9
+        },
+        "peak_total_mb": 340.6,
+        "avg_total_mb": 340.6,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-runtime": 15.1,
+            "bench-temporal-server": 270.6,
+            "bench-temporal-service": 54.9
+          },
+          "total_mb": 340.6
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-runtime": 15.1,
+            "bench-temporal-server": 269.9,
+            "bench-temporal-service": 54.9
+          },
+          "total_mb": 339.9
+        }
+      }
+    },
+    {
+      "service": "Temporal",
+      "workload": "echo",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 1.792,
+      "ops_per_sec": 16.74,
+      "p50_ms": 53.54,
+      "p99_ms": 205.627,
+      "p999_ms": 205.627,
+      "mean_ms": 59.714,
+      "min_ms": 50.584,
+      "max_ms": 205.627,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-runtime": 15.1,
+          "bench-temporal-server": 270.2,
+          "bench-temporal-service": 54.8
+        },
+        "peak_total_mb": 340.1,
+        "avg_total_mb": 340.1,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-runtime": 15.1,
+            "bench-temporal-server": 270.2,
+            "bench-temporal-service": 54.8
+          },
+          "total_mb": 340.1
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-runtime": 15.1,
+            "bench-temporal-server": 270.2,
+            "bench-temporal-service": 55.0
+          },
+          "total_mb": 340.3
+        }
+      }
+    },
+    {
+      "service": "Velocity Server",
+      "workload": "multi_step",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 3.825,
+      "ops_per_sec": 7.84,
+      "p50_ms": 126.132,
+      "p99_ms": 160.84,
+      "p999_ms": 160.84,
+      "mean_ms": 127.483,
+      "min_ms": 116.879,
+      "max_ms": 160.84,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-runtime": 15.1,
+          "bench-temporal-server": 270.4,
+          "bench-temporal-service": 55.0
+        },
+        "peak_total_mb": 340.5,
+        "avg_total_mb": 340.5,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-runtime": 15.1,
+            "bench-temporal-server": 270.4,
+            "bench-temporal-service": 55.0
+          },
+          "total_mb": 340.5
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-runtime": 15.3,
+            "bench-temporal-server": 270.1,
+            "bench-temporal-service": 55.0
+          },
+          "total_mb": 340.4
+        }
+      }
+    },
+    {
+      "service": "Temporal",
+      "workload": "multi_step",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 284.026,
+      "ops_per_sec": 0.11,
+      "p50_ms": 9075.486,
+      "p99_ms": 10101.959,
+      "p999_ms": 10101.959,
+      "mean_ms": 9467.51,
+      "min_ms": 9071.173,
+      "max_ms": 10101.959,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-runtime": 16.1,
+          "bench-temporal-server": 292.4,
+          "bench-temporal-service": 55.8
+        },
+        "peak_total_mb": 363.4,
+        "avg_total_mb": 351.1,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-runtime": 16.1,
+            "bench-temporal-server": 270.6,
+            "bench-temporal-service": 54.9
+          },
+          "total_mb": 341.6
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-runtime": 15.3,
+            "bench-temporal-server": 291.9,
+            "bench-temporal-service": 55.3
+          },
+          "total_mb": 362.5
+        }
+      }
+    },
+    {
+      "service": "Velocity Server",
+      "workload": "signal_storm",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 1.998,
+      "ops_per_sec": 15.02,
+      "p50_ms": 66.359,
+      "p99_ms": 73.344,
+      "p999_ms": 73.344,
+      "mean_ms": 66.58,
+      "min_ms": 61.262,
+      "max_ms": 73.344,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-runtime": 15.3,
+          "bench-temporal-server": 296.8,
+          "bench-temporal-service": 55.0
+        },
+        "peak_total_mb": 367.1,
+        "avg_total_mb": 367.1,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-runtime": 15.3,
+            "bench-temporal-server": 296.8,
+            "bench-temporal-service": 55.0
+          },
+          "total_mb": 367.1
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-runtime": 15.5,
+            "bench-temporal-server": 296.6,
+            "bench-temporal-service": 55.0
+          },
+          "total_mb": 367.1
+        }
+      }
+    },
+    {
+      "service": "Temporal",
+      "workload": "signal_storm",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 43.868,
+      "ops_per_sec": 0.68,
+      "p50_ms": 948.897,
+      "p99_ms": 3055.515,
+      "p999_ms": 3055.515,
+      "mean_ms": 1462.24,
+      "min_ms": 838.83,
+      "max_ms": 3055.515,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-runtime": 15.5,
+          "bench-temporal-server": 302.1,
+          "bench-temporal-service": 55.7
+        },
+        "peak_total_mb": 373.0,
+        "avg_total_mb": 369.5,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-runtime": 15.5,
+            "bench-temporal-server": 296.5,
+            "bench-temporal-service": 55.0
+          },
+          "total_mb": 367.0
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-runtime": 15.5,
+            "bench-temporal-server": 306.1,
+            "bench-temporal-service": 55.0
+          },
+          "total_mb": 376.6
+        }
+      }
+    },
+    {
+      "service": "Velocity Server",
+      "workload": "durable_promise",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 0.173,
+      "ops_per_sec": 173.39,
+      "p50_ms": 5.511,
+      "p99_ms": 8.696,
+      "p999_ms": 8.696,
+      "mean_ms": 5.759,
+      "min_ms": 5.027,
+      "max_ms": 8.696,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-runtime": 15.5,
+          "bench-temporal-server": 309.5,
+          "bench-temporal-service": 55.0
+        },
+        "peak_total_mb": 379.9,
+        "avg_total_mb": 379.9,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-runtime": 15.5,
+            "bench-temporal-server": 309.5,
+            "bench-temporal-service": 55.0
+          },
+          "total_mb": 379.9
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-runtime": 15.5,
+            "bench-temporal-server": 309.3,
+            "bench-temporal-service": 55.0
+          },
+          "total_mb": 379.8
+        }
+      }
+    },
+    {
+      "service": "Temporal",
+      "workload": "durable_promise",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 1.592,
+      "ops_per_sec": 18.85,
+      "p50_ms": 52.232,
+      "p99_ms": 66.754,
+      "p999_ms": 66.754,
+      "mean_ms": 53.05,
+      "min_ms": 49.883,
+      "max_ms": 66.754,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-runtime": 15.5,
+          "bench-temporal-server": 309.3,
+          "bench-temporal-service": 55.0
+        },
+        "peak_total_mb": 379.8,
+        "avg_total_mb": 379.8,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-runtime": 15.5,
+            "bench-temporal-server": 309.3,
+            "bench-temporal-service": 55.0
+          },
+          "total_mb": 379.8
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-runtime": 15.5,
+            "bench-temporal-server": 308.8,
+            "bench-temporal-service": 55.0
+          },
+          "total_mb": 379.3
+        }
+      }
+    },
+    {
+      "service": "Velocity Server",
+      "workload": "concurrent",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 0.479,
+      "ops_per_sec": 62.6,
+      "p50_ms": 15.591,
+      "p99_ms": 20.354,
+      "p999_ms": 20.354,
+      "mean_ms": 15.965,
+      "min_ms": 14.746,
+      "max_ms": 20.354,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-runtime": 15.5,
+          "bench-temporal-server": 309.0,
+          "bench-temporal-service": 55.0
+        },
+        "peak_total_mb": 379.5,
+        "avg_total_mb": 379.5,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-runtime": 15.5,
+            "bench-temporal-server": 309.0,
+            "bench-temporal-service": 55.0
+          },
+          "total_mb": 379.5
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-runtime": 15.5,
+            "bench-temporal-server": 313.5,
+            "bench-temporal-service": 55.0
+          },
+          "total_mb": 384.0
+        }
+      }
+    },
+    {
+      "service": "Temporal",
+      "workload": "concurrent",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 1.85,
+      "ops_per_sec": 16.22,
+      "p50_ms": 57.886,
+      "p99_ms": 153.582,
+      "p999_ms": 153.582,
+      "mean_ms": 61.655,
+      "min_ms": 54.06,
+      "max_ms": 153.582,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-runtime": 15.6,
+          "bench-temporal-server": 314.3,
+          "bench-temporal-service": 55.0
+        },
+        "peak_total_mb": 384.9,
+        "avg_total_mb": 384.9,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-runtime": 15.6,
+            "bench-temporal-server": 314.3,
+            "bench-temporal-service": 55.0
+          },
+          "total_mb": 384.9
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-runtime": 15.6,
+            "bench-temporal-server": 314.3,
+            "bench-temporal-service": 55.1
+          },
+          "total_mb": 385.0
+        }
+      }
+    },
+    {
+      "service": "Velocity Classic",
+      "workload": "simple_workflow",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 0.532,
+      "ops_per_sec": 56.44,
+      "p50_ms": 17.0,
+      "p99_ms": 29.187,
+      "p999_ms": 29.187,
+      "mean_ms": 17.708,
+      "min_ms": 14.533,
+      "max_ms": 29.187,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-classic": 15.1,
+          "bench-restate-server": 214.3,
+          "bench-restate-service": 56.8
+        },
+        "peak_total_mb": 286.3,
+        "avg_total_mb": 286.3,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-classic": 15.1,
+            "bench-restate-server": 214.3,
+            "bench-restate-service": 56.8
+          },
+          "total_mb": 286.3
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-classic": 15.2,
+            "bench-restate-server": 214.2,
+            "bench-restate-service": 56.8
+          },
+          "total_mb": 286.2
+        }
+      }
+    },
+    {
+      "service": "Restate",
+      "workload": "simple_workflow",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 0.889,
+      "ops_per_sec": 33.73,
+      "p50_ms": 29.682,
+      "p99_ms": 32.849,
+      "p999_ms": 32.849,
+      "mean_ms": 29.636,
+      "min_ms": 27.379,
+      "max_ms": 32.849,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-classic": 15.2,
+          "bench-restate-server": 216.0,
+          "bench-restate-service": 56.9
+        },
+        "peak_total_mb": 288.0,
+        "avg_total_mb": 288.0,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-classic": 15.2,
+            "bench-restate-server": 216.0,
+            "bench-restate-service": 56.9
+          },
+          "total_mb": 288.0
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-classic": 15.2,
+            "bench-restate-server": 212.3,
+            "bench-restate-service": 58.5
+          },
+          "total_mb": 285.9
+        }
+      }
+    },
+    {
+      "service": "Velocity Classic",
+      "workload": "cold_start",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 0.144,
+      "ops_per_sec": 208.49,
+      "p50_ms": 4.45,
+      "p99_ms": 8.025,
+      "p999_ms": 8.025,
+      "mean_ms": 4.787,
+      "min_ms": 4.0,
+      "max_ms": 8.025,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-classic": 15.2,
+          "bench-restate-server": 208.3,
+          "bench-restate-service": 58.5
+        },
+        "peak_total_mb": 281.9,
+        "avg_total_mb": 281.9,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-classic": 15.2,
+            "bench-restate-server": 208.3,
+            "bench-restate-service": 58.5
+          },
+          "total_mb": 281.9
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-classic": 15.2,
+            "bench-restate-server": 208.5,
+            "bench-restate-service": 58.5
+          },
+          "total_mb": 282.1
+        }
+      }
+    },
+    {
+      "service": "Restate",
+      "workload": "cold_start",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 0.261,
+      "ops_per_sec": 115.06,
+      "p50_ms": 8.665,
+      "p99_ms": 10.987,
+      "p999_ms": 10.987,
+      "mean_ms": 8.68,
+      "min_ms": 6.897,
+      "max_ms": 10.987,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-classic": 15.2,
+          "bench-restate-server": 208.9,
+          "bench-restate-service": 58.5
+        },
+        "peak_total_mb": 282.6,
+        "avg_total_mb": 282.6,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-classic": 15.2,
+            "bench-restate-server": 208.9,
+            "bench-restate-service": 58.5
+          },
+          "total_mb": 282.6
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-classic": 15.2,
+            "bench-restate-server": 208.4,
+            "bench-restate-service": 58.5
+          },
+          "total_mb": 282.1
+        }
+      }
+    },
+    {
+      "service": "Velocity Classic",
+      "workload": "echo",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 0.142,
+      "ops_per_sec": 211.71,
+      "p50_ms": 4.662,
+      "p99_ms": 6.829,
+      "p999_ms": 6.829,
+      "mean_ms": 4.714,
+      "min_ms": 3.984,
+      "max_ms": 6.829,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-classic": 15.2,
+          "bench-restate-server": 211.9,
+          "bench-restate-service": 58.5
+        },
+        "peak_total_mb": 285.6,
+        "avg_total_mb": 285.6,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-classic": 15.2,
+            "bench-restate-server": 211.9,
+            "bench-restate-service": 58.5
+          },
+          "total_mb": 285.6
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-classic": 15.2,
+            "bench-restate-server": 210.5,
+            "bench-restate-service": 58.5
+          },
+          "total_mb": 284.2
+        }
+      }
+    },
+    {
+      "service": "Restate",
+      "workload": "echo",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 0.248,
+      "ops_per_sec": 120.95,
+      "p50_ms": 7.867,
+      "p99_ms": 14.651,
+      "p999_ms": 14.651,
+      "mean_ms": 8.257,
+      "min_ms": 6.785,
+      "max_ms": 14.651,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-classic": 15.2,
+          "bench-restate-server": 212.1,
+          "bench-restate-service": 58.5
+        },
+        "peak_total_mb": 285.8,
+        "avg_total_mb": 285.8,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-classic": 15.2,
+            "bench-restate-server": 212.1,
+            "bench-restate-service": 58.5
+          },
+          "total_mb": 285.8
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-classic": 15.2,
+            "bench-restate-server": 212.4,
+            "bench-restate-service": 58.5
+          },
+          "total_mb": 286.1
+        }
+      }
+    },
+    {
+      "service": "Velocity Classic",
+      "workload": "multi_step",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 3.914,
+      "ops_per_sec": 7.66,
+      "p50_ms": 129.252,
+      "p99_ms": 156.037,
+      "p999_ms": 156.037,
+      "mean_ms": 130.469,
+      "min_ms": 123.171,
+      "max_ms": 156.037,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-classic": 15.2,
+          "bench-restate-server": 212.6,
+          "bench-restate-service": 58.5
+        },
+        "peak_total_mb": 286.3,
+        "avg_total_mb": 286.3,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-classic": 15.2,
+            "bench-restate-server": 212.6,
+            "bench-restate-service": 58.5
+          },
+          "total_mb": 286.3
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-classic": 15.4,
+            "bench-restate-server": 211.8,
+            "bench-restate-service": 58.5
+          },
+          "total_mb": 285.7
+        }
+      }
+    },
+    {
+      "service": "Restate",
+      "workload": "multi_step",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 0.366,
+      "ops_per_sec": 82.05,
+      "p50_ms": 11.988,
+      "p99_ms": 18.288,
+      "p999_ms": 18.288,
+      "mean_ms": 12.177,
+      "min_ms": 9.504,
+      "max_ms": 18.288,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-classic": 15.4,
+          "bench-restate-server": 214.8,
+          "bench-restate-service": 58.5
+        },
+        "peak_total_mb": 288.7,
+        "avg_total_mb": 288.7,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-classic": 15.4,
+            "bench-restate-server": 214.8,
+            "bench-restate-service": 58.5
+          },
+          "total_mb": 288.7
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-classic": 15.4,
+            "bench-restate-server": 222.6,
+            "bench-restate-service": 58.6
+          },
+          "total_mb": 296.6
+        }
+      }
+    },
+    {
+      "service": "Velocity Classic",
+      "workload": "signal_storm",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 2.082,
+      "ops_per_sec": 14.41,
+      "p50_ms": 67.96,
+      "p99_ms": 86.246,
+      "p999_ms": 86.246,
+      "mean_ms": 69.399,
+      "min_ms": 62.27,
+      "max_ms": 86.246,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-classic": 15.4,
+          "bench-restate-server": 223.0,
+          "bench-restate-service": 58.6
+        },
+        "peak_total_mb": 296.9,
+        "avg_total_mb": 296.9,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-classic": 15.4,
+            "bench-restate-server": 223.0,
+            "bench-restate-service": 58.6
+          },
+          "total_mb": 296.9
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-classic": 15.5,
+            "bench-restate-server": 219.7,
+            "bench-restate-service": 58.6
+          },
+          "total_mb": 293.8
+        }
+      }
+    },
+    {
+      "service": "Restate",
+      "workload": "signal_storm",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 0.36,
+      "ops_per_sec": 83.33,
+      "p50_ms": 11.422,
+      "p99_ms": 15.127,
+      "p999_ms": 15.127,
+      "mean_ms": 11.989,
+      "min_ms": 9.885,
+      "max_ms": 15.127,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-classic": 15.6,
+          "bench-restate-server": 221.2,
+          "bench-restate-service": 58.6
+        },
+        "peak_total_mb": 295.3,
+        "avg_total_mb": 295.3,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-classic": 15.6,
+            "bench-restate-server": 221.2,
+            "bench-restate-service": 58.6
+          },
+          "total_mb": 295.3
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-classic": 15.6,
+            "bench-restate-server": 230.0,
+            "bench-restate-service": 58.6
+          },
+          "total_mb": 304.2
+        }
+      }
+    },
+    {
+      "service": "Velocity Classic",
+      "workload": "durable_promise",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 0.179,
+      "ops_per_sec": 167.25,
+      "p50_ms": 5.883,
+      "p99_ms": 7.687,
+      "p999_ms": 7.687,
+      "mean_ms": 5.97,
+      "min_ms": 5.072,
+      "max_ms": 7.687,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-classic": 15.5,
+          "bench-restate-server": 232.3,
+          "bench-restate-service": 58.6
+        },
+        "peak_total_mb": 306.4,
+        "avg_total_mb": 306.4,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-classic": 15.5,
+            "bench-restate-server": 232.3,
+            "bench-restate-service": 58.6
+          },
+          "total_mb": 306.4
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-classic": 15.6,
+            "bench-restate-server": 231.4,
+            "bench-restate-service": 58.6
+          },
+          "total_mb": 305.6
+        }
+      }
+    },
+    {
+      "service": "Restate",
+      "workload": "durable_promise",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 0.253,
+      "ops_per_sec": 118.37,
+      "p50_ms": 8.069,
+      "p99_ms": 12.056,
+      "p999_ms": 12.056,
+      "mean_ms": 8.436,
+      "min_ms": 6.67,
+      "max_ms": 12.056,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-classic": 15.6,
+          "bench-restate-server": 230.7,
+          "bench-restate-service": 58.6
+        },
+        "peak_total_mb": 304.9,
+        "avg_total_mb": 304.9,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-classic": 15.6,
+            "bench-restate-server": 230.7,
+            "bench-restate-service": 58.6
+          },
+          "total_mb": 304.9
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-classic": 15.6,
+            "bench-restate-server": 232.6,
+            "bench-restate-service": 58.6
+          },
+          "total_mb": 306.8
+        }
+      }
+    },
+    {
+      "service": "Velocity Classic",
+      "workload": "concurrent",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 0.544,
+      "ops_per_sec": 55.15,
+      "p50_ms": 17.039,
+      "p99_ms": 27.51,
+      "p999_ms": 27.51,
+      "mean_ms": 18.123,
+      "min_ms": 14.51,
+      "max_ms": 27.51,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-classic": 15.6,
+          "bench-restate-server": 233.8,
+          "bench-restate-service": 58.6
+        },
+        "peak_total_mb": 308.0,
+        "avg_total_mb": 308.0,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-classic": 15.6,
+            "bench-restate-server": 233.8,
+            "bench-restate-service": 58.6
+          },
+          "total_mb": 308.0
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-classic": 15.7,
+            "bench-restate-server": 232.1,
+            "bench-restate-service": 58.6
+          },
+          "total_mb": 306.4
+        }
+      }
+    },
+    {
+      "service": "Restate",
+      "workload": "concurrent",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 0.239,
+      "ops_per_sec": 125.62,
+      "p50_ms": 7.936,
+      "p99_ms": 12.368,
+      "p999_ms": 12.368,
+      "mean_ms": 7.949,
+      "min_ms": 6.683,
+      "max_ms": 12.368,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-classic": 15.7,
+          "bench-restate-server": 233.2,
+          "bench-restate-service": 58.6
+        },
+        "peak_total_mb": 307.5,
+        "avg_total_mb": 307.5,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-classic": 15.7,
+            "bench-restate-server": 233.2,
+            "bench-restate-service": 58.6
+          },
+          "total_mb": 307.5
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-classic": 15.7,
+            "bench-restate-server": 234.4,
+            "bench-restate-service": 58.7
+          },
+          "total_mb": 308.7
+        }
+      }
+    },
+    {
+      "service": "Velocity Embedded",
+      "workload": "simple_workflow",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 0.451,
+      "ops_per_sec": 66.51,
+      "p50_ms": 13.611,
+      "p99_ms": 26.527,
+      "p999_ms": 26.527,
+      "mean_ms": 15.026,
+      "min_ms": 12.13,
+      "max_ms": 26.527,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-embedded": 15.4,
+          "bench-dbos-service": 68.1
+        },
+        "peak_total_mb": 83.5,
+        "avg_total_mb": 83.5,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-embedded": 15.4,
+            "bench-dbos-service": 68.1
+          },
+          "total_mb": 83.5
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-embedded": 15.4,
+            "bench-dbos-service": 68.1
+          },
+          "total_mb": 83.6
+        }
+      }
+    },
+    {
+      "service": "DBOS",
+      "workload": "simple_workflow",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 1.48,
+      "ops_per_sec": 20.27,
+      "p50_ms": 48.147,
+      "p99_ms": 62.687,
+      "p999_ms": 62.687,
+      "mean_ms": 49.334,
+      "min_ms": 45.981,
+      "max_ms": 62.687,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-embedded": 15.4,
+          "bench-dbos-service": 68.1
+        },
+        "peak_total_mb": 83.6,
+        "avg_total_mb": 83.6,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-embedded": 15.4,
+            "bench-dbos-service": 68.1
+          },
+          "total_mb": 83.6
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-embedded": 15.4,
+            "bench-dbos-service": 68.2
+          },
+          "total_mb": 83.6
+        }
+      }
+    },
+    {
+      "service": "Velocity Embedded",
+      "workload": "cold_start",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 0.091,
+      "ops_per_sec": 330.68,
+      "p50_ms": 2.855,
+      "p99_ms": 5.748,
+      "p999_ms": 5.748,
+      "mean_ms": 3.016,
+      "min_ms": 2.524,
+      "max_ms": 5.748,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-embedded": 15.4,
+          "bench-dbos-service": 68.2
+        },
+        "peak_total_mb": 83.6,
+        "avg_total_mb": 83.6,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-embedded": 15.4,
+            "bench-dbos-service": 68.2
+          },
+          "total_mb": 83.6
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-embedded": 15.5,
+            "bench-dbos-service": 68.2
+          },
+          "total_mb": 83.6
+        }
+      }
+    },
+    {
+      "service": "DBOS",
+      "workload": "cold_start",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 0.3,
+      "ops_per_sec": 99.97,
+      "p50_ms": 9.859,
+      "p99_ms": 13.941,
+      "p999_ms": 13.941,
+      "mean_ms": 9.993,
+      "min_ms": 8.527,
+      "max_ms": 13.941,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-embedded": 15.5,
+          "bench-dbos-service": 68.2
+        },
+        "peak_total_mb": 83.6,
+        "avg_total_mb": 83.6,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-embedded": 15.5,
+            "bench-dbos-service": 68.2
+          },
+          "total_mb": 83.6
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-embedded": 15.5,
+            "bench-dbos-service": 68.2
+          },
+          "total_mb": 83.6
+        }
+      }
+    },
+    {
+      "service": "Velocity Embedded",
+      "workload": "echo",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 0.094,
+      "ops_per_sec": 319.59,
+      "p50_ms": 2.856,
+      "p99_ms": 6.433,
+      "p999_ms": 6.433,
+      "mean_ms": 3.12,
+      "min_ms": 2.631,
+      "max_ms": 6.433,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-embedded": 15.5,
+          "bench-dbos-service": 68.2
+        },
+        "peak_total_mb": 83.6,
+        "avg_total_mb": 83.6,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-embedded": 15.5,
+            "bench-dbos-service": 68.2
+          },
+          "total_mb": 83.6
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-embedded": 15.5,
+            "bench-dbos-service": 68.6
+          },
+          "total_mb": 84.1
+        }
+      }
+    },
+    {
+      "service": "DBOS",
+      "workload": "echo",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 0.197,
+      "ops_per_sec": 152.22,
+      "p50_ms": 6.226,
+      "p99_ms": 11.532,
+      "p999_ms": 11.532,
+      "mean_ms": 6.559,
+      "min_ms": 5.434,
+      "max_ms": 11.532,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-embedded": 15.5,
+          "bench-dbos-service": 68.2
+        },
+        "peak_total_mb": 83.6,
+        "avg_total_mb": 83.6,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-embedded": 15.5,
+            "bench-dbos-service": 68.2
+          },
+          "total_mb": 83.6
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-embedded": 15.5,
+            "bench-dbos-service": 68.4
+          },
+          "total_mb": 83.9
+        }
+      }
+    },
+    {
+      "service": "Velocity Embedded",
+      "workload": "multi_step",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 3.265,
+      "ops_per_sec": 9.19,
+      "p50_ms": 105.345,
+      "p99_ms": 132.267,
+      "p999_ms": 132.267,
+      "mean_ms": 108.823,
+      "min_ms": 96.638,
+      "max_ms": 132.267,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-embedded": 15.5,
+          "bench-dbos-service": 68.2
+        },
+        "peak_total_mb": 83.7,
+        "avg_total_mb": 83.7,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-embedded": 15.5,
+            "bench-dbos-service": 68.2
+          },
+          "total_mb": 83.7
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-embedded": 15.7,
+            "bench-dbos-service": 68.2
+          },
+          "total_mb": 83.8
+        }
+      }
+    },
+    {
+      "service": "DBOS",
+      "workload": "multi_step",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 10.897,
+      "ops_per_sec": 2.75,
+      "p50_ms": 352.961,
+      "p99_ms": 497.825,
+      "p999_ms": 497.825,
+      "mean_ms": 363.236,
+      "min_ms": 331.847,
+      "max_ms": 497.825,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-embedded": 15.7,
+          "bench-dbos-service": 68.2
+        },
+        "peak_total_mb": 83.9,
+        "avg_total_mb": 83.9,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-embedded": 15.7,
+            "bench-dbos-service": 68.2
+          },
+          "total_mb": 83.9
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-embedded": 15.7,
+            "bench-dbos-service": 68.2
+          },
+          "total_mb": 83.9
+        }
+      }
+    },
+    {
+      "service": "Velocity Embedded",
+      "workload": "signal_storm",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 1.773,
+      "ops_per_sec": 16.92,
+      "p50_ms": 55.762,
+      "p99_ms": 97.351,
+      "p999_ms": 97.351,
+      "mean_ms": 59.104,
+      "min_ms": 49.564,
+      "max_ms": 97.351,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-embedded": 15.7,
+          "bench-dbos-service": 68.2
+        },
+        "peak_total_mb": 83.9,
+        "avg_total_mb": 83.9,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-embedded": 15.7,
+            "bench-dbos-service": 68.2
+          },
+          "total_mb": 83.9
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-embedded": 16.0,
+            "bench-dbos-service": 68.2
+          },
+          "total_mb": 84.2
+        }
+      }
+    },
+    {
+      "service": "DBOS",
+      "workload": "signal_storm",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 5.435,
+      "ops_per_sec": 5.52,
+      "p50_ms": 179.775,
+      "p99_ms": 252.983,
+      "p999_ms": 252.983,
+      "mean_ms": 181.156,
+      "min_ms": 160.276,
+      "max_ms": 252.983,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-embedded": 15.9,
+          "bench-dbos-service": 68.2
+        },
+        "peak_total_mb": 84.1,
+        "avg_total_mb": 84.1,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-embedded": 15.8,
+            "bench-dbos-service": 68.2
+          },
+          "total_mb": 84.0
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-embedded": 15.9,
+            "bench-dbos-service": 68.2
+          },
+          "total_mb": 84.1
+        }
+      }
+    },
+    {
+      "service": "Velocity Embedded",
+      "workload": "durable_promise",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 0.131,
+      "ops_per_sec": 228.26,
+      "p50_ms": 4.165,
+      "p99_ms": 6.508,
+      "p999_ms": 6.508,
+      "mean_ms": 4.372,
+      "min_ms": 3.439,
+      "max_ms": 6.508,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-embedded": 15.9,
+          "bench-dbos-service": 68.2
+        },
+        "peak_total_mb": 84.1,
+        "avg_total_mb": 84.1,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-embedded": 15.9,
+            "bench-dbos-service": 68.2
+          },
+          "total_mb": 84.1
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-embedded": 15.9,
+            "bench-dbos-service": 68.2
+          },
+          "total_mb": 84.1
+        }
+      }
+    },
+    {
+      "service": "DBOS",
+      "workload": "durable_promise",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 0.411,
+      "ops_per_sec": 72.93,
+      "p50_ms": 13.283,
+      "p99_ms": 20.345,
+      "p999_ms": 20.345,
+      "mean_ms": 13.7,
+      "min_ms": 11.965,
+      "max_ms": 20.345,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-embedded": 15.9,
+          "bench-dbos-service": 68.2
+        },
+        "peak_total_mb": 84.1,
+        "avg_total_mb": 84.1,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-embedded": 15.9,
+            "bench-dbos-service": 68.2
+          },
+          "total_mb": 84.1
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-embedded": 15.9,
+            "bench-dbos-service": 68.2
+          },
+          "total_mb": 84.1
+        }
+      }
+    },
+    {
+      "service": "Velocity Embedded",
+      "workload": "concurrent",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 0.452,
+      "ops_per_sec": 66.3,
+      "p50_ms": 14.082,
+      "p99_ms": 26.804,
+      "p999_ms": 26.804,
+      "mean_ms": 15.074,
+      "min_ms": 10.823,
+      "max_ms": 26.804,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-embedded": 15.9,
+          "bench-dbos-service": 68.2
+        },
+        "peak_total_mb": 84.1,
+        "avg_total_mb": 84.1,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-embedded": 15.9,
+            "bench-dbos-service": 68.2
+          },
+          "total_mb": 84.1
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-embedded": 15.9,
+            "bench-dbos-service": 68.2
+          },
+          "total_mb": 84.2
+        }
+      }
+    },
+    {
+      "service": "DBOS",
+      "workload": "concurrent",
+      "iterations": 30,
+      "success": 30,
+      "failed": 0,
+      "elapsed_s": 0.311,
+      "ops_per_sec": 96.31,
+      "p50_ms": 9.816,
+      "p99_ms": 14.535,
+      "p999_ms": 14.535,
+      "mean_ms": 10.371,
+      "min_ms": 8.659,
+      "max_ms": 14.535,
+      "error_rate": 0.0,
+      "memory": {
+        "peak_per_container_mb": {
+          "bench-velocity-embedded": 15.9,
+          "bench-dbos-service": 68.2
+        },
+        "peak_total_mb": 84.2,
+        "avg_total_mb": 84.2,
+        "pre_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-embedded": 15.9,
+            "bench-dbos-service": 68.2
+          },
+          "total_mb": 84.2
+        },
+        "post_bench_mb": {
+          "per_container_mb": {
+            "bench-velocity-embedded": 15.9,
+            "bench-dbos-service": 68.2
+          },
+          "total_mb": 84.2
+        }
+      }
+    }
+  ],
+  "storage_footprint": {
+    "velocity_classic_wal_mb": 0.371,
+    "velocity_server_wal_mb": 0.371,
+    "dbos_pg_bytes": 7756823,
+    "dbos_pg_mb": 7.397,
+    "temporal_pg_bytes": 30088215,
+    "temporal_pg_mb": 28.694,
+    "velocity_embedded_pg_bytes": 9837591,
+    "velocity_embedded_pg_mb": 9.382,
+    "restate_data_mb": 0.0
+  }
+}

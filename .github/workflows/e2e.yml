@@ -6,11 +6,12 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - "src/**"
-      - "velocity-workflow-*/**"
+      - "shared/**"
+      - "server/**"
+      - "binary/**"
+      - "embedded/**"
       - "docker-compose*.yml"
-      - "Dockerfile"
-      - "Dockerfile.web"
+      - "server/docker/Dockerfile*"
       - ".github/workflows/e2e.yml"
   schedule:
     - cron: "0 6 * * 1"  # Weekly on Monday at 6 AM UTC
@@ -43,6 +44,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
+          file: server/docker/Dockerfile
           push: false
           load: true
           tags: ${{ env.VELOCITY_SERVER_IMAGE }}
@@ -93,7 +95,7 @@ jobs:
       - name: Run E2E test harness (required assertions)
         run: |
           echo "Running E2E test harness with required assertions..."
-          bash deploy/run-e2e-tests.sh
+          bash infra/deploy/run-e2e-tests.sh
         env:
           VELOCITY_URL: http://localhost:5000
           GRPC_PORT: "50051"
@@ -197,7 +199,7 @@ jobs:
       - name: Check for security best practices
         run: |
           echo "Checking for non-root users..."
-          grep -q "USER" Dockerfile && echo "✓ Dockerfile uses non-root USER" || echo "✗ Missing USER directive"
+          grep -q "USER" server/docker/Dockerfile && echo "✓ Dockerfile uses non-root USER" || echo "✗ Missing USER directive"
 
           echo "Checking for health checks..."
           grep -q "healthcheck" docker-compose.yml && echo "✓ Health checks defined" || echo "✗ Missing health checks"

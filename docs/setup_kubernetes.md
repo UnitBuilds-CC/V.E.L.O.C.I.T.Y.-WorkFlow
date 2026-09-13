@@ -7,14 +7,15 @@
 ## Table of Contents
 
 1. [Overview](#overview)
-2. [Prerequisites](#prerequisites)
-3. [Quick Start](#quick-start)
-4. [Manual Deployment](#manual-deployment)
-5. [Helm Chart](#helm-chart)
-6. [Running Benchmarks on K8s](#running-benchmarks-on-k8s)
-7. [Monitoring](#monitoring)
-8. [Scaling](#scaling)
-9. [Production Checklist](#production-checklist)
+2. [Quick Start with kind](#quick-start-with-kind)
+3. [Prerequisites](#prerequisites)
+4. [Quick Start](#quick-start)
+5. [Manual Deployment](#manual-deployment)
+6. [Helm Chart](#helm-chart)
+7. [Running Benchmarks on K8s](#running-benchmarks-on-k8s)
+8. [Monitoring](#monitoring)
+9. [Scaling](#scaling)
+10. [Production Checklist](#production-checklist)
 
 ---
 
@@ -22,10 +23,72 @@
 
 VELOCITY-WorkFlow deploys natively on Kubernetes with all three flavors running side-by-side. The deployment includes:
 
-- **3 Engine Deployments**: Velocity Classic (gRPC), Runtime (HTTP), Embedded (Postgres)
+- **3 Engine Deployments**: Velocity Server (VCTP), Binary (HTTP), Embedded (Postgres)
 - **PostgreSQL StatefulSet**: Shared database for embedded mode and persistence
 - **2 Benchmark Jobs**: gRPC+HTTP benchmarks and Embedded (pgbench) benchmarks
 - **Prometheus + Grafana**: Monitoring stack
+
+---
+
+## Quick Start with kind
+
+For local testing without a cloud cluster, use [kind](https://kind.sigs.k8s.io/) (Kubernetes in Docker):
+
+```bash
+# Create a kind cluster
+kind create cluster --name velocity-test --wait 60s
+
+# Build the Docker image
+docker build -t velocity-server:latest -f server/docker/Dockerfile .
+
+# Load the image into the kind cluster
+kind load docker-image velocity-server:latest --name velocity-test
+
+# Deploy with Helm (use kind-specific values)
+helm install velocity infra/deploy/helm/velocity/ \
+    -f infra/deploy/helm/velocity/kind-values.yaml \
+    --namespace velocity-system --create-namespace
+
+# Verify pods
+kubectl get pods -n velocity-system
+# Expected: velocity-test-xxx (1/1 Running) + velocity-test-postgresql-0 (1/1 Running)
+
+# Port-forward for local access
+kubectl port-forward pod/<velocity-pod-name> 5000:5000 50051:50051 -n velocity-system
+
+# Test health
+curl http://localhost:5000/health
+```
+
+### kind-specific overrides
+
+The `kind-values.yaml` file disables features that require CRDs or multi-node topology:
+- `image.pullPolicy: Never` (use locally loaded images)
+- `autoscaling.enabled: false` (no metrics-server in kind)
+- `topologySpreadConstraints.enabled: false` (single-node cluster)
+- `serviceMonitor.enabled: false` (no Prometheus Operator)
+- `monitoring.prometheus.enabled: false`
+- `networkPolicy.enabled: false`
+- `podSecurityContext.runAsUser: 999` (matches Docker image velocity user uid)
+
+### Chaos testing on kind
+
+```bash
+# Kill the server pod — new pod starts in ~5s
+kubectl delete pod <velocity-pod> -n velocity-system --grace-period=0 --force
+
+# Kill PostgreSQL — server stays healthy, PG recovers via StatefulSet
+kubectl delete pod velocity-test-postgresql-0 -n velocity-system --grace-period=0 --force
+
+# Scale to 3 replicas
+kubectl scale deployment velocity-test --replicas=3 -n velocity-system
+
+# Rolling restart (zero downtime with 3 replicas)
+kubectl rollout restart deployment velocity-test -n velocity-system
+
+# Cleanup
+kind delete cluster --name velocity-test
+```
 
 ---
 
@@ -62,17 +125,19 @@ The script:
 ### Manual Quick Start
 
 ```bash
-# Apply all manifests
-kubectl apply -f cloud-bench/k8s/k8s_bench_manifests.yaml
+# Apply all manifests from infra/deploy/k8s/
+kubectl apply -f infra/deploy/k8s/namespace.yaml
+kubectl apply -f infra/deploy/k8s/rbac.yaml
+kubectl apply -f infra/deploy/k8s/postgres.yaml
+kubectl apply -f infra/deploy/k8s/prometheus.yaml
 
-# Wait for all pods
-kubectl wait --for=condition=ready pod -l app=velocity-classic -n velocity-bench --timeout=120s
-kubectl wait --for=condition=ready pod -l app=velocity-runtime -n velocity-bench --timeout=120s
-kubectl wait --for=condition=ready pod -l app=velocity-embedded -n velocity-bench --timeout=120s
+# Wait for PostgreSQL to be ready
+kubectl wait --for=condition=ready pod -l app=postgres -n velocity-system --timeout=120s
 
-# Check health
-kubectl port-forward svc/velocity-classic 7234:7234 -n velocity-bench &
-curl http://localhost:7234/health
+# Deploy the Velocity server (use the Helm chart or Dockerfiles in infra/deploy/)
+helm install velocity ./infra/deploy/helm/velocity \
+  --namespace velocity-system --create-namespace \
+  --set postgres.password=your_secure_password
 ```
 
 ---
@@ -82,44 +147,59 @@ curl http://localhost:7234/health
 ### 1. Create Namespace
 
 ```bash
-kubectl create namespace velocity-bench
+kubectl create namespace velocity-system
 ```
 
 ### 2. Deploy PostgreSQL
 
 ```bash
-kubectl apply -f cloud-bench/k8s/k8s_bench_manifests.yaml -l app=postgres
+kubectl apply -f infra/deploy/k8s/postgres.yaml
 ```
 
 Wait for PostgreSQL to be ready:
 ```bash
-kubectl wait --for=condition=ready pod -l app=postgres -n velocity-bench --timeout=120s
+kubectl wait --for=condition=ready pod -l app=postgres -n velocity-system --timeout=120s
 ```
 
 ### 3. Deploy All Three Flavors
 
+Use the Helm chart or Dockerfiles in `infra/deploy/` to build and deploy each flavor:
+
 ```bash
-kubectl apply -f cloud-bench/k8s/k8s_bench_manifests.yaml
+# Build Docker images for each flavor
+docker build -f infra/deploy/Dockerfile.classic-server -t velocity-classic:latest .
+docker build -f infra/deploy/Dockerfile.embedded-server -t velocity-embedded:latest .
+docker build -f infra/deploy/Dockerfile.production-server -t velocity-server:latest .
+
+# Deploy via Helm (recommended)
+helm install velocity ./infra/deploy/helm/velocity \
+  --namespace velocity-system --create-namespace \
+  --set classic.enabled=true \
+  --set runtime.enabled=true \
+  --set embedded.enabled=true
 ```
 
 This creates:
-- `velocity-classic` Deployment + Service (gRPC on 7234)
-- `velocity-runtime` Deployment + Service (HTTP on 7233)
-- `velocity-embedded` Deployment + Service (HTTP on 7233, embedded mode)
+- `velocity-server` Deployment + Service (.NET: HTTP on 5000, gRPC on 50051, VCTP on 50052)
+- `velocity-rust` Deployment + Service (Rust: VCTP/UDP on 7234)
+- `velocity-classic` Deployment + Service (.NET: HTTP on 5000, NMCP/shmem+WS)
+- `velocity-embedded` Deployment + Service (.NET: HTTP on 5000, embedded mode with PostgreSQL)
 - `postgres` StatefulSet + Service (PostgreSQL on 5432)
 
 ### 4. Verify Deployment
 
 ```bash
 # Check all pods
-kubectl get pods -n velocity-bench
+kubectl get pods -n velocity-system
 
 # Check health endpoints
-kubectl port-forward svc/velocity-classic 7234:7234 -n velocity-bench &
-kubectl port-forward svc/velocity-runtime 7233:7233 -n velocity-bench &
+# .NET server (Velocity Server)
+kubectl port-forward svc/velocity-server 5000:5000 50051:50051 -n velocity-system &
+# Rust server
+kubectl port-forward svc/velocity-rust 7234:7234 -n velocity-system &
 
+curl http://localhost:5000/health
 curl http://localhost:7234/health
-curl http://localhost:7233/health
 ```
 
 ---
@@ -128,7 +208,7 @@ curl http://localhost:7233/health
 
 ```bash
 # Install with Helm
-helm install velocity ./deploy/helm/velocity \
+helm install velocity ./infra/deploy/helm/velocity \
   --namespace velocity-system --create-namespace \
   --set postgres.password=your_secure_password \
   --set server.replicas=3 \
@@ -178,24 +258,24 @@ The K8s benchmark suite tests all 3 flavor pairs inside the cluster:
 
 | Benchmark | Velocity | Legacy | Protocol |
 |-----------|----------|--------|----------|
-| gRPC | Velocity Classic | Temporal | gRPC |
-| HTTP | Velocity Runtime | Restate | HTTP |
+| VCTP | Velocity Server | Temporal | VCTP (UDP) |
+| HTTP | Velocity Binary | Restate | HTTP |
 | Embedded | Velocity Embedded | DBOS | HTTP+Postgres |
 
 ### Run the Benchmarks
 
 ```bash
 # Start the benchmark Jobs
-kubectl apply -f cloud-bench/k8s/k8s_bench_manifests.yaml -l app=velocity-bench-runner
+kubectl apply -f cloud-bench/k8s/k8s_bench_manifests.yaml -l app=velocity-system-runner
 kubectl apply -f cloud-bench/k8s/k8s_bench_manifests.yaml -l app=embedded-bench-runner
 
 # Monitor progress
-kubectl get pods -n velocity-bench -l job-name=velocity-bench-runner
-kubectl get pods -n velocity-bench -l job-name=embedded-bench-runner
+kubectl get pods -n velocity-system -l job-name=velocity-system-runner
+kubectl get pods -n velocity-system -l job-name=embedded-bench-runner
 
 # View logs
-kubectl logs -f job/velocity-bench-runner -n velocity-bench
-kubectl logs -f job/embedded-bench-runner -n velocity-bench
+kubectl logs -f job/velocity-system-runner -n velocity-system
+kubectl logs -f job/embedded-bench-runner -n velocity-system
 ```
 
 ### Collect Results
@@ -203,8 +283,8 @@ kubectl logs -f job/embedded-bench-runner -n velocity-bench
 ```bash
 # Download results from benchmark Jobs
 mkdir -p results/k8s
-kubectl cp "velocity-bench/$(kubectl get pods -n velocity-bench -l app=velocity-bench-runner -o jsonpath='{.items[0].metadata.name}'):results/" results/k8s/grpc_http/
-kubectl cp "velocity-bench/$(kubectl get pods -n velocity-bench -l app=embedded-bench-runner -o jsonpath='{.items[0].metadata.name}'):results/" results/k8s/embedded/
+kubectl cp "velocity-system/$(kubectl get pods -n velocity-system -l app=velocity-system-runner -o jsonpath='{.items[0].metadata.name}'):results/" results/k8s/grpc_http/
+kubectl cp "velocity-system/$(kubectl get pods -n velocity-system -l app=embedded-bench-runner -o jsonpath='{.items[0].metadata.name}'):results/" results/k8s/embedded/
 ```
 
 ---
@@ -217,7 +297,12 @@ All three flavors export Prometheus metrics at `/metrics`:
 
 ```bash
 # Port-forward and scrape
-kubectl port-forward svc/velocity-classic 7234:7234 -n velocity-bench &
+# .NET server metrics
+kubectl port-forward svc/velocity-server 5000:5000 -n velocity-system &
+curl http://localhost:5000/metrics
+
+# Rust server metrics
+kubectl port-forward svc/velocity-rust 7234:7234 -n velocity-system &
 curl http://localhost:7234/metrics
 ```
 
@@ -226,27 +311,43 @@ curl http://localhost:7234/metrics
 Deploy Grafana with pre-built dashboards:
 
 ```bash
-kubectl apply -f deploy/grafana/
-kubectl port-forward svc/grafana 3000:3000 -n velocity-bench &
+kubectl apply -f infra/deploy/helm/velocity/templates/
+kubectl port-forward svc/grafana 3000:3000 -n velocity-system &
 # Open http://localhost:3000 (admin/admin)
 ```
 
 ### Health Checks
 
 ```yaml
-# Liveness probe
+# .NET server liveness probe
 livenessProbe:
   httpGet:
     path: /health
-    port: 7233
+    port: 5000
   initialDelaySeconds: 5
   periodSeconds: 10
 
-# Readiness probe
+# .NET server readiness probe
 readinessProbe:
   httpGet:
     path: /health
-    port: 7233
+    port: 5000
+  initialDelaySeconds: 3
+  periodSeconds: 5
+
+# Rust server liveness probe
+livenessProbe:
+  httpGet:
+    path: /health
+    port: 7234
+  initialDelaySeconds: 5
+  periodSeconds: 10
+
+# Rust server readiness probe
+readinessProbe:
+  httpGet:
+    path: /health
+    port: 7234
   initialDelaySeconds: 3
   periodSeconds: 5
 ```
@@ -259,8 +360,8 @@ readinessProbe:
 
 ```bash
 # Scale engine replicas
-kubectl scale deployment velocity-classic --replicas=5 -n velocity-bench
-kubectl scale deployment velocity-runtime --replicas=5 -n velocity-bench
+kubectl scale deployment velocity-classic --replicas=5 -n velocity-system
+kubectl scale deployment velocity-runtime --replicas=5 -n velocity-system
 ```
 
 ### Resource Tuning
@@ -291,3 +392,5 @@ resources:
 - [ ] Set X-Request-Id for request correlation
 - [ ] Configure body size limits (10 MB default)
 - [ ] Set up backup schedule for PostgreSQL
+- [ ] Production durability mode enabled (strict fsync enforced)
+- [ ] WAL/fsync error propagation verified in logs

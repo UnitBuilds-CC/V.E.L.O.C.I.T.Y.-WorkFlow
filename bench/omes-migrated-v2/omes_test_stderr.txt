@@ -1,0 +1,83 @@
+{"level":"info","ts":1787345210.685928,"caller":"omes/run_inprocess.go:100","msg":"Connecting to bench server at http://127.0.0.1:7246"}
+{"level":"info","ts":1787345210.686645,"caller":"omes/run_inprocess.go:111","msg":"Starting worker on task queue omes-inprocess-run"}
+2026/08/21 22:46:50 Worker started for task queue: omes-inprocess-run
+2026/08/21 22:46:50 Internal signal/query/update server on port 60079
+2026/08/21 22:46:50 [DEBUG] HTTP POST http://127.0.0.1:7246/api/workers/poll-activity
+2026/08/21 22:46:50 [DEBUG] HTTP POST http://127.0.0.1:7246/api/workers/poll-workflow
+{"level":"info","ts":1787345211.187502,"caller":"omes/run_inprocess.go:151","msg":"Worker started, running scenario..."}
+{"level":"error","ts":1787345211.187502,"caller":"loadgen/scenario.go:260","msg":"scenario \"throughput_stress\" read feature option \"nexus-enabled\" before resolving capabilities for namespace \"default\", so it reads false whether or not the option is supported; call loadgen.ResolveFeatureOptions after dialing to fix this","stacktrace":"github.com/temporalio/omes/loadgen.(*ScenarioInfo).unresolvedFeatureOption\n\tC:/Users/visse/OneDrive/Documents/Velocity-workflow/omes-migrated-v2/loadgen/scenario.go:260\ngithub.com/temporalio/omes/loadgen.(*ScenarioInfo).OptionBool\n\tC:/Users/visse/OneDrive/Documents/Velocity-workflow/omes-migrated-v2/loadgen/scenario.go:210\ngithub.com/temporalio/omes/scenarios.(*tpsExecutor).Configure\n\tC:/Users/visse/OneDrive/Documents/Velocity-workflow/omes-migrated-v2/scenarios/throughput_stress.go:168\ngithub.com/temporalio/omes/scenarios.(*tpsExecutor).Run\n\tC:/Users/visse/OneDrive/Documents/Velocity-workflow/omes-migrated-v2/scenarios/throughput_stress.go:245\nmain.runInProcess\n\tC:/Users/visse/OneDrive/Documents/Velocity-workflow/omes-migrated-v2/cmd/omes/run_inprocess.go:202\nmain.runInProcessCmd.func1\n\tC:/Users/visse/OneDrive/Documents/Velocity-workflow/omes-migrated-v2/cmd/omes/run_inprocess.go:47\ngithub.com/spf13/cobra.(*Command).execute\n\tC:/Users/visse/go/pkg/mod/github.com/spf13/cobra@v1.7.0/command.go:940\ngithub.com/spf13/cobra.(*Command).ExecuteC\n\tC:/Users/visse/go/pkg/mod/github.com/spf13/cobra@v1.7.0/command.go:1068\ngithub.com/spf13/cobra.(*Command).Execute\n\tC:/Users/visse/go/pkg/mod/github.com/spf13/cobra@v1.7.0/command.go:992\nmain.main\n\tC:/Users/visse/OneDrive/Documents/Velocity-workflow/omes-migrated-v2/cmd/omes/main.go:27\nruntime.main\n\tC:/Users/visse/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.5.windows-amd64/src/runtime/proc.go:290"}
+{"level":"error","ts":1787345211.1880033,"caller":"loadgen/scenario.go:260","msg":"scenario \"throughput_stress\" read feature option \"include-standalone-nexus\" before resolving capabilities for namespace \"default\", so it reads false whether or not the option is supported; call loadgen.ResolveFeatureOptions after dialing to fix this","stacktrace":"github.com/temporalio/omes/loadgen.(*ScenarioInfo).unresolvedFeatureOption\n\tC:/Users/visse/OneDrive/Documents/Velocity-workflow/omes-migrated-v2/loadgen/scenario.go:260\ngithub.com/temporalio/omes/loadgen.(*ScenarioInfo).OptionBool\n\tC:/Users/visse/OneDrive/Documents/Velocity-workflow/omes-migrated-v2/loadgen/scenario.go:210\ngithub.com/temporalio/omes/loadgen.IncludeNexusSubFeature\n\tC:/Users/visse/OneDrive/Documents/Velocity-workflow/omes-migrated-v2/loadgen/nexus.go:81\ngithub.com/temporalio/omes/scenarios.(*tpsExecutor).Configure\n\tC:/Users/visse/OneDrive/Documents/Velocity-workflow/omes-migrated-v2/scenarios/throughput_stress.go:215\ngithub.com/temporalio/omes/scenarios.(*tpsExecutor).Run\n\tC:/Users/visse/OneDrive/Documents/Velocity-workflow/omes-migrated-v2/scenarios/throughput_stress.go:245\nmain.runInProcess\n\tC:/Users/visse/OneDrive/Documents/Velocity-workflow/omes-migrated-v2/cmd/omes/run_inprocess.go:202\nmain.runInProcessCmd.func1\n\tC:/Users/visse/OneDrive/Documents/Velocity-workflow/omes-migrated-v2/cmd/omes/run_inprocess.go:47\ngithub.com/spf13/cobra.(*Command).execute\n\tC:/Users/visse/go/pkg/mod/github.com/spf13/cobra@v1.7.0/command.go:940\ngithub.com/spf13/cobra.(*Command).ExecuteC\n\tC:/Users/visse/go/pkg/mod/github.com/spf13/cobra@v1.7.0/command.go:1068\ngithub.com/spf13/cobra.(*Command).Execute\n\tC:/Users/visse/go/pkg/mod/github.com/spf13/cobra@v1.7.0/command.go:992\nmain.main\n\tC:/Users/visse/OneDrive/Documents/Velocity-workflow/omes-migrated-v2/cmd/omes/main.go:27\nruntime.main\n\tC:/Users/visse/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.5.windows-amd64/src/runtime/proc.go:290"}
+{"level":"error","ts":1787345211.1880033,"caller":"loadgen/scenario.go:260","msg":"scenario \"throughput_stress\" read feature option \"include-standalone-activity\" before resolving capabilities for namespace \"default\", so it reads false whether or not the option is supported; call loadgen.ResolveFeatureOptions after dialing to fix this","stacktrace":"github.com/temporalio/omes/loadgen.(*ScenarioInfo).unresolvedFeatureOption\n\tC:/Users/visse/OneDrive/Documents/Velocity-workflow/omes-migrated-v2/loadgen/scenario.go:260\ngithub.com/temporalio/omes/loadgen.(*ScenarioInfo).OptionBool\n\tC:/Users/visse/OneDrive/Documents/Velocity-workflow/omes-migrated-v2/loadgen/scenario.go:210\ngithub.com/temporalio/omes/scenarios.(*tpsExecutor).Configure\n\tC:/Users/visse/OneDrive/Documents/Velocity-workflow/omes-migrated-v2/scenarios/throughput_stress.go:223\ngithub.com/temporalio/omes/scenarios.(*tpsExecutor).Run\n\tC:/Users/visse/OneDrive/Documents/Velocity-workflow/omes-migrated-v2/scenarios/throughput_stress.go:245\nmain.runInProcess\n\tC:/Users/visse/OneDrive/Documents/Velocity-workflow/omes-migrated-v2/cmd/omes/run_inprocess.go:202\nmain.runInProcessCmd.func1\n\tC:/Users/visse/OneDrive/Documents/Velocity-workflow/omes-migrated-v2/cmd/omes/run_inprocess.go:47\ngithub.com/spf13/cobra.(*Command).execute\n\tC:/Users/visse/go/pkg/mod/github.com/spf13/cobra@v1.7.0/command.go:940\ngithub.com/spf13/cobra.(*Command).ExecuteC\n\tC:/Users/visse/go/pkg/mod/github.com/spf13/cobra@v1.7.0/command.go:1068\ngithub.com/spf13/cobra.(*Command).Execute\n\tC:/Users/visse/go/pkg/mod/github.com/spf13/cobra@v1.7.0/command.go:992\nmain.main\n\tC:/Users/visse/OneDrive/Documents/Velocity-workflow/omes-migrated-v2/cmd/omes/main.go:27\nruntime.main\n\tC:/Users/visse/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.5.windows-amd64/src/runtime/proc.go:290"}
+{"level":"error","ts":1787345211.1880033,"caller":"loadgen/scenario.go:260","msg":"scenario \"throughput_stress\" read feature option \"nexus-enabled\" before resolving capabilities for namespace \"default\", so it reads false whether or not the option is supported; call loadgen.ResolveFeatureOptions after dialing to fix this","stacktrace":"github.com/temporalio/omes/loadgen.(*ScenarioInfo).unresolvedFeatureOption\n\tC:/Users/visse/OneDrive/Documents/Velocity-workflow/omes-migrated-v2/loadgen/scenario.go:260\ngithub.com/temporalio/omes/loadgen.(*ScenarioInfo).OptionBool\n\tC:/Users/visse/OneDrive/Documents/Velocity-workflow/omes-migrated-v2/loadgen/scenario.go:210\ngithub.com/temporalio/omes/loadgen.(*ScenarioInfo).ResolveNexusConfig\n\tC:/Users/visse/OneDrive/Documents/Velocity-workflow/omes-migrated-v2/loadgen/nexus.go:58\ngithub.com/temporalio/omes/scenarios.(*tpsExecutor).Run\n\tC:/Users/visse/OneDrive/Documents/Velocity-workflow/omes-migrated-v2/scenarios/throughput_stress.go:253\nmain.runInProcess\n\tC:/Users/visse/OneDrive/Documents/Velocity-workflow/omes-migrated-v2/cmd/omes/run_inprocess.go:202\nmain.runInProcessCmd.func1\n\tC:/Users/visse/OneDrive/Documents/Velocity-workflow/omes-migrated-v2/cmd/omes/run_inprocess.go:47\ngithub.com/spf13/cobra.(*Command).execute\n\tC:/Users/visse/go/pkg/mod/github.com/spf13/cobra@v1.7.0/command.go:940\ngithub.com/spf13/cobra.(*Command).ExecuteC\n\tC:/Users/visse/go/pkg/mod/github.com/spf13/cobra@v1.7.0/command.go:1068\ngithub.com/spf13/cobra.(*Command).Execute\n\tC:/Users/visse/go/pkg/mod/github.com/spf13/cobra@v1.7.0/command.go:992\nmain.main\n\tC:/Users/visse/OneDrive/Documents/Velocity-workflow/omes-migrated-v2/cmd/omes/main.go:27\nruntime.main\n\tC:/Users/visse/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.26.5.windows-amd64/src/runtime/proc.go:290"}
+{"level":"info","ts":1787345211.1880033,"caller":"loadgen/generic_executor.go:209","msg":"Run cooldown: stopped starting new iterations and waiting for 1 iterations to complete"}
+2026/08/21 22:46:51 [DEBUG] HTTP POST http://127.0.0.1:7246/api/v1/workflows
+2026/08/21 22:46:51 [DEBUG] HTTP POST http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1/update
+2026/08/21 22:46:51 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:46:51 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:46:52 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:46:52 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:46:53 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:46:53 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:46:54 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:46:54 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:46:55 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:46:55 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:46:55 [DEBUG] HTTP POST http://127.0.0.1:7246/api/workers/poll-workflow
+2026/08/21 22:46:55 [DEBUG] HTTP POST http://127.0.0.1:7246/api/workers/poll-activity
+2026/08/21 22:46:56 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:46:56 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:46:57 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:46:57 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:46:58 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:46:58 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:46:59 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:46:59 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:00 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:00 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:00 [DEBUG] HTTP POST http://127.0.0.1:7246/api/workers/poll-workflow
+2026/08/21 22:47:00 [DEBUG] HTTP POST http://127.0.0.1:7246/api/workers/poll-activity
+2026/08/21 22:47:01 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:01 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:02 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:02 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:03 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:03 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:04 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:04 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:05 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:05 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:06 [DEBUG] HTTP POST http://127.0.0.1:7246/api/workers/poll-activity
+2026/08/21 22:47:06 [DEBUG] HTTP POST http://127.0.0.1:7246/api/workers/poll-workflow
+2026/08/21 22:47:06 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:06 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:07 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:07 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:08 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:08 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:09 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:09 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:10 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:10 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:11 [DEBUG] HTTP POST http://127.0.0.1:7246/api/workers/poll-activity
+2026/08/21 22:47:11 [DEBUG] HTTP POST http://127.0.0.1:7246/api/workers/poll-workflow
+2026/08/21 22:47:11 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:11 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:12 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:12 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:13 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:13 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:14 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:14 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:15 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:15 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:16 [DEBUG] HTTP POST http://127.0.0.1:7246/api/workers/poll-workflow
+2026/08/21 22:47:16 [DEBUG] HTTP POST http://127.0.0.1:7246/api/workers/poll-activity
+2026/08/21 22:47:16 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:16 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:17 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:17 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:18 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:18 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:19 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:19 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1
+2026/08/21 22:47:20 [DEBUG] HTTP GET http://127.0.0.1:7246/api/v1/workflows/w-inprocess-run-exec-1787345211187501900-1

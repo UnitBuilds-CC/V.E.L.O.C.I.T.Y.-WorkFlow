@@ -27,7 +27,7 @@
 
 The VELOCITY Go SDK provides an idiomatic Go API with context support, typed errors, and goroutine-friendly workers. It follows Go conventions: explicit error returns, context propagation, and interface-based design.
 
-**Package location:** `velocity-sdk-go/`
+**Package location:** `server/sdk-go/`
 
 ### Key Concepts
 
@@ -45,11 +45,11 @@ The VELOCITY Go SDK provides an idiomatic Go API with context support, typed err
 ## Installation
 
 ```bash
-cd velocity-sdk-go
+cd server/sdk-go
 go mod download
 
 # Or add to your project
-import velocity "github.com/velocity-workflow/sdk/go/velocity_sdk"
+import velocity "github.com/velocity-workflow/sdk-go"
 ```
 
 ### Prerequisites
@@ -64,9 +64,9 @@ import velocity "github.com/velocity-workflow/sdk/go/velocity_sdk"
 ## Connecting to the Server
 
 ```go
-import velocity "github.com/velocity-workflow/sdk/go/velocity_sdk"
+import velocity "github.com/velocity-workflow/sdk-go"
 
-// Default connection (localhost:7233)
+// Default connection (localhost:5000)
 client, err := velocity.NewClient(velocity.ClientOptions{})
 if err != nil {
     log.Fatal(err)
@@ -85,7 +85,7 @@ client, err := velocity.NewClient(velocity.ClientOptions{
 
 | Field | Default | Description |
 |-------|---------|-------------|
-| `HostPort` | `localhost:7233` | Server address |
+| `HostPort` | `localhost:5000` | Server address |
 | `Namespace` | `default` | Default namespace |
 | `TLS` | `false` | Enable TLS |
 
@@ -96,7 +96,7 @@ client, err := velocity.NewClient(velocity.ClientOptions{
 Workflows are functions with the signature `func(WorkflowContext, interface{}) (interface{}, error)`:
 
 ```go
-import velocity "github.com/velocity-workflow/sdk/go/velocity_sdk"
+import velocity "github.com/velocity-workflow/sdk-go"
 
 func GreetingWorkflow(ctx velocity.WorkflowContext, input interface{}) (interface{}, error) {
     args := input.(map[string]interface{})
@@ -244,7 +244,7 @@ err := client.Cancel(ctx, "order-12345")
 Workers poll for tasks and execute workflows/activities:
 
 ```go
-import velocity "github.com/velocity-workflow/sdk/go/velocity_sdk"
+import velocity "github.com/velocity-workflow/sdk-go"
 
 worker := velocity.NewWorker(velocity.WorkerOptions{
     TaskQueue: "orders",
@@ -503,7 +503,7 @@ import (
     "log"
     "time"
 
-    velocity "github.com/velocity-workflow/sdk/go/velocity_sdk"
+    velocity "github.com/velocity-workflow/sdk-go"
 )
 
 // ─── Activities ──────────────────────────────────────────────────────────────
@@ -574,7 +574,7 @@ func main() {
 
     // Create client
     client, err := velocity.NewClient(velocity.ClientOptions{
-        HostPort: "localhost:7233",
+        HostPort: "localhost:5000",
     })
     if err != nil {
         log.Fatal(err)

@@ -24,8 +24,8 @@ The VELOCITY cloud benchmark suite provides apples-to-apples performance compari
 
 | Pair | Velocity | Legacy | Protocol |
 |------|----------|--------|----------|
-| **gRPC** | Velocity Classic | Temporal | gRPC (33 RPCs) |
-| **HTTP** | Velocity Runtime | Restate | HTTP/1.1 JSON |
+| **VCTP** | Velocity Server | Temporal | VCTP (zero-copy UDP) |
+| **HTTP** | Velocity Binary | Restate | HTTP/1.1 JSON |
 | **Embedded** | Velocity Embedded | DBOS | HTTP + PostgreSQL |
 
 Two benchmark suites:
@@ -108,10 +108,10 @@ The benchmark scripts (`run_cloud_bench_v3.py`) set this automatically.
 
 ```bash
 # Option A: Using Python script (recommended)
-python cloud-bench/provision_vms.py
+python bench/cloud-bench/provision_vms.py
 
 # Option B: Using gcloud directly
-gcloud compute instances create velocity-runtime velocity-embedded temporal-bench restate-bench dbos-bench \
+gcloud compute instances create velocity-classic velocity-embedded temporal-bench restate-bench dbos-bench \
   --zone=us-east1-b --machine-type=e2-standard-4 \
   --image-family=ubuntu-2204-lts --image-project=ubuntu-os-cloud \
   --boot-disk-size=50GB --boot-disk-type=pd-ssd \
@@ -122,28 +122,28 @@ gcloud compute instances create velocity-runtime velocity-embedded temporal-benc
 
 ```bash
 # Setup installs Rust, Docker, Node.js, PostgreSQL on each VM
-python cloud-bench/run_cloud_bench_v3.py setup
+python bench/cloud-bench/run_cloud_bench_v3.py setup
 ```
 
 ### Step 3: Build and Upload
 
 ```bash
 # Uploads the repo tarball and builds Rust binaries
-python cloud-bench/run_cloud_bench_v3.py build
+python bench/cloud-bench/run_cloud_bench_v3.py build
 ```
 
 ### Step 4: Run Benchmarks
 
 ```bash
 # Runs all benchmarks in parallel across all 6 VMs
-python cloud-bench/run_cloud_bench_v3.py bench
+python bench/cloud-bench/run_cloud_bench_v3.py bench
 ```
 
 ### Step 5: Collect Results
 
 ```bash
 # Downloads results from all VMs
-python cloud-bench/run_cloud_bench_v3.py collect
+python bench/cloud-bench/run_cloud_bench_v3.py collect
 ```
 
 ### Using the Master Script
@@ -152,10 +152,10 @@ Run everything in one command:
 
 ```bash
 # PowerShell (Windows)
-.\cloud-bench\cloud_3flavor.ps1
+.\bench\cloud-bench\cloud_3flavor.ps1
 
 # Bash (Linux/macOS)
-bash cloud-bench/cloud_3flavor.sh
+bash bench/cloud-bench/cloud_3flavor.sh
 ```
 
 ---
@@ -175,7 +175,7 @@ gcloud container clusters create velocity-bench \
 ### Step 2: Run the K8s Benchmark
 
 ```bash
-bash cloud-bench/cloud_k8s_bench.sh
+bash bench/cloud-bench/cloud_k8s_bench.sh
 ```
 
 This script:
@@ -227,7 +227,7 @@ Each benchmark runs these workload categories:
 Results are saved as JSON files per flavor:
 
 ```
-cloud-bench/results/
+bench/cloud-bench/results/
 ├── velocity-classic/
 │   └── classic_results.json
 ├── temporal/
@@ -249,7 +249,7 @@ cloud-bench/results/
 
 ```bash
 # Generate comparison report
-python cloud-bench/aggregate_results.py
+python bench/cloud-bench/aggregate_results.py
 ```
 
 This produces:
@@ -331,5 +331,5 @@ df -h
 
 ```bash
 # Use the quick profile for faster results
-python cloud-bench/run_cloud_bench_v3.py bench --profile quick
+python bench/cloud-bench/run_cloud_bench_v3.py bench --profile quick
 ```

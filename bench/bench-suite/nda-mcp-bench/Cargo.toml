@@ -1,0 +1,7 @@
+[package]
+name = "nda-mcp-bench"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+velocity-nmcp-protocol = { path = "../../../shared/velocity-nmcp-protocol" }

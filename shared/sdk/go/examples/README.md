@@ -1,0 +1,35 @@
+# VELOCITY-WorkFlow Go SDK Examples
+
+## Prerequisites
+
+1. **Start the VELOCITY-WorkFlow server:**
+   ```bash
+   cd VELOCITY-WorkFlow
+cargo run --release -p velocity-workflow-server
+   ```
+
+2. **Generate gRPC stubs** (if not already done):
+   ```bash
+   cd VELOCITY-WorkFlow/shared/sdk/go
+   protoc -I../../shared/proto/velocity/v1 \
+       --go_out=velocity_sdk --go-grpc_out=velocity_sdk \
+       ../../shared/proto/velocity/v1/workflow_service.proto
+   ```
+
+## Examples
+
+| File | Description |
+|------|-------------|
+| `basic_workflow.go` | Simple workflow with signal and query |
+| `saga_pattern.go` | Multi-step saga with compensation on failure |
+| `cron_schedule.go` | Scheduled (cron) workflow execution |
+| `child_workflow.go` | Parent-child workflow orchestration |
+
+## Running an Example
+
+```bash
+go run examples/basic_workflow.go
+```
+
+Each example connects to `localhost:7234` by default. Update the address in the
+script if your server runs elsewhere.

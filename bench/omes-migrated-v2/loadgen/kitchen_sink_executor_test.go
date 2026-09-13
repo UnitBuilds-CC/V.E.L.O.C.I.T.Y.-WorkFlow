@@ -1,0 +1,1280 @@
+package loadgen_test
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+	"github.com/temporalio/omes/clioptions"
+	. "github.com/temporalio/omes/internal/workertest"
+	. "github.com/temporalio/omes/loadgen"
+	. "github.com/temporalio/omes/loadgen/kitchensink"
+	"go.temporal.io/api/common/v1"
+	"go.temporal.io/api/enums/v1"
+	"go.temporal.io/api/history/v1"
+	"go.temporal.io/api/workflowservice/v1"
+	"github.com/velocity-workflow/sdk-go/client"
+	"google.golang.org/protobuf/types/known/durationpb"
+	"google.golang.org/protobuf/types/known/emptypb"
+)
+
+const namespace = "default"
+
+var (
+	sdks = []clioptions.Language{
+		clioptions.LangGo,
+		clioptions.LangJava,
+		clioptions.LangPython,
+		clioptions.LangRuby,
+		clioptions.LangTypeScript,
+		clioptions.LangDotNet,
+	}
+	onlySDK   = os.Getenv("SDK")
+	javaMutex sync.Mutex
+
+	nexusUnsupportedSDKs = map[clioptions.Language]string{
+		clioptions.LangJava:       "executenexusoperation is not supported",
+		clioptions.LangRuby:       "executenexusoperation is not supported",
+		clioptions.LangTypeScript: "executenexusoperation is not supported",
+		clioptions.LangDotNet:     "executenexusoperation is not supported",
+	}
+
+	standaloneNexusUnsupportedSDKs = map[clioptions.Language]string{
+		clioptions.LangJava:       "dostandalonenexusoperation is not supported",
+		clioptions.LangPython:     "dostandalonenexusoperation is not supported",
+		clioptions.LangRuby:       "dostandalonenexusoperation is not supported",
+		clioptions.LangTypeScript: "dostandalonenexusoperation is not supported",
+		clioptions.LangDotNet:     "dostandalonenexusoperation is not supported",
+	}
+)
+
+type testCase struct {
+	name                    string
+	testInput               *TestInput
+	historyMatcher          HistoryMatcher
+	expectedUnsupportedErrs map[clioptions.Language]string
+	expectedWorkflowError   string
+}
+
+// TestKitchenSink tests specific kitchensink features across SDKs.
+// Use the `SDK` environment variable to run only a specific SDK.
+func TestKitchenSink(t *testing.T) {
+	if os.Getenv("CI") != "" && onlySDK == "" {
+		t.Skip("Skipping kitchensink test in CI without specific SDK set")
+	}
+	env := SetupTestEnvironment(t, WithDynamicConfig(map[string]any{
+		// Enable StartNexusOperationExecution for the standalone-nexus subtests.
+		"nexusoperation.enableStandalone": true,
+		// Standalone Nexus system callbacks require CHASM callbacks.
+		"history.enableCHASMCallbacks": true,
+		// Enable StartActivityExecution for the standalone-activity subtest.
+		"activity.enableStandalone": true,
+	}))
+
+	// Default workflow execution timeout for tests
+	defaultWorkflowTimeout := 30 * time.Second
+
+	for _, tc := range []testCase{
+		{
+			name: "TimerAction",
+			testInput: &TestInput{
+				WorkflowInput: &WorkflowInput{
+					InitialActions: ListActionSet(
+						&Action{
+							Variant: &Action_Timer{
+								Timer: &TimerAction{
+									Milliseconds: 1,
+									AwaitableChoice: &AwaitableChoice{
+										Condition: &AwaitableChoice_WaitFinish{
+											WaitFinish: &emptypb.Empty{},
+										},
+									},
+								},
+							},
+						}),
+				},
+			},
+			historyMatcher: PartialHistoryMatcher(`
+				TimerStarted {"startToFireTimeout":"0.001s"}
+				TimerFired`),
+		},
+		{
+			name: "ExecActivity/Noop",
+			testInput: &TestInput{
+				WorkflowInput: &WorkflowInput{
+					InitialActions: ListActionSet(
+						&Action{
+							Variant: &Action_ExecActivity{
+								ExecActivity: &ExecuteActivityAction{
+									ActivityType: &ExecuteActivityAction_Noop{
+										Noop: &emptypb.Empty{},
+									},
+									ScheduleToCloseTimeout: durationpb.New(10 * time.Second),
+									ScheduleToStartTimeout: durationpb.New(9 * time.Second),
+									StartToCloseTimeout:    durationpb.New(8 * time.Second),
+								},
+							},
+						}),
+				},
+			},
+			historyMatcher: PartialHistoryMatcher(`
+				ActivityTaskScheduled {"activityType":{"name":"noop"},"scheduleToCloseTimeout":"10s","scheduleToStartTimeout":"9s","startToCloseTimeout":"8s"}
+				ActivityTaskStarted
+				ActivityTaskCompleted`),
+		},
+		{
+			name: "ExecActivity/Noop (local)",
+			testInput: &TestInput{
+				WorkflowInput: &WorkflowInput{
+					InitialActions: ListActionSet(
+						&Action{
+							Variant: &Action_ExecActivity{
+								ExecActivity: &ExecuteActivityAction{
+									ActivityType: &ExecuteActivityAction_Noop{
+										Noop: &emptypb.Empty{},
+									},
+									Locality: &ExecuteActivityAction_IsLocal{
+										IsLocal: &emptypb.Empty{},
+									},
+									StartToCloseTimeout: durationpb.New(5 * time.Second),
+								},
+							},
+						}),
+				},
+			},
+			historyMatcher: FullHistoryMatcher(`
+				WorkflowExecutionStarted
+				WorkflowTaskScheduled
+				WorkflowTaskStarted
+				WorkflowTaskCompleted
+				MarkerRecorded  			# fields across SDKs vary here
+				WorkflowExecutionCompleted`),
+		},
+		{
+			name: "ExecActivity/ExecChildWorkflow",
+			testInput: &TestInput{
+				WorkflowInput: &WorkflowInput{
+					InitialActions: ListActionSet(
+						&Action{
+							Variant: &Action_ExecChildWorkflow{
+								ExecChildWorkflow: &ExecuteChildWorkflowAction{
+									WorkflowId:   "my-child",
+									WorkflowType: "kitchenSink",
+									Input: []*common.Payload{
+										ConvertToPayload(&WorkflowInput{
+											InitialActions: ListActionSet(NewEmptyReturnResultAction()),
+										})},
+								},
+							},
+						}),
+				},
+			},
+			historyMatcher: PartialHistoryMatcher(`
+				StartChildWorkflowExecutionInitiated {"workflowId":"my-child"}
+				ChildWorkflowExecutionStarted
+				WorkflowTaskScheduled
+				WorkflowTaskStarted
+				WorkflowTaskCompleted
+				ChildWorkflowExecutionCompleted
+			`),
+		},
+		{
+			name: "ExecActivity/Client/Signal/DoActions",
+			testInput: &TestInput{
+				WorkflowInput: &WorkflowInput{
+					InitialActions: ListActionSet(
+						ClientActivity(
+							ClientActions(&ClientAction{
+								Variant: &ClientAction_DoSignal{
+									DoSignal: &DoSignal{
+										Variant: &DoSignal_DoSignalActions_{
+											DoSignalActions: &DoSignal_DoSignalActions{
+												Variant: &DoSignal_DoSignalActions_DoActions{
+													DoActions: SingleActionSet(
+														NewSetWorkflowStateAction("status", "done"),
+													),
+												},
+											},
+										},
+									},
+								},
+							}),
+							DefaultRemoteActivity,
+						),
+						NewAwaitWorkflowStateAction("status", "done"),
+					),
+				},
+			},
+			historyMatcher: PartialHistoryMatcher(`WorkflowExecutionSignaled`),
+		},
+		{
+			name: "ExecActivity/Client/Signal/WithStart",
+			testInput: &TestInput{
+				WorkflowInput: &WorkflowInput{
+					InitialActions: ListActionSet(
+						ClientActivity(
+							ClientActions(&ClientAction{
+								Variant: &ClientAction_DoSignal{
+									DoSignal: &DoSignal{
+										Variant: &DoSignal_DoSignalActions_{
+											DoSignalActions: &DoSignal_DoSignalActions{
+												Variant: &DoSignal_DoSignalActions_DoActions{
+													DoActions: SingleActionSet(
+														NewSetWorkflowStateAction("status", "done"),
+													),
+												},
+											},
+										},
+										WithStart: true, // This makes it a signal-with-start
+									},
+								},
+							}),
+							DefaultRemoteActivity,
+						),
+						NewAwaitWorkflowStateAction("status", "done"),
+					),
+				},
+			},
+			historyMatcher: PartialHistoryMatcher(`WorkflowExecutionSignaled`),
+		},
+		{
+			name: "ExecActivity/Client/Signal/Custom",
+			testInput: &TestInput{
+				WorkflowInput: &WorkflowInput{
+					InitialActions: ListActionSet(
+						ClientActivity(
+							ClientActions(&ClientAction{
+								Variant: &ClientAction_DoSignal{
+									DoSignal: &DoSignal{
+										Variant: &DoSignal_Custom{
+											Custom: &HandlerInvocation{
+												Name: "test_signal",
+											},
+										},
+									},
+								},
+							}),
+							DefaultRemoteActivity,
+						),
+					),
+				},
+			},
+			historyMatcher: PartialHistoryMatcher(`WorkflowExecutionSignaled {"signalName":"test_signal"}`),
+		},
+		{
+			name: "ExecActivity/Client/Query/ReportState",
+			testInput: &TestInput{
+				WorkflowInput: &WorkflowInput{
+					InitialActions: ListActionSet(
+						ClientActivity(
+							ClientActions(&ClientAction{
+								Variant: &ClientAction_DoQuery{
+									DoQuery: &DoQuery{
+										Variant: &DoQuery_ReportState{
+											ReportState: &common.Payloads{},
+										},
+									},
+								},
+							}),
+							DefaultRemoteActivity,
+						),
+					),
+				},
+			},
+			historyMatcher: PartialHistoryMatcher(`
+				ActivityTaskScheduled {"activityType":{"name":"client"}}
+				ActivityTaskStarted
+				ActivityTaskCompleted`),
+		},
+		{
+			name: "ExecActivity/Client/Query/Custom/Failure",
+			testInput: &TestInput{
+				WorkflowInput: &WorkflowInput{
+					InitialActions: ListActionSet(
+						ClientActivity(
+							ClientActions(&ClientAction{
+								Variant: &ClientAction_DoQuery{
+									DoQuery: &DoQuery{
+										Variant: &DoQuery_Custom{
+											Custom: &HandlerInvocation{
+												Name: "nonexistent_query",
+											},
+										},
+										FailureExpected: true, // This query doesn't exist
+									},
+								},
+							}),
+							DefaultRemoteActivity,
+						),
+					),
+				},
+			},
+			historyMatcher: PartialHistoryMatcher(`
+				ActivityTaskScheduled {"activityType":{"name":"client"}}
+				ActivityTaskStarted
+				ActivityTaskCompleted`),
+		},
+		{
+			name: "ExecActivity/Client/Update/DoActions",
+			testInput: &TestInput{
+				WorkflowInput: &WorkflowInput{
+					InitialActions: ListActionSet(
+						ClientActivity(
+							ClientActions(&ClientAction{
+								Variant: &ClientAction_DoUpdate{
+									DoUpdate: &DoUpdate{
+										Variant: &DoUpdate_DoActions{
+											DoActions: &DoActionsUpdate{
+												Variant: &DoActionsUpdate_DoActions{
+													DoActions: SingleActionSet(NewTimerAction(1)),
+												},
+											},
+										},
+									},
+								},
+							}),
+							DefaultRemoteActivity,
+						),
+					),
+				},
+			},
+			historyMatcher: PartialHistoryMatcher(`
+				ActivityTaskScheduled {"activityType":{"name":"client"}}
+				...
+				WorkflowExecutionUpdateAccepted {"acceptedRequest":{"input":{"name":"do_actions_update"}}}`),
+		},
+		{
+			name: "ExecActivity/Client/Update/Custom/Failure",
+			testInput: &TestInput{
+				WorkflowInput: &WorkflowInput{
+					InitialActions: ListActionSet(
+						ClientActivity(
+							ClientActions(&ClientAction{
+								Variant: &ClientAction_DoUpdate{
+									DoUpdate: &DoUpdate{
+										Variant: &DoUpdate_Custom{
+											Custom: &HandlerInvocation{
+												Name: "nonexistent_update",
+											},
+										},
+										FailureExpected: true, // This update doesn't exist
+									},
+								},
+							}),
+							DefaultRemoteActivity,
+						),
+					),
+				},
+			},
+			historyMatcher: PartialHistoryMatcher(`
+				ActivityTaskScheduled {"activityType":{"name":"client"}}
+				ActivityTaskStarted
+				ActivityTaskCompleted`),
+		},
+		{
+			name: "ExecActivity/Client/Update/WithStart",
+			testInput: &TestInput{
+				WorkflowInput: &WorkflowInput{
+					InitialActions: ListActionSet(
+						ClientActivity(
+							ClientActions(&ClientAction{
+								Variant: &ClientAction_DoUpdate{
+									DoUpdate: &DoUpdate{
+										Variant: &DoUpdate_DoActions{
+											DoActions: &DoActionsUpdate{
+												Variant: &DoActionsUpdate_DoActions{
+													DoActions: SingleActionSet(
+														NewSetWorkflowStateAction("status", "done"),
+													),
+												},
+											},
+										},
+										WithStart: true, // This makes it an update-with-start
+									},
+								},
+							}),
+							DefaultRemoteActivity,
+						),
+						NewAwaitWorkflowStateAction("status", "done"),
+					),
+				},
+			},
+			historyMatcher: PartialHistoryMatcher(`WorkflowExecutionUpdateCompleted`),
+		},
+		{
+			name: "ExecActivity/Client/Concurrent",
+			testInput: &TestInput{
+				WorkflowInput: &WorkflowInput{
+					InitialActions: ListActionSet(
+						ClientActivity(
+							&ClientSequence{
+								ActionSets: []*ClientActionSet{
+									{
+										Concurrent: true,
+										Actions:    []*ClientAction{},
+									},
+								},
+							},
+							DefaultRemoteActivity,
+						),
+					),
+				},
+			},
+			historyMatcher: PartialHistoryMatcher(`
+				ActivityTaskScheduled {"activityType":{"name":"client"}}
+				ActivityTaskStarted
+				ActivityTaskCompleted`),
+		},
+		{
+			name: "ExecActivity/Client/Nested",
+			testInput: &TestInput{
+				WorkflowInput: &WorkflowInput{
+					InitialActions: ListActionSet(
+						&Action{
+							Variant: &Action_NestedActionSet{
+								NestedActionSet: &ActionSet{
+									Actions: []*Action{
+										ClientActivity(
+											ClientActions(&ClientAction{
+												Variant: &ClientAction_DoSignal{
+													DoSignal: &DoSignal{
+														Variant: &DoSignal_DoSignalActions_{
+															DoSignalActions: &DoSignal_DoSignalActions{
+																Variant: &DoSignal_DoSignalActions_DoActions{
+																	DoActions: SingleActionSet(NewTimerAction(1)),
+																},
+															},
+														},
+													},
+												},
+											}),
+											DefaultRemoteActivity,
+										),
+										ClientActivity(
+											ClientActions(&ClientAction{
+												Variant: &ClientAction_DoUpdate{
+													DoUpdate: &DoUpdate{
+														Variant: &DoUpdate_DoActions{
+															DoActions: &DoActionsUpdate{
+																Variant: &DoActionsUpdate_DoActions{
+																	DoActions: SingleActionSet(NewTimerAction(1)),
+																},
+															},
+														},
+													},
+												},
+											}),
+											DefaultRemoteActivity,
+										),
+									},
+								},
+							},
+						}),
+				},
+			},
+			historyMatcher: PartialHistoryMatcher(`
+				WorkflowExecutionSignaled
+				...
+				WorkflowExecutionUpdateCompleted`),
+		},
+		{
+			name: "ClientSequence/Signal/DoActions",
+			testInput: &TestInput{
+				ClientSequence: ClientActions(&ClientAction{
+					Variant: &ClientAction_DoSignal{
+						DoSignal: &DoSignal{
+							Variant: &DoSignal_DoSignalActions_{
+								DoSignalActions: &DoSignal_DoSignalActions{
+									Variant: &DoSignal_DoSignalActions_DoActions{
+										DoActions: SingleActionSet(NewTimerAction(1)),
+									},
+								},
+							},
+						},
+					},
+				}),
+				WorkflowInput: &WorkflowInput{
+					InitialActions: ListActionSet(
+						NewTimerAction(2000), // timer to keep workflow open long enough for client action
+					),
+				},
+			},
+			historyMatcher: PartialHistoryMatcher(`WorkflowExecutionSignaled`),
+		},
+		{
+			name: "ClientSequence/Signal/Deduplication",
+			testInput: &TestInput{
+				WorkflowInput: &WorkflowInput{
+					ExpectedSignalCount: 5,
+				},
+				ClientSequence: &ClientSequence{
+					ActionSets: []*ClientActionSet{
+						{
+							Actions: NewSignalActionsWithIDs(1, 2, 3, 4, 5, 6, 7, 8, 9, 10),
+						},
+					},
+				},
+			},
+			historyMatcher: PartialHistoryMatcher(`
+				WorkflowExecutionSignaled
+				WorkflowExecutionSignaled
+				WorkflowExecutionSignaled
+				WorkflowExecutionSignaled
+				WorkflowExecutionSignaled
+				WorkflowExecutionSignaled
+				WorkflowExecutionSignaled
+				WorkflowExecutionSignaled
+				WorkflowExecutionSignaled
+				WorkflowExecutionSignaled`),
+			expectedUnsupportedErrs: map[clioptions.Language]string{
+				clioptions.LangJava:       "signal deduplication not implemented",
+				clioptions.LangPython:     "signal deduplication not implemented",
+				clioptions.LangRuby:       "signal deduplication not implemented",
+				clioptions.LangTypeScript: "signal deduplication not implemented",
+				clioptions.LangDotNet:     "signal deduplication not implemented",
+			},
+		},
+		{
+			name: "ClientSequence/Signal/Deduplication/MissingSignal",
+			testInput: &TestInput{
+				WorkflowInput: &WorkflowInput{
+					ExpectedSignalCount: 3,
+					InitialActions: ListActionSet(
+						NewTimerAction(1000),
+					),
+				},
+				ClientSequence: &ClientSequence{
+					ActionSets: []*ClientActionSet{
+						{
+							// Only send 2 signals, expect 3 and WF should fail
+							Actions: NewSignalActionsWithIDs(1, 2),
+						},
+					},
+				},
+			},
+			historyMatcher: PartialHistoryMatcher(`
+				WorkflowExecutionSignaled
+				WorkflowExecutionSignaled`),
+			expectedWorkflowError: "missing signal",
+			expectedUnsupportedErrs: map[clioptions.Language]string{
+				clioptions.LangJava:       "signal deduplication not implemented",
+				clioptions.LangPython:     "signal deduplication not implemented",
+				clioptions.LangRuby:       "signal deduplication not implemented",
+				clioptions.LangTypeScript: "signal deduplication not implemented",
+				clioptions.LangDotNet:     "signal deduplication not implemented",
+			},
+		},
+		{
+			name: "ClientSequence/Signal/Deduplication/DuplicatedSignal",
+			testInput: &TestInput{
+				WorkflowInput: &WorkflowInput{
+					ExpectedSignalCount: 3,
+					InitialActions: ListActionSet(
+						NewTimerAction(1000),
+					),
+				},
+				ClientSequence: &ClientSequence{
+					ActionSets: []*ClientActionSet{
+						{
+							// Send the 2 signal twice, then 3
+							Actions: NewSignalActionsWithIDs(1, 2, 2, 3),
+						},
+					},
+				},
+			},
+			historyMatcher: PartialHistoryMatcher(`
+				WorkflowExecutionSignaled
+				WorkflowExecutionSignaled
+				WorkflowExecutionSignaled
+				WorkflowExecutionSignaled`),
+			expectedUnsupportedErrs: map[clioptions.Language]string{
+				clioptions.LangJava:       "signal deduplication not implemented",
+				clioptions.LangPython:     "signal deduplication not implemented",
+				clioptions.LangRuby:       "signal deduplication not implemented",
+				clioptions.LangTypeScript: "signal deduplication not implemented",
+				clioptions.LangDotNet:     "signal deduplication not implemented",
+			},
+		},
+		{
+			name: "ErrorFromInitialActions/SkipsSignalWaiting",
+			testInput: &TestInput{
+				WorkflowInput: &WorkflowInput{
+					ExpectedSignalCount: 3, // Expect 3 signals (but don't send any)
+					InitialActions: ListActionSet(
+						NewErrorAction("error from initial actions"),
+					),
+				},
+				// No ClientSequence - no signals will be sent
+			},
+			expectedWorkflowError: "error from initial actions",
+			historyMatcher: FullHistoryMatcher(`
+				WorkflowExecutionStarted
+				WorkflowTaskScheduled
+				WorkflowTaskStarted
+				WorkflowTaskCompleted
+				WorkflowExecutionFailed`), // No TimerStarted for AwaitWithTimeout
+		},
+		{
+			name: "ErrorInInitialActions/WithExpectedSignals",
+			testInput: &TestInput{
+				WorkflowInput: &WorkflowInput{
+					ExpectedSignalCount: 2, // Expect signals but error before waiting
+					InitialActions: ListActionSet(
+						// Send some signals first
+						ClientActivity(
+							&ClientSequence{
+								ActionSets: []*ClientActionSet{
+									{
+										Actions: NewSignalActionsWithIDs(1, 2),
+									},
+								},
+							},
+							DefaultRemoteActivity,
+						),
+						// Then error - this should skip signal waiting even though signals arrived
+						NewErrorAction("error after signals sent"),
+					),
+				},
+			},
+			expectedWorkflowError: "error after signals sent",
+			historyMatcher: PartialHistoryMatcher(`
+				WorkflowExecutionStarted
+				WorkflowTaskScheduled
+				WorkflowTaskStarted
+				WorkflowTaskCompleted
+				ActivityTaskScheduled
+				...
+				WorkflowExecutionSignaled
+				WorkflowExecutionSignaled
+				...
+				ActivityTaskCompleted
+				...
+				WorkflowExecutionFailed`), // No TimerStarted - error skips signal waiting
+		},
+		{
+			name: "ClientSequence/Signal/Custom",
+			testInput: &TestInput{
+				ClientSequence: ClientActions(&ClientAction{
+					Variant: &ClientAction_DoSignal{
+						DoSignal: &DoSignal{
+							Variant: &DoSignal_Custom{
+								Custom: &HandlerInvocation{
+									Name: "my-signal",
+								},
+							},
+						},
+					},
+				}),
+				WorkflowInput: &WorkflowInput{
+					InitialActions: ListActionSet(
+						NewTimerAction(2000), // timer to keep workflow open long enough for client action
+					),
+				},
+			},
+			historyMatcher: PartialHistoryMatcher(`WorkflowExecutionSignaled`),
+		},
+		{
+			name: "ClientSequence/Query/ReportState",
+			testInput: &TestInput{
+				ClientSequence: ClientActions(&ClientAction{
+					Variant: &ClientAction_DoQuery{
+						DoQuery: &DoQuery{
+							Variant: &DoQuery_ReportState{
+								ReportState: &common.Payloads{},
+							},
+						},
+					},
+				}),
+				WorkflowInput: &WorkflowInput{},
+			},
+			historyMatcher: FullHistoryMatcher(`
+				WorkflowExecutionStarted
+				WorkflowTaskScheduled
+				WorkflowTaskStarted
+				WorkflowTaskCompleted
+				WorkflowExecutionCompleted`),
+		},
+		{
+			name: "ClientSequence/Query/Custom/Failure",
+			testInput: &TestInput{
+				ClientSequence: ClientActions(&ClientAction{
+					Variant: &ClientAction_DoQuery{
+						DoQuery: &DoQuery{
+							FailureExpected: true,
+							Variant: &DoQuery_Custom{
+								Custom: &HandlerInvocation{
+									Name: "nonexistent-query",
+								},
+							},
+						},
+					},
+				}),
+				WorkflowInput: &WorkflowInput{},
+			},
+			historyMatcher: FullHistoryMatcher(`
+				WorkflowExecutionStarted
+				WorkflowTaskScheduled
+				WorkflowTaskStarted
+				WorkflowTaskCompleted
+				WorkflowExecutionCompleted`),
+		},
+		{
+			name: "ClientSequence/Update/DoActions",
+			testInput: &TestInput{
+				ClientSequence: ClientActions(&ClientAction{
+					Variant: &ClientAction_DoUpdate{
+						DoUpdate: &DoUpdate{
+							Variant: &DoUpdate_DoActions{
+								DoActions: &DoActionsUpdate{
+									Variant: &DoActionsUpdate_DoActions{
+										DoActions: SingleActionSet(
+											NewTimerAction(1),
+											NewSetWorkflowStateAction("status", "done"),
+										),
+									},
+								},
+							},
+						},
+					},
+				}),
+				WorkflowInput: &WorkflowInput{
+					InitialActions: ListActionSet(
+						NewAwaitWorkflowStateAction("status", "done"),
+					),
+				},
+			},
+			historyMatcher: PartialHistoryMatcher(`WorkflowExecutionUpdateCompleted`),
+		},
+		{
+			name: "ClientSequence/Update/Custom/Failure",
+			testInput: &TestInput{
+				ClientSequence: ClientActions(&ClientAction{
+					Variant: &ClientAction_DoUpdate{
+						DoUpdate: &DoUpdate{
+							FailureExpected: true,
+							Variant: &DoUpdate_Custom{
+								Custom: &HandlerInvocation{
+									Name: "nonexistent-update",
+								},
+							},
+						},
+					},
+				}),
+				WorkflowInput: &WorkflowInput{},
+			},
+			historyMatcher: FullHistoryMatcher(`
+				WorkflowExecutionStarted
+				WorkflowTaskScheduled
+				WorkflowTaskStarted
+				WorkflowTaskCompleted
+				WorkflowExecutionCompleted`),
+		},
+		{
+			name: "ClientSequence/Nested",
+			testInput: &TestInput{
+				ClientSequence: &ClientSequence{
+					ActionSets: []*ClientActionSet{
+						{
+							Actions: []*ClientAction{
+								{
+									Variant: &ClientAction_DoSignal{
+										DoSignal: &DoSignal{
+											Variant: &DoSignal_DoSignalActions_{
+												DoSignalActions: &DoSignal_DoSignalActions{
+													Variant: &DoSignal_DoSignalActions_DoActions{
+														DoActions: SingleActionSet(NewTimerAction(1)),
+													},
+												},
+											},
+										},
+									},
+								},
+								{
+									Variant: &ClientAction_DoUpdate{
+										DoUpdate: &DoUpdate{
+											Variant: &DoUpdate_DoActions{
+												DoActions: &DoActionsUpdate{
+													Variant: &DoActionsUpdate_DoActions{
+														DoActions: SingleActionSet(NewTimerAction(1)),
+													},
+												},
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+				WorkflowInput: &WorkflowInput{
+					InitialActions: ListActionSet(
+						NewTimerAction(5000), // timer to keep workflow open long enough for client action
+					),
+				},
+			},
+			historyMatcher: PartialHistoryMatcher(`
+				WorkflowExecutionSignaled
+				...
+				WorkflowExecutionUpdateCompleted`),
+		},
+		{
+			name: "WithStartAction/Signal",
+			testInput: &TestInput{
+				WithStartAction: &WithStartClientAction{
+					Variant: &WithStartClientAction_DoSignal{
+						DoSignal: &DoSignal{
+							WithStart: true,
+							Variant: &DoSignal_DoSignalActions_{
+								DoSignalActions: &DoSignal_DoSignalActions{
+									Variant: &DoSignal_DoSignalActions_DoActions{
+										DoActions: SingleActionSet(),
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			historyMatcher: FullHistoryMatcher(`
+				WorkflowExecutionStarted
+				WorkflowExecutionSignaled {"signalName":"do_actions_signal"}
+				WorkflowTaskScheduled
+				WorkflowTaskStarted
+				WorkflowTaskCompleted
+				WorkflowExecutionCompleted`),
+		},
+		{
+			name: "WithStartAction/Update",
+			testInput: &TestInput{
+				WithStartAction: &WithStartClientAction{
+					Variant: &WithStartClientAction_DoUpdate{
+						DoUpdate: &DoUpdate{
+							WithStart: true,
+							Variant: &DoUpdate_DoActions{
+								DoActions: &DoActionsUpdate{
+									Variant: &DoActionsUpdate_DoActions{
+										DoActions: SingleActionSet(),
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			historyMatcher: FullHistoryMatcher(`
+				WorkflowExecutionStarted
+				WorkflowTaskScheduled
+				WorkflowTaskStarted
+				WorkflowTaskCompleted
+				WorkflowExecutionUpdateAccepted
+				WorkflowExecutionUpdateCompleted
+				WorkflowExecutionCompleted`),
+		},
+		{
+			name: "NexusOperation/Sync",
+			testInput: &TestInput{
+				WorkflowInput: &WorkflowInput{
+					InitialActions: ListActionSet(
+						&Action{
+							Variant: &Action_NexusOperation{
+								NexusOperation: &ExecuteNexusOperation{
+									Operation: "echo-sync",
+									Input:     "hello",
+									AwaitableChoice: &AwaitableChoice{
+										Condition: &AwaitableChoice_WaitFinish{
+											WaitFinish: &emptypb.Empty{},
+										},
+									},
+								},
+							},
+						}),
+				},
+			},
+			historyMatcher: PartialHistoryMatcher(`
+				NexusOperationScheduled {"operation":"echo-sync"}
+				NexusOperationCompleted`),
+			expectedUnsupportedErrs: nexusUnsupportedSDKs,
+		},
+		{
+			name: "NexusOperation/Async",
+			testInput: &TestInput{
+				WorkflowInput: &WorkflowInput{
+					InitialActions: ListActionSet(
+						&Action{
+							Variant: &Action_NexusOperation{
+								NexusOperation: &ExecuteNexusOperation{
+									Operation: "echo-async",
+									Input:     "world",
+									BeforeActions: ListActionSet(
+										NewTimerAction(1),
+									),
+									AwaitableChoice: &AwaitableChoice{
+										Condition: &AwaitableChoice_WaitFinish{
+											WaitFinish: &emptypb.Empty{},
+										},
+									},
+								},
+							},
+						}),
+				},
+			},
+			historyMatcher: PartialHistoryMatcher(`
+				NexusOperationScheduled {"operation":"echo-async"}
+				NexusOperationStarted
+				NexusOperationCompleted`),
+			expectedUnsupportedErrs: nexusUnsupportedSDKs,
+		},
+		{
+			name: "NexusOperation/Async/Cancel",
+			testInput: &TestInput{
+				WorkflowInput: &WorkflowInput{
+					InitialActions: ListActionSet(
+						&Action{
+							Variant: &Action_NexusOperation{
+								NexusOperation: &ExecuteNexusOperation{
+									Operation: "echo-async",
+									BeforeActions: ListActionSet(
+										NewAwaitWorkflowStateAction("never", "resolves"),
+									),
+									AwaitableChoice: &AwaitableChoice{
+										Condition: &AwaitableChoice_CancelAfterStarted{
+											CancelAfterStarted: &emptypb.Empty{},
+										},
+									},
+								},
+							},
+						}),
+				},
+			},
+			historyMatcher: PartialHistoryMatcher(`
+				NexusOperationScheduled {"operation":"echo-async"}
+				NexusOperationStarted
+				NexusOperationCancelRequested
+				NexusOperationCanceled`),
+			expectedUnsupportedErrs: nexusUnsupportedSDKs,
+		},
+		{
+			name: "NexusOperation/Sync/Abandon",
+			testInput: &TestInput{
+				WorkflowInput: &WorkflowInput{
+					InitialActions: ListActionSet(
+						&Action{
+							Variant: &Action_NexusOperation{
+								NexusOperation: &ExecuteNexusOperation{
+									Operation: "echo-sync",
+									Input:     "abandoned",
+									AwaitableChoice: &AwaitableChoice{
+										Condition: &AwaitableChoice_Abandon{
+											Abandon: &emptypb.Empty{},
+										},
+									},
+								},
+							},
+						}),
+				},
+			},
+			historyMatcher: PartialHistoryMatcher(`
+				NexusOperationScheduled {"operation":"echo-sync"}
+				...
+				WorkflowExecutionCompleted`),
+			expectedUnsupportedErrs: nexusUnsupportedSDKs,
+		},
+		{
+			name: "ExecActivity/Client/StandaloneNexusOperation/Async",
+			testInput: &TestInput{
+				WorkflowInput: &WorkflowInput{
+					InitialActions: ListActionSet(
+						ClientActivity(
+							ClientActions(&ClientAction{
+								Variant: &ClientAction_DoStandaloneNexusOperation{
+									DoStandaloneNexusOperation: &DoStandaloneNexusOperation{
+										// Endpoint filled by PrepareTestInput
+										Service:   "kitchen-sink",
+										Operation: "echo-async",
+									},
+								},
+							}),
+							DefaultRemoteActivity,
+						),
+					),
+				},
+			},
+			historyMatcher: PartialHistoryMatcher(`
+				ActivityTaskScheduled {"activityType":{"name":"client"}}
+				ActivityTaskStarted
+				ActivityTaskCompleted`),
+			expectedUnsupportedErrs: standaloneNexusUnsupportedSDKs,
+		},
+		{
+			name: "ExecActivity/Client/StandaloneNexusOperation/Sync",
+			testInput: &TestInput{
+				WorkflowInput: &WorkflowInput{
+					InitialActions: ListActionSet(
+						ClientActivity(
+							ClientActions(&ClientAction{
+								Variant: &ClientAction_DoStandaloneNexusOperation{
+									DoStandaloneNexusOperation: &DoStandaloneNexusOperation{
+										// Endpoint filled by PrepareTestInput
+										Service:   "kitchen-sink",
+										Operation: "echo-sync",
+									},
+								},
+							}),
+							DefaultRemoteActivity,
+						),
+					),
+				},
+			},
+			historyMatcher: PartialHistoryMatcher(`
+				ActivityTaskScheduled {"activityType":{"name":"client"}}
+				ActivityTaskStarted
+				ActivityTaskCompleted`),
+			expectedUnsupportedErrs: standaloneNexusUnsupportedSDKs,
+		},
+		{
+			name: "ExecActivity/Client/StandaloneActivity",
+			testInput: &TestInput{
+				WorkflowInput: &WorkflowInput{
+					InitialActions: ListActionSet(
+						ClientActivity(
+							ClientActions(&ClientAction{
+								Variant: &ClientAction_DoStandaloneActivity{
+									DoStandaloneActivity: &DoStandaloneActivity{
+										Activity: &ExecuteActivityAction{
+											ActivityType:        &ExecuteActivityAction_Noop{},
+											StartToCloseTimeout: &durationpb.Duration{Seconds: 5},
+											// TaskQueue filled by PrepareTestInput
+										},
+									},
+								},
+							}),
+							DefaultRemoteActivity,
+						),
+					),
+				},
+			},
+			historyMatcher: PartialHistoryMatcher(`
+				ActivityTaskScheduled {"activityType":{"name":"client"}}
+				ActivityTaskStarted
+				ActivityTaskCompleted`),
+		},
+		{
+			name: "UnsupportedAction",
+			testInput: &TestInput{
+				WorkflowInput: &WorkflowInput{
+					InitialActions: ListActionSet(
+						&Action{Variant: nil}), // unsupported action
+				},
+			},
+			expectedUnsupportedErrs: map[clioptions.Language]string{
+				clioptions.LangGo:         "unrecognized action",
+				clioptions.LangJava:       "unrecognized action",
+				clioptions.LangPython:     "unrecognized action",
+				clioptions.LangRuby:       "unrecognized action",
+				clioptions.LangTypeScript: "unrecognized action",
+				clioptions.LangDotNet:     "unrecognized action",
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			// Ensure the workflow completes by appending a return action at the end.
+			input := tc.testInput
+			if input.WorkflowInput == nil {
+				input.WorkflowInput = &WorkflowInput{}
+			}
+			input.WorkflowInput.InitialActions = append(input.WorkflowInput.InitialActions, ListActionSet(NewEmptyReturnResultAction())...)
+
+			for _, sdk := range sdks {
+				if onlySDK != "" && string(sdk) != onlySDK {
+					continue // not using t.Skip as it's too noisy
+				}
+				t.Run(string(sdk), func(t *testing.T) {
+					t.Parallel()
+					testForSDK(t, tc, sdk, env, defaultWorkflowTimeout)
+				})
+			}
+		})
+	}
+}
+
+func testForSDK(
+	t *testing.T,
+	tc testCase,
+	sdk clioptions.Language,
+	env *TestEnvironment,
+	workflowTimeout time.Duration,
+) {
+	// Use mutex to ensure only one Java test runs at a time/a Gradle limitation.
+	if sdk == clioptions.LangJava {
+		javaMutex.Lock()
+		defer javaMutex.Unlock()
+	}
+
+	scenarioInfo := ScenarioInfo{
+		ScenarioName: "kitchenSinkTest",
+		RunID:        fmt.Sprintf("%s-%d", strings.ReplaceAll(t.Name(), "/", "-"), time.Now().Unix()),
+		Configuration: RunConfiguration{
+			Iterations: 1,
+		},
+	}
+
+	// Create a nexus endpoint targeting the task queue for this test run.
+	nexusEndpoint, err := env.CreateNexusEndpoint(t.Context(), scenarioInfo.RunID)
+	require.NoError(t, err, "Failed to create Nexus endpoint")
+
+	// Task queue this run's worker polls; standalone activities target it so the
+	// worker picks them up.
+	runTaskQueue := TaskQueueForRun(scenarioInfo.RunID)
+
+	executor := &KitchenSinkExecutor{
+		TestInput: tc.testInput,
+		PrepareTestInput: func(_ context.Context, _ ScenarioInfo, input *TestInput) error {
+			if input.WorkflowInput != nil {
+				for _, actionSet := range input.WorkflowInput.InitialActions {
+					for _, action := range actionSet.Actions {
+						if nexusOp := action.GetNexusOperation(); nexusOp != nil && nexusOp.Endpoint == "" {
+							nexusOp.Endpoint = nexusEndpoint
+						}
+						if clientSeq := action.GetExecActivity().GetClient().GetClientSequence(); clientSeq != nil {
+							for _, cas := range clientSeq.ActionSets {
+								for _, ca := range cas.Actions {
+									if sno := ca.GetDoStandaloneNexusOperation(); sno != nil && sno.Endpoint == "" {
+										sno.Endpoint = nexusEndpoint
+									}
+									if sa := ca.GetDoStandaloneActivity(); sa.GetActivity() != nil && sa.GetActivity().TaskQueue == "" {
+										sa.GetActivity().TaskQueue = runTaskQueue
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+			return nil
+		},
+		UpdateWorkflowOptions: func(_ context.Context, _ *Run, opts *KitchenSinkWorkflowOptions) error {
+			opts.StartOptions.WorkflowExecutionTimeout = workflowTimeout
+			return nil
+		},
+	}
+
+	if expectedErr, expectUnsupported := tc.expectedUnsupportedErrs[sdk]; expectUnsupported {
+		testUnsupportedFeature(t, env, executor, scenarioInfo, sdk, expectedErr)
+	} else {
+		testSupportedFeature(t, env, executor, scenarioInfo, tc, sdk)
+	}
+}
+
+func testUnsupportedFeature(
+	t *testing.T,
+	env *TestEnvironment,
+	executor *KitchenSinkExecutor,
+	scenarioInfo ScenarioInfo,
+	sdk clioptions.Language,
+	expectedErr string,
+) {
+	testExecutor := &kitchenSinkTestWrapper{
+		executor: executor,
+		sdk:      sdk,
+	}
+	// Run the worker in strict mode so unsupported actions fail loudly rather
+	// than being skipped, which is what this test asserts.
+	_, execErr := env.RunExecutorTest(t, testExecutor, scenarioInfo, sdk, WithErrOnUnimplemented())
+
+	require.Errorf(t, execErr, "SDK %s should fail for unsupported feature", sdk)
+	require.NotEmptyf(t, expectedErr, "invalid test case: expectedUnsupportedErrs must be set for SDK %s if the feature is unsupported", sdk)
+	require.Containsf(t, strings.ToLower(execErr.Error()), expectedErr, "SDK %s error should contain '%s'", sdk, expectedErr)
+}
+
+func testSupportedFeature(
+	t *testing.T,
+	env *TestEnvironment,
+	executor *KitchenSinkExecutor,
+	scenarioInfo ScenarioInfo,
+	tc testCase,
+	sdk clioptions.Language,
+) {
+	testExecutor := &kitchenSinkTestWrapper{
+		executor: executor,
+		sdk:      sdk,
+	}
+	_, execErr := env.RunExecutorTest(t, testExecutor, scenarioInfo, sdk)
+
+	taskQueueName := TaskQueueForRun(scenarioInfo.RunID)
+	historyEvents, historyErr := getWorkflowHistory(t, taskQueueName, env.TemporalClient())
+	if execErr != nil {
+		if len(historyEvents) > 0 {
+			t.Logf("History events for debugging:")
+			LogHistoryEvents(t, historyEvents)
+		}
+	}
+
+	// Check if workflow failure is expected
+	if tc.expectedWorkflowError != "" {
+		require.Errorf(t, execErr, "SDK %s should fail with workflow error", sdk)
+		require.Containsf(t, strings.ToLower(execErr.Error()), strings.ToLower(tc.expectedWorkflowError),
+			"SDK %s workflow error should contain '%s'", sdk, tc.expectedWorkflowError)
+		require.NoError(t, historyErr, "failed to get workflow history")
+
+		// Verify workflow failed in history
+		hasWorkflowFailed := false
+		for _, event := range historyEvents {
+			if event.EventType == enums.EVENT_TYPE_WORKFLOW_EXECUTION_FAILED {
+				hasWorkflowFailed = true
+				break
+			}
+		}
+		require.Truef(t, hasWorkflowFailed, "SDK %s workflow should have WorkflowExecutionFailed event in history", sdk)
+	} else {
+		require.NoError(t, execErr, "executor failed")
+	}
+
+	require.NoError(t, historyErr, "failed to get workflow history")
+	require.NotNilf(t, tc.historyMatcher, "Test case '%s': historyMatcher must be set", tc.name)
+	require.NoErrorf(t, tc.historyMatcher.Match(t, historyEvents), "Test case '%s': history matcher failed", tc.name)
+}
+
+type kitchenSinkTestWrapper struct {
+	executor *KitchenSinkExecutor
+	sdk      clioptions.Language
+}
+
+func (w *kitchenSinkTestWrapper) Run(ctx context.Context, info ScenarioInfo) error {
+	return w.executor.Run(ctx, info)
+}
+
+func getWorkflowHistory(t *testing.T, taskQueueName string, temporalClient client.Client) ([]*history.HistoryEvent, error) {
+	executions, err := temporalClient.ListWorkflow(t.Context(),
+		&workflowservice.ListWorkflowExecutionsRequest{
+			Namespace: namespace,
+			Query:     fmt.Sprintf("TaskQueue = '%s' AND WorkflowType = 'kitchenSink'", taskQueueName),
+		})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list workflow executions: %w", err)
+	}
+	if len(executions.Executions) == 0 {
+		return nil, fmt.Errorf("no workflow executions found for task queue %s", taskQueueName)
+	}
+	if len(executions.Executions) > 1 {
+		t.Logf("Warning: found %d kitchenSink workflow executions for task queue %s, using the first one", len(executions.Executions), taskQueueName)
+	}
+
+	execution := executions.Executions[0]
+	historyIter := temporalClient.GetWorkflowHistory(t.Context(), execution.Execution.WorkflowId, execution.Execution.RunId, false, enums.HISTORY_EVENT_FILTER_TYPE_ALL_EVENT)
+	var historyEvents []*history.HistoryEvent
+	for historyIter.HasNext() {
+		event, err := historyIter.Next()
+		if err != nil {
+			return historyEvents, fmt.Errorf("failed to get next history event: %w", err)
+		}
+		historyEvents = append(historyEvents, event)
+	}
+	return historyEvents, nil
+}

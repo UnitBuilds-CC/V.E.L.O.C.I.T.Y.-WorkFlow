@@ -800,7 +800,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -1038,9 +1038,9 @@ checksum = "e4eba85ea1d0a966a983acd07deee566e67395d2d96b6fb39e62b5a833f1eb0b"
 
 [[package]]
 name = "h2"
-version = "0.4.15"
+version = "0.4.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6cb093c84e8bd9b188d4c4a8cb6579fc016968d14c99882163cd3ff402a4f155"
+checksum = "ef8e5e5a340588f4452631496976cf8636d4a7ecf600239fdc27615d2530bc16"
 dependencies = [
  "atomic-waker",
  "bytes",
@@ -1261,7 +1261,7 @@ dependencies = [
  "libc",
  "percent-encoding",
  "pin-project-lite",
- "socket2 0.6.5",
+ "socket2 0.5.10",
  "system-configuration",
  "tokio",
  "tower-service",
@@ -1615,6 +1615,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
+name = "memmap2"
+version = "0.9.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d1219ed1b7f229ee7104d281dd01d6802fe28bb6e95d292942c4daacdeb798c0"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "miette"
 version = "7.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1688,6 +1697,69 @@ dependencies = [
 ]
 
 [[package]]
+name = "nda-mcp-bench"
+version = "0.1.0"
+dependencies = [
+ "velocity-nmcp-protocol",
+]
+
+[[package]]
+name = "nda-mcp-durable-bench"
+version = "0.1.0"
+dependencies = [
+ "velocity-nmcp-protocol",
+ "velocity-workflow-core",
+]
+
+[[package]]
+name = "nda-mcp-durable-server"
+version = "0.1.0"
+dependencies = [
+ "velocity-nmcp-protocol",
+ "velocity-workflow-core",
+ "velocity-workflow-engine",
+]
+
+[[package]]
+name = "nda-mcp-server"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "velocity-nmcp-protocol",
+ "velocity-workflow-core",
+]
+
+[[package]]
+name = "nmcp-bench"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "velocity-classic",
+ "velocity-nmcp-protocol",
+]
+
+[[package]]
+name = "nmcp-mcp-bench"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "velocity-nmcp-protocol",
+]
+
+[[package]]
+name = "nmcp-mcp-server"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tokio",
+ "velocity-nmcp-protocol",
+ "velocity-workflow-engine",
+]
+
+[[package]]
 name = "nom"
 version = "8.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1711,7 +1783,7 @@ version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -2218,7 +2290,7 @@ dependencies = [
  "quinn-udp",
  "rustc-hash",
  "rustls",
- "socket2 0.6.5",
+ "socket2 0.5.10",
  "thiserror 2.0.20",
  "tokio",
  "tracing",
@@ -2256,9 +2328,9 @@ dependencies = [
  "cfg_aliases",
  "libc",
  "once_cell",
- "socket2 0.6.5",
+ "socket2 0.5.10",
  "tracing",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -2536,7 +2608,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -2967,7 +3039,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix 1.1.4",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -3219,8 +3291,10 @@ dependencies = [
  "percent-encoding",
  "pin-project",
  "prost",
+ "rustls-pemfile",
  "socket2 0.5.10",
  "tokio",
+ "tokio-rustls",
  "tokio-stream",
  "tower 0.4.13",
  "tower-layer",
@@ -3586,6 +3660,7 @@ version = "1.0.0"
 dependencies = [
  "axum",
  "clap",
+ "reqwest",
  "serde",
  "serde_json",
  "sysinfo 0.33.1",
@@ -3700,12 +3775,28 @@ name = "velocity-nmcp-protocol"
 version = "1.0.0"
 dependencies = [
  "futures-util",
+ "memmap2",
  "rustls-pemfile",
  "serde",
  "serde_json",
  "tokio",
  "tokio-rustls",
  "tokio-tungstenite",
+ "tracing",
+]
+
+[[package]]
+name = "velocity-sdk"
+version = "1.0.0"
+dependencies = [
+ "http",
+ "libc",
+ "prost-types",
+ "rcgen",
+ "tokio",
+ "tonic",
+ "tower-service",
+ "velocity-workflow-engine",
 ]
 
 [[package]]
@@ -3779,6 +3870,7 @@ version = "1.0.0"
 dependencies = [
  "aes-gcm",
  "dashmap",
+ "getrandom 0.2.17",
  "hex",
  "hmac 0.12.1",
  "io-uring",

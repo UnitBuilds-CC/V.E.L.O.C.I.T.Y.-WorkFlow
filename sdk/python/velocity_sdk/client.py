@@ -2,488 +2,357 @@
 VELOCITY-WorkFlow Python SDK
 
 Cross-language worker SDK that connects to the VELOCITY-WorkFlow gRPC server.
-Proves the architecture is portable beyond C# — any language with gRPC support
-can interact with the workflow engine.
+Proves the architecture is portable beyond Rust — any language with gRPC
+support can interact with the workflow engine.
+
+Wire protocol: `velocity.v1.WorkflowService` (generated stubs live in
+`velocity_sdk/velocity/v1/`). Regenerate with:
+
+    python -m grpc_tools.protoc -I shared/proto \
+        --python_out=sdk/python --grpc_python_out=sdk/python \
+        shared/proto/velocity/v1/common.proto \
+        shared/proto/velocity/v1/messages.proto \
+        shared/proto/velocity/v1/workflow_service.proto
 
 Usage:
-    from velocity_sdk import VelocityClient, WorkflowWorker
+    from velocity_sdk import VelocityClient
 
     client = VelocityClient("localhost:7234")
-    workflow_key = client.start_workflow("my-workflow", total_steps=5)
-    client.signal_workflow(workflow_key, "my-signal", b"payload")
-    status = client.describe_workflow(workflow_key)
+    client.register_namespace("default")
+    handle = client.start_workflow("order-1", workflow_type_id=1, task_queue="main")
+    client.signal_workflow(handle.workflow_id, signal_name_id=42)
+    status = client.describe_workflow(handle.workflow_id)
 """
 
 import grpc
+import os
 from dataclasses import dataclass
 from typing import Optional
 from enum import IntEnum
 
 
 class WorkflowStatus(IntEnum):
-    """Workflow execution status."""
-    RUNNING = 0
-    COMPLETED = 1
-    FAILED = 2
-    CANCELED = 3
-    TERMINATED = 4
-    CONTINUED_AS_NEW = 5
+    """Workflow execution status (matches WorkflowExecutionStatus proto enum)."""
+    UNSPECIFIED = 0
+    RUNNING = 1
+    COMPLETED = 2
+    FAILED = 3
+    CANCELED = 4
+    TERMINATED = 5
+    CONTINUED_AS_NEW = 6
+    TIMED_OUT = 7
 
 
 @dataclass
 class WorkflowHandle:
     """Handle to a running workflow."""
+    workflow_id: str
     workflow_key: int
-    workflow_id: int
-    run_id: int
+    run_id: str
 
 
 @dataclass
 class WorkflowDescription:
     """Description of a workflow's current state."""
-    workflow_key: int
+    workflow_id: str
     status: WorkflowStatus
-    current_step: int
-    total_steps: int
+
+
+def task_queue_hash(name: str) -> int:
+    """FNV-1a 64-bit hash — the canonical task-queue hash used by client and
+    worker so both address the same engine-side queue."""
+    h = 0xCBF29CE484222325
+    for b in name.encode("utf-8"):
+        h ^= b
+        h = (h * 0x00000100000001B3) & 0xFFFFFFFFFFFFFFFF
+    return h
+
+
+class _Proto:
+    """Aggregate facade over the three generated pb2 modules.
+
+    Shared messages live in different proto files (common/messages/service),
+    so this lets callers use a single namespace regardless of where a
+    message was generated.
+    """
+
+    def __init__(self):
+        from .velocity.v1 import common_pb2, messages_pb2, workflow_service_pb2
+        self._mods = (workflow_service_pb2, messages_pb2, common_pb2)
+
+    def __getattr__(self, name):
+        for mod in self._mods:
+            if hasattr(mod, name):
+                return getattr(mod, name)
+        raise AttributeError(name)
+
+
+_PROTO = None
 
 
 class VelocityClient:
     """
     gRPC client for the VELOCITY-WorkFlow server.
-    
+
     Provides a Pythonic API for workflow lifecycle management:
-    - Start/complete/fail/cancel/terminate workflows
-    - Signal and query running workflows
-    - Schedule and complete activities
-    - Manage namespaces and visibility
+    - Start/describe/terminate workflows
+    - Signal, query and update running workflows
+    - Poll and complete workflow/activity tasks (worker side)
+    - Manage namespaces
     """
 
-    def __init__(self, target: str, jwt_token: Optional[str] = None):
+    def __init__(self, target: str, jwt_token: Optional[str] = None,
+                 namespace: str = "default", tls: bool = False,
+                 root_certificates: Optional[bytes] = None):
         """
         Connect to a VELOCITY-WorkFlow gRPC server.
-        
+
         Args:
             target: gRPC server address (e.g., "localhost:7234")
             jwt_token: Optional JWT bearer token for authentication
+            namespace: Namespace this client operates on
+            tls: Enable TLS for secure connections. Required when connecting
+                 to a remote server to prevent credential leakage in plaintext.
+            root_certificates: Optional PEM-encoded root CA certificates for TLS
+                               verification. If None, the system default CAs are used.
         """
         self._target = target
-        self._jwt_token = jwt_token
-        
-        # Build channel credentials
-        self._channel = grpc.insecure_channel(target)
-        
+        self._namespace = namespace
+        self._identity = f"velocity-sdk-python-{os.getpid()}"
+
+        # Build channel credentials — use TLS for remote connections
+        if tls:
+            credentials = grpc.ssl_channel_credentials(root_certificates=root_certificates)
+            self._channel = grpc.secure_channel(target, credentials)
+        else:
+            self._channel = grpc.insecure_channel(target)
+
         # Build metadata for auth
         self._metadata = []
         if jwt_token:
             self._metadata.append(("authorization", f"Bearer {jwt_token}"))
-        
-        # Lazy import generated stubs
+
+        # Lazy stub
         self._stub = None
 
     def _get_stub(self):
         """Lazy-initialize the gRPC stub."""
         if self._stub is None:
             try:
-                from . import workflow_service_pb2_grpc
+                from .velocity.v1 import workflow_service_pb2_grpc
                 self._stub = workflow_service_pb2_grpc.WorkflowServiceStub(self._channel)
             except ImportError:
                 raise ImportError(
-                    "Generated gRPC stubs not found. Run: "
-                    "python -m grpc_tools.protoc -I../../src/Velocity.Workflow.Server/Protos "
-                    "--python_out=velocity_sdk --grpc_python_out=velocity_sdk "
-                    "../../src/Velocity.Workflow.Server/Protos/workflow_service.proto"
+                    "Generated gRPC stubs not found. Regenerate them from "
+                    "shared/proto with python -m grpc_tools.protoc (see module docstring)."
                 )
         return self._stub
 
+    @staticmethod
+    def _pb2():
+        global _PROTO
+        if _PROTO is None:
+            _PROTO = _Proto()
+        return _PROTO
+
+    def _execution(self, pb2, workflow_id: str):
+        return pb2.WorkflowExecution(workflow_id=workflow_id, run_id="")
+
+    # ─── Namespace Management ────────────────────────────────────────────────
+
+    def register_namespace(self, name: str, description: str = "") -> int:
+        """Register a namespace (idempotent on the server for the same name)."""
+        stub = self._get_stub()
+        pb2 = self._pb2()
+        resp = stub.RegisterNamespace(
+            pb2.RegisterNamespaceRequest(namespace=name, description=description),
+            metadata=self._metadata,
+        )
+        return resp.namespace_id
+
+    # ─── Workflow Lifecycle ──────────────────────────────────────────────────
+
     def start_workflow(
         self,
-        workflow_type: str,
-        namespace: str = "default",
+        workflow_id: str,
+        workflow_type_id: int = 1,
         task_queue: str = "default",
-        total_steps: int = 1,
+        total_steps: int = 4,
         input_data: Optional[bytes] = None,
     ) -> WorkflowHandle:
         """
         Start a new workflow execution.
-        
+
         Args:
-            workflow_type: Type name of the workflow
-            namespace: Namespace to run in
-            task_queue: Task queue for worker dispatch
-            total_steps: Number of execution steps
+            workflow_id: External (string) workflow ID
+            workflow_type_id: Workflow type identifier
+            task_queue: Task queue name workers poll
+            total_steps: Number of execution steps for the workflow slab
             input_data: Optional input payload
-            
+
         Returns:
-            WorkflowHandle with workflow_key, workflow_id, run_id
+            WorkflowHandle with workflow_id, workflow_key, run_id
         """
         stub = self._get_stub()
-        from . import workflow_service_pb2
+        pb2 = self._pb2()
 
-        # Hash the type/namespace/task_queue to get IDs (matching server-side hashing)
-        type_id = hash(workflow_type) & 0xFFFFFFFFFFFFFFFF
-        ns_id = hash(namespace) & 0xFFFFFFFFFFFFFFFF
-        tq_hash = hash(task_queue) & 0xFFFFFFFFFFFFFFFF
-
-        request = workflow_service_pb2.StartWorkflowRequest(
-            workflow_id=type_id,  # Use type hash as workflow ID for simplicity
-            workflow_type_id=type_id,
-            namespace_id=ns_id,
-            task_queue_hash=tq_hash,
+        request = pb2.StartWorkflowExecutionRequest(
+            namespace=self._namespace,
+            workflow_execution=self._execution(pb2, workflow_id),
+            workflow_type=pb2.WorkflowType(
+                name=str(workflow_type_id),
+                type_id=workflow_type_id,
+            ),
+            task_queue=pb2.TaskQueue(
+                name=task_queue,
+                hash=task_queue_hash(task_queue),
+                kind=0,
+            ),
+            input=pb2.Payload(data=input_data) if input_data else None,
+            identity=self._identity,
             total_steps=total_steps,
-            input=input_data or b"",
         )
-
-        response = stub.StartWorkflow(request, metadata=self._metadata)
+        resp = stub.StartWorkflowExecution(request, metadata=self._metadata)
         return WorkflowHandle(
-            workflow_key=response.workflow_key,
-            workflow_id=type_id,
-            run_id=response.run_id,
+            workflow_id=workflow_id,
+            workflow_key=resp.workflow_key,
+            run_id=resp.workflow_execution.run_id if resp.workflow_execution else "",
         )
 
-    def describe_workflow(self, workflow_key: int) -> WorkflowDescription:
+    def describe_workflow(self, workflow_id: str) -> WorkflowDescription:
         """Get the current state of a workflow."""
         stub = self._get_stub()
-        from . import workflow_service_pb2
+        pb2 = self._pb2()
 
-        request = workflow_service_pb2.DescribeWorkflowRequest(workflow_key=workflow_key)
-        response = stub.DescribeWorkflow(request, metadata=self._metadata)
-
-        return WorkflowDescription(
-            workflow_key=workflow_key,
-            status=WorkflowStatus(response.status),
-            current_step=response.current_step,
-            total_steps=response.total_steps,
+        resp = stub.DescribeWorkflowExecution(
+            pb2.DescribeWorkflowExecutionRequest(
+                namespace=self._namespace,
+                workflow_execution=self._execution(pb2, workflow_id),
+            ),
+            metadata=self._metadata,
         )
+        status = WorkflowStatus(resp.execution_info.status) if resp.execution_info \
+            else WorkflowStatus.UNSPECIFIED
+        return WorkflowDescription(workflow_id=workflow_id, status=status)
+
+    def get_status(self, workflow_id: str) -> WorkflowStatus:
+        """Convenience: fetch just the status of a workflow."""
+        return self.describe_workflow(workflow_id).status
+
+    def get_history(self, workflow_id: str) -> list:
+        """Fetch the event history for a workflow (list of event type names)."""
+        stub = self._get_stub()
+        pb2 = self._pb2()
+
+        resp = stub.GetWorkflowExecutionHistory(
+            pb2.GetWorkflowExecutionHistoryRequest(
+                namespace=self._namespace,
+                workflow_execution=self._execution(pb2, workflow_id),
+            ),
+            metadata=self._metadata,
+        )
+        events = resp.history.events if resp.history else []
+        return [e.event_type for e in events]
 
     def signal_workflow(
         self,
-        workflow_key: int,
-        signal_name: str,
+        workflow_id: str,
+        signal_name_id: int,
         payload: bytes = b"",
-    ) -> bool:
+    ) -> None:
         """Send a signal to a running workflow."""
         stub = self._get_stub()
-        from . import workflow_service_pb2
+        pb2 = self._pb2()
 
-        name_bytes = signal_name.encode("utf-8")
-        request = workflow_service_pb2.SignalWorkflowRequest(
-            workflow_key=workflow_key,
-            signal_name=name_bytes,
-            payload=payload,
+        stub.SignalWorkflowExecution(
+            pb2.SignalWorkflowExecutionRequest(
+                namespace=self._namespace,
+                workflow_execution=self._execution(pb2, workflow_id),
+                signal_name="",
+                signal_name_id=signal_name_id,
+                input=pb2.Payload(data=payload) if payload else None,
+                identity=self._identity,
+            ),
+            metadata=self._metadata,
         )
-        response = stub.SignalWorkflow(request, metadata=self._metadata)
-        return response.success
 
-    def complete_workflow(self, workflow_key: int, result: bytes = b"") -> bool:
-        """Mark a workflow as completed."""
-        stub = self._get_stub()
-        from . import workflow_service_pb2
-
-        request = workflow_service_pb2.CompleteWorkflowRequest(
-            workflow_key=workflow_key,
-            result=result,
-        )
-        response = stub.CompleteWorkflow(request, metadata=self._metadata)
-        return response.success
-
-    def fail_workflow(self, workflow_key: int, reason: str = "") -> bool:
-        """Mark a workflow as failed."""
-        stub = self._get_stub()
-        from . import workflow_service_pb2
-
-        request = workflow_service_pb2.FailWorkflowRequest(
-            workflow_key=workflow_key,
-            reason=reason.encode("utf-8"),
-        )
-        response = stub.FailWorkflow(request, metadata=self._metadata)
-        return response.success
-
-    def cancel_workflow(self, workflow_key: int) -> bool:
-        """Request cancellation of a running workflow."""
-        stub = self._get_stub()
-        from . import workflow_service_pb2
-
-        request = workflow_service_pb2.CancelWorkflowRequest(workflow_key=workflow_key)
-        response = stub.CancelWorkflow(request, metadata=self._metadata)
-        return response.success
-
-    def signal_with_start(
+    def query_workflow(
         self,
-        workflow_type: str,
-        signal_name: str,
-        signal_payload: bytes = b"",
-        task_queue: str = "default",
-        input_data: bytes = b"",
-        total_steps: int = 1,
-    ) -> WorkflowHandle:
-        """Signal an existing workflow or start a new one and signal it atomically."""
+        workflow_id: str,
+        query_name_id: int,
+        args: bytes = b"",
+    ) -> bytes:
+        """
+        Run a query against a workflow's worker and wait for the answer.
+
+        The server delivers the query in the workflow's next task; the
+        worker's registered query handler answers it. Blocks up to the
+        server-side query deadline and returns the raw result bytes.
+        """
         stub = self._get_stub()
-        from . import workflow_service_pb2
+        pb2 = self._pb2()
 
-        request = workflow_service_pb2.SignalWithStartRequest(
-            namespace="default",
-            workflow_type=workflow_type.encode("utf-8"),
-            task_queue=task_queue.encode("utf-8"),
-            input=input_data,
-            signal_name=signal_name.encode("utf-8"),
-            signal_payload=signal_payload,
-            total_steps=total_steps,
+        resp = stub.QueryWorkflow(
+            pb2.QueryWorkflowRequest(
+                namespace=self._namespace,
+                workflow_execution=self._execution(pb2, workflow_id),
+                query=pb2.Query(
+                    query_type="",
+                    query_name_id=query_name_id,
+                    query_args=pb2.Payload(data=args) if args else None,
+                ),
+            ),
+            metadata=self._metadata,
         )
-        response = stub.SignalWithStartWorkflow(request, metadata=self._metadata)
-        return WorkflowHandle(
-            key=response.workflow_key,
-            workflow_id=response.workflow_id,
-            status=WorkflowStatus.RUNNING,
-            workflow_type=workflow_type,
-            task_queue=task_queue,
-            total_steps=total_steps,
-        )
-
-    def search_workflows(self, query: str) -> list:
-        """Search workflows using a SQL-like visibility query."""
-        stub = self._get_stub()
-        from . import workflow_service_pb2
-
-        request = workflow_service_pb2.SearchWorkflowsRequest(
-            namespace="default",
-            query=query,
-        )
-        response = stub.SearchWorkflows(request, metadata=self._metadata)
-        return [
-            WorkflowDescription(
-                key=wf.workflow_key,
-                workflow_id=wf.workflow_id,
-                status=WorkflowStatus(wf.status),
-                workflow_type=wf.workflow_type,
-                task_queue=wf.task_queue,
-                total_steps=wf.total_steps,
-            )
-            for wf in response.workflows
-        ]
-
-    def list_workflows(self, page_size: int = 100) -> list:
-        """List all workflows."""
-        return self.search_workflows("")
-
-    def reset_workflow(self, workflow_key: int, event_id: int = 0) -> bool:
-        """Reset a workflow to a previous event for replay."""
-        stub = self._get_stub()
-        from . import workflow_service_pb2
-
-        request = workflow_service_pb2.ResetWorkflowRequest(
-            workflow_key=workflow_key,
-            event_id=event_id,
-        )
-        response = stub.ResetWorkflow(request, metadata=self._metadata)
-        return response.success
+        return resp.query_result.data if resp.query_result else b""
 
     def update_workflow(
         self,
-        workflow_key: int,
+        workflow_id: str,
         update_name: str,
-        input_data: bytes = b"",
-    ) -> bytes:
-        """Send a synchronous update to a running workflow and wait for the result."""
-        stub = self._get_stub()
-        from . import workflow_service_pb2
+        args: bytes = b"",
+    ) -> str:
+        """
+        Deliver an update to a running workflow.
 
-        request = workflow_service_pb2.UpdateWorkflowRequest(
-            workflow_key=workflow_key,
-            update_name=update_name.encode("utf-8"),
-            input=input_data,
+        The update is buffered on the workflow and a workflow task is
+        scheduled so the worker observes it. Returns the accepted update ID.
+        """
+        stub = self._get_stub()
+        pb2 = self._pb2()
+
+        resp = stub.UpdateWorkflowExecution(
+            pb2.UpdateWorkflowExecutionRequest(
+                namespace=self._namespace,
+                workflow_execution=self._execution(pb2, workflow_id),
+                update_id=f"update-{workflow_id}",
+                update_name=update_name,
+                args=pb2.Payload(data=args) if args else None,
+                identity=self._identity,
+                wait_policy=1,  # accepted
+            ),
+            metadata=self._metadata,
         )
-        response = stub.UpdateWorkflow(request, metadata=self._metadata)
-        return response.result
+        return resp.update_id
 
-    def continue_as_new(
-        self,
-        workflow_key: int,
-        new_workflow_type: str = "",
-        new_task_queue: str = "",
-        new_input: bytes = b"",
-    ) -> int:
-        """Continue a workflow as a new execution with new input."""
-        stub = self._get_stub()
-        from . import workflow_service_pb2
-
-        request = workflow_service_pb2.ContinueAsNewRequest(
-            workflow_key=workflow_key,
-            new_workflow_type=new_workflow_type.encode("utf-8"),
-            new_task_queue=new_task_queue.encode("utf-8"),
-            new_input=new_input,
-        )
-        response = stub.ContinueAsNew(request, metadata=self._metadata)
-        return response.new_workflow_key
-
-    def set_memo(self, workflow_key: int, memo: dict) -> bool:
-        """Set memo key-value pairs on a workflow."""
-        stub = self._get_stub()
-        from . import workflow_service_pb2
-
-        request = workflow_service_pb2.SetMemoRequest(
-            workflow_key=workflow_key,
-            memo={k: v if isinstance(v, bytes) else str(v).encode("utf-8") for k, v in memo.items()},
-        )
-        response = stub.SetMemo(request, metadata=self._metadata)
-        return response.success
-
-    def get_memo(self, workflow_key: int) -> dict:
-        """Get all memo key-value pairs for a workflow."""
-        stub = self._get_stub()
-        from . import workflow_service_pb2
-
-        request = workflow_service_pb2.GetMemoRequest(workflow_key=workflow_key)
-        response = stub.GetMemo(request, metadata=self._metadata)
-        return dict(response.memo)
-
-    def set_search_attributes(self, workflow_key: int, attributes: dict) -> bool:
-        """Set search attributes on a workflow for visibility queries."""
-        stub = self._get_stub()
-        from . import workflow_service_pb2
-
-        request = workflow_service_pb2.SetSearchAttributesRequest(
-            workflow_key=workflow_key,
-            attributes={k: v if isinstance(v, bytes) else str(v).encode("utf-8") for k, v in attributes.items()},
-        )
-        response = stub.SetSearchAttributes(request, metadata=self._metadata)
-        return response.success
-
-    def get_search_attributes(self, workflow_key: int) -> dict:
-        """Get all search attributes for a workflow."""
-        stub = self._get_stub()
-        from . import workflow_service_pb2
-
-        request = workflow_service_pb2.GetSearchAttributesRequest(workflow_key=workflow_key)
-        response = stub.GetSearchAttributes(request, metadata=self._metadata)
-        return dict(response.attributes)
-
-    def create_schedule(
-        self,
-        schedule_id: str,
-        cron_expression: str,
-        workflow_type: str,
-        input_data: bytes = b"",
-        task_queue: str = "default",
-    ) -> bool:
-        """Create a recurring schedule for a workflow type."""
-        stub = self._get_stub()
-        from . import workflow_service_pb2
-
-        request = workflow_service_pb2.CreateScheduleRequest(
-            namespace="default",
-            schedule_id=schedule_id,
-            cron_expression=cron_expression,
-            workflow_type=workflow_type.encode("utf-8"),
-            input=input_data,
-            task_queue=task_queue.encode("utf-8"),
-        )
-        response = stub.CreateSchedule(request, metadata=self._metadata)
-        return response.success
-
-    def describe_schedule(self, schedule_id: str) -> dict:
-        """Get information about a schedule."""
-        stub = self._get_stub()
-        from . import workflow_service_pb2
-
-        request = workflow_service_pb2.DescribeScheduleRequest(
-            namespace="default",
-            schedule_id=schedule_id,
-        )
-        response = stub.DescribeSchedule(request, metadata=self._metadata)
-        return {
-            "schedule_id": schedule_id,
-            "cron": response.cron_expression,
-            "workflow_type": response.workflow_type,
-        }
-
-    def list_schedules(self) -> list:
-        """List all schedules in the namespace."""
-        stub = self._get_stub()
-        from . import workflow_service_pb2
-
-        request = workflow_service_pb2.ListSchedulesRequest(namespace="default")
-        response = stub.ListSchedules(request, metadata=self._metadata)
-        return list(response.schedules)
-
-    def delete_schedule(self, schedule_id: str) -> bool:
-        """Delete a schedule."""
-        stub = self._get_stub()
-        from . import workflow_service_pb2
-
-        request = workflow_service_pb2.DeleteScheduleRequest(
-            namespace="default",
-            schedule_id=schedule_id,
-        )
-        response = stub.DeleteSchedule(request, metadata=self._metadata)
-        return response.success
-
-    def batch_terminate(self, workflow_keys: list, reason: str = "") -> str:
-        """Terminate multiple workflows in a single batch operation. Returns job ID."""
-        stub = self._get_stub()
-        from . import workflow_service_pb2
-
-        request = workflow_service_pb2.StartBatchOperationRequest(
-            namespace="default",
-            operation="terminate",
-            workflow_keys=workflow_keys,
-            reason=reason,
-        )
-        response = stub.StartBatchOperation(request, metadata=self._metadata)
-        return response.job_id
-
-    def batch_cancel(self, workflow_keys: list) -> str:
-        """Cancel multiple workflows in a single batch operation. Returns job ID."""
-        stub = self._get_stub()
-        from . import workflow_service_pb2
-
-        request = workflow_service_pb2.StartBatchOperationRequest(
-            namespace="default",
-            operation="cancel",
-            workflow_keys=workflow_keys,
-        )
-        response = stub.StartBatchOperation(request, metadata=self._metadata)
-        return response.job_id
-
-    def batch_signal(self, workflow_keys: list, signal_name: str, payload: bytes = b"") -> str:
-        """Signal multiple workflows in a single batch operation. Returns job ID."""
-        stub = self._get_stub()
-        from . import workflow_service_pb2
-
-        request = workflow_service_pb2.StartBatchOperationRequest(
-            namespace="default",
-            operation="signal",
-            workflow_keys=workflow_keys,
-            signal_name=signal_name.encode("utf-8"),
-            signal_payload=payload,
-        )
-        response = stub.StartBatchOperation(request, metadata=self._metadata)
-        return response.job_id
-
-    def describe_batch_operation(self, job_id: str) -> dict:
-        """Get the status of a batch operation."""
-        stub = self._get_stub()
-        from . import workflow_service_pb2
-
-        request = workflow_service_pb2.DescribeBatchOperationRequest(
-            namespace="default",
-            job_id=job_id,
-        )
-        response = stub.DescribeBatchOperation(request, metadata=self._metadata)
-        return {
-            "job_id": job_id,
-            "operation": response.operation,
-            "status": response.status,
-            "total": response.total_workflows,
-            "succeeded": response.succeeded,
-            "failed": response.failed,
-        }
+    def wait_for_completion(self, workflow_id: str, timeout_secs: float = 15.0) -> WorkflowStatus:
+        """Block until the workflow reaches a terminal status or timeout."""
+        import time
+        deadline = time.monotonic() + timeout_secs
+        while True:
+            status = self.get_status(workflow_id)
+            if status not in (WorkflowStatus.RUNNING, WorkflowStatus.UNSPECIFIED):
+                return status
+            if time.monotonic() >= deadline:
+                raise TimeoutError(f"workflow {workflow_id} did not complete in {timeout_secs}s")
+            time.sleep(0.025)
 
     # ─── Worker Poll/Respond Methods ──────────────────────────────────────────
 
     def poll_workflow_task_queue(
         self,
         task_queue: str,
-        namespace: str = "default",
+        namespace: Optional[str] = None,
         identity: str = "",
         build_id: str = "1.0",
         timeout_ms: int = 10000,
@@ -493,15 +362,15 @@ class VelocityClient:
 
         Returns None if no task is available within the timeout.
         Returns a dict with task_token, workflow_key, workflow_type,
-        step_index, attempt, and history on success.
+        step_index, attempt, history and pending_queries on success.
         """
         stub = self._get_stub()
-        from . import workflow_service_pb2
+        pb2 = self._pb2()
 
-        request = workflow_service_pb2.PollWorkflowTaskQueueRequest(
-            namespace=namespace,
-            task_queue=workflow_service_pb2.TaskQueue(name=task_queue),
-            identity=identity or f"python-worker-{__import__('os').getpid()}",
+        request = pb2.PollWorkflowTaskQueueRequest(
+            namespace=namespace or self._namespace,
+            task_queue=pb2.TaskQueue(name=task_queue, hash=task_queue_hash(task_queue)),
+            identity=identity or self._identity,
             build_id=build_id,
             long_poll_timeout_ms=timeout_ms,
         )
@@ -520,6 +389,14 @@ class VelocityClient:
             "step_index": response.step_index,
             "attempt": response.attempt,
             "history": response.history,
+            "pending_queries": [
+                {
+                    "query_id": q.query_id,
+                    "query_name_id": q.query_name_id,
+                    "args": q.query_args.data if q.query_args else b"",
+                }
+                for q in response.pending_queries
+            ],
         }
 
     def respond_workflow_task_completed(
@@ -527,17 +404,27 @@ class VelocityClient:
         task_token: int,
         commands: list = None,
         identity: str = "",
-        namespace: str = "default",
+        namespace: Optional[str] = None,
+        query_results: dict = None,
     ) -> bool:
-        """Report successful completion of a workflow task."""
-        stub = self._get_stub()
-        from . import workflow_service_pb2
+        """Report successful completion of a workflow task.
 
-        request = workflow_service_pb2.RespondWorkflowTaskCompletedRequest(
+        query_results maps str(query_id) → bytes answered by query handlers.
+        """
+        stub = self._get_stub()
+        pb2 = self._pb2()
+
+        qr = {}
+        if query_results:
+            for qid, result in query_results.items():
+                qr[str(qid)] = pb2.Payload(data=result)
+
+        request = pb2.RespondWorkflowTaskCompletedRequest(
             task_token=task_token,
-            identity=identity or f"python-worker-{__import__('os').getpid()}",
+            identity=identity or self._identity,
             commands=commands or [],
-            namespace=namespace,
+            namespace=namespace or self._namespace,
+            query_results=qr,
         )
         stub.RespondWorkflowTaskCompleted(request, metadata=self._metadata)
         return True
@@ -545,7 +432,7 @@ class VelocityClient:
     def poll_activity_task_queue(
         self,
         task_queue: str,
-        namespace: str = "default",
+        namespace: Optional[str] = None,
         identity: str = "",
         build_id: str = "1.0",
         timeout_ms: int = 10000,
@@ -558,12 +445,12 @@ class VelocityClient:
         step_index, and attempt on success.
         """
         stub = self._get_stub()
-        from . import workflow_service_pb2
+        pb2 = self._pb2()
 
-        request = workflow_service_pb2.PollActivityTaskQueueRequest(
-            namespace=namespace,
-            task_queue=workflow_service_pb2.TaskQueue(name=task_queue),
-            identity=identity or f"python-worker-{__import__('os').getpid()}",
+        request = pb2.PollActivityTaskQueueRequest(
+            namespace=namespace or self._namespace,
+            task_queue=pb2.TaskQueue(name=task_queue, hash=task_queue_hash(task_queue)),
+            identity=identity or self._identity,
             build_id=build_id,
             long_poll_timeout_ms=timeout_ms,
         )
@@ -586,19 +473,19 @@ class VelocityClient:
         task_token: int,
         result: bytes = b"",
         identity: str = "",
-        namespace: str = "default",
+        namespace: Optional[str] = None,
         workflow_key: int = 0,
         step_index: int = 0,
     ) -> bool:
         """Report successful completion of an activity task."""
         stub = self._get_stub()
-        from . import workflow_service_pb2
+        pb2 = self._pb2()
 
-        request = workflow_service_pb2.RespondActivityTaskCompletedRequest(
+        request = pb2.RespondActivityTaskCompletedRequest(
             task_token=task_token,
-            result=workflow_service_pb2.Payload(data=result),
-            identity=identity or f"python-worker-{__import__('os').getpid()}",
-            namespace=namespace,
+            result=pb2.Payload(data=result),
+            identity=identity or self._identity,
+            namespace=namespace or self._namespace,
             workflow_key=workflow_key,
             step_index=step_index,
         )
@@ -610,19 +497,19 @@ class VelocityClient:
         task_token: int,
         failure: bytes = b"",
         identity: str = "",
-        namespace: str = "default",
+        namespace: Optional[str] = None,
         workflow_key: int = 0,
         step_index: int = 0,
     ) -> bool:
         """Report failure of an activity task."""
         stub = self._get_stub()
-        from . import workflow_service_pb2
+        pb2 = self._pb2()
 
-        request = workflow_service_pb2.RespondActivityTaskFailedRequest(
+        request = pb2.RespondActivityTaskFailedRequest(
             task_token=task_token,
-            failure=workflow_service_pb2.Payload(data=failure),
-            identity=identity or f"python-worker-{__import__('os').getpid()}",
-            namespace=namespace,
+            failure=pb2.Payload(data=failure),
+            identity=identity or self._identity,
+            namespace=namespace or self._namespace,
             workflow_key=workflow_key,
             step_index=step_index,
         )
