@@ -1,0 +1,22 @@
+apiVersion: v1
+entries:
+  velocity:
+  - apiVersion: v2
+    appVersion: 1.0.0
+    created: "2026-09-14T10:00:58.7362411+02:00"
+    description: Velocity Workflow Engine — production Helm chart for Kubernetes
+    digest: 448cad2037d6c8b7e98ddf2d8f7b9378b4d936d5ec05eb55f67cdc28fa8b4f10
+    keywords:
+    - workflow
+    - durable-execution
+    - rust
+    - dotnet
+    maintainers:
+    - email: ian@unitbuilds.com
+      name: UnitBuilds
+    name: velocity
+    type: application
+    urls:
+    - https://unitbuilds-cc.github.io/V.E.L.O.C.I.T.Y.-WorkFlow/velocity-1.0.0.tgz
+    version: 1.0.0
+generated: "2026-09-14T10:00:58.7262388+02:00"
