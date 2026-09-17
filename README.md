@@ -16,7 +16,7 @@
 - **Zero-allocation core** — `repr(C)` slab allocator, O(1) bitmask delta tracking, zero-allocation Rust core crate
 - **Production durability** — Three-mode WAL (InMemory/WalOnly/Production), strict fsync per operation, all errors propagated via `Result<(), String>`
 - **7 language SDKs** — TypeScript, Python, Go, Java, Rust, PHP, Ruby — all connecting via gRPC to the same server
-- **Sub-4ms p99 latency** — Measured on GCE e2-standard-4 production servers under real gRPC workloads
+- **~4 ms p50 hot-path latency** — Echo/cold-start operations at ~4 ms p50 / ~7 ms p99 in full-durability Docker benchmarks (WAL fsync per step); sub-4 ms p99 is achievable only at very low concurrency. See [comprehensive benchmarks](bench/bench-suite/bench_results/comprehensive_bench.md).
 - **~15 MB memory footprint** — Rust binary uses ~15 MB containerized (Docker), ~5 MB bare-metal (GCE). 22x less than Temporal (~330 MB), 18x less than Restate (~270 MB), 4.5x less than DBOS (~68 MB)
 - **Roslyn source generators** — C# workflows compile directly via `[DurableWorkflow]` attribute with determinism analysis at build time
 - **Automatic migration** — `temporal2velocity` CLI transpiles Temporal TypeScript/C# workflows; `velocity-migrate` converts between SDK flavors
@@ -100,12 +100,15 @@ cargo run --release -p velocity-workflow-server -- --ip 0.0.0.0 --vctp-port 7234
 
 ### Installation (v1.0.0)
 
-**Docker:**
+**Docker (published image):**
 ```bash
-# Build the .NET server image (Rust engine + .NET gRPC/HTTP wrapper)
-docker build -t velocity-server:latest -f server/docker/Dockerfile .
-docker run -p 5000:5000 -p 50051:50051 -p 50052:50052 velocity-server:latest
+# Pull the pre-built .NET server image (Rust engine + .NET gRPC/HTTP wrapper)
+docker pull unitbuilds/velocity-workflow:1.0.0
+docker run -p 5000:5000 -p 50051:50051 -p 50052:50052 unitbuilds/velocity-workflow:1.0.0
 # Ports: 5000 (HTTP API), 50051 (gRPC), 50052 (gRPC+TLS)
+
+# Or build from source
+docker build -t velocity-server:latest -f server/docker/Dockerfile .
 ```
 
 **Helm (Kubernetes):**
@@ -123,7 +126,7 @@ helm install velocity infra/deploy/helm/velocity/ \
     --namespace velocity-system --create-namespace
 ```
 
-**npm (TypeScript SDK):**
+**npm (TypeScript SDK):** *(pending publish — install from source until live)*
 ```bash
 npm install @velocity-workflow/sdk
 ```
@@ -133,7 +136,7 @@ npm install @velocity-workflow/sdk
 pip install velocity-workflow
 ```
 
-**Maven (Java SDK):**
+**Maven (Java SDK):** *(pending publish — install from source until live)*
 ```xml
 <dependency>
   <groupId>io.github.unitbuilds-cc</groupId>
@@ -142,15 +145,17 @@ pip install velocity-workflow
 </dependency>
 ```
 
-**Go:**
+**Go:** *(submodule version tag pending — `go get` from source)*
 ```bash
-go get github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go@v1.0.0
+go get github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go
 ```
 
-**Cargo (Rust):**
+**Cargo (Rust SDK):**
 ```bash
-cargo install velocity-workflow-server
+cargo add velocity-sdk
 ```
+
+> The published crates are `velocity-sdk`, `velocity-workflow-core`, and `velocity-workflow-engine` (all v1.0.0). The server binaries are distributed via Docker Hub and [GitHub Releases](https://github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/releases/tag/v1.0.0), not `cargo install`.
 
 **Pre-built binaries:** Download from [GitHub Releases](https://github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/releases/tag/v1.0.0) for Linux, macOS, and Windows (amd64 + arm64).
 
@@ -199,15 +204,17 @@ result, err := client.Execute(ctx, velocity.WorkflowOptions{
 
 Seven language SDKs connect to the Velocity server over gRPC. Each SDK provides workflow client, worker, signal, and query capabilities.
 
-| Language | Package | Install | Minimum Version |
+| Language | Package | Install | Registry status |
 |----------|---------|---------|-----------------|
-| **TypeScript** | `@velocity-workflow/sdk` | `npm install @velocity-workflow/sdk` | Node 18+ |
-| **Python** | `velocity-workflow` | `pip install velocity-workflow` | Python 3.8+ |
-| **Go** | `github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go` | `go get github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go` | Go 1.21+ |
-| **Java** | `io.github.unitbuilds-cc:velocity-sdk-java` | Maven dependency | Java 17+ |
-| **Rust** | `velocity-sdk` | `cargo add velocity-sdk` | Rust 1.82+ |
-| **PHP** | `velocity/workflow-sdk` | `composer require velocity/workflow-sdk` | PHP 8.1+ |
-| **Ruby** | `velocity_sdk` | `gem install velocity_sdk` | Ruby 3.1+ |
+| **Python** | `velocity-workflow` | `pip install velocity-workflow` | ✅ Live on PyPI (v1.0.0) |
+| **Rust** | `velocity-sdk` | `cargo add velocity-sdk` | ✅ Live on crates.io (v1.0.0) |
+| **TypeScript** | `@velocity-workflow/sdk` | `npm install @velocity-workflow/sdk` | ⏳ Pending npm publish |
+| **Go** | `github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go` | `go get github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go` | ⏳ Source (submodule tag pending) |
+| **Java** | `io.github.unitbuilds-cc:velocity-sdk-java` | Maven dependency | ⏳ Pending Maven Central |
+| **PHP** | `velocity/workflow-sdk` | `composer require velocity/workflow-sdk` | ⏳ Pending Packagist |
+| **Ruby** | `velocity_sdk` | `gem install velocity_sdk` | ⏳ Pending RubyGems |
+
+> **Registry status** reflects what is actually installable today. ⏳ items are built and released (source + [GitHub Releases](https://github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/releases/tag/v1.0.0)) but not yet published to their package registry; install from source until then.
 
 ### Flavor-Specific SDKs
 
