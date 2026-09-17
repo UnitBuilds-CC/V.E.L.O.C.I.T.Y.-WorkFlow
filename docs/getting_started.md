@@ -113,7 +113,7 @@ npm install @velocity-workflow/sdk
 
 **Java:**
 ```groovy
-implementation 'io.velocity:velocity-workflow:0.1.0'
+implementation 'io.github.unitbuilds-cc:velocity-sdk-java:1.0.0'
 ```
 
 > **Building SDKs from source:** Use `make sdk-all` to build all SDKs, or individually:

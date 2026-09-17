@@ -101,7 +101,7 @@ Initial production release. A hardware-native, zero-allocation durable workflow 
 - **TypeScript** (`@velocity-workflow/sdk`) — npm package with client, worker, workflow, activity, and VCTP transport
 - **Python** (`velocity-workflow`) — PyPI package with gRPC client and async support
 - **Go** (`github.com/velocity-workflow/sdk-go`) — Go module with client, worker, and VCTP sub-package
-- **Java** (`io.velocity:velocity-sdk-java`) — Maven Central with gRPC stubs
+- **Java** (`io.github.unitbuilds-cc:velocity-sdk-java`) — Maven Central with gRPC stubs
 - **Rust** (`velocity-sdk`) — Crates.io with native engine integration
 
 ### Distribution

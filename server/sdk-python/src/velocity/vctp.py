@@ -13,7 +13,7 @@ Features:
   - Reconnect + heartbeat handling
 
 Usage:
-    from velocity_workflow.vctp import VctpClient
+    from velocity.vctp import VctpClient
 
     async def main():
         client = VctpClient(server_addr='127.0.0.1', server_port=9090)

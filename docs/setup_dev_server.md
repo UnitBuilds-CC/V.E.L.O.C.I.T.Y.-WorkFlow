@@ -318,6 +318,31 @@ cargo run --release -p velocity-dev-server -- \
 
 ---
 
+## Authentication
+
+Enable bearer token authentication to protect the dev server:
+
+```bash
+cargo run --release -p velocity-dev-server -- \
+  --auth-token "your-secret-bearer-token"
+```
+
+When `--auth-token` is set, **all routes except `/health`** require the `Authorization: Bearer <token>` header. This includes:
+- Dashboard UI (`/`, `/workflows/*`, `/schedules`, `/task-queues`, `/batch-operations`, `/search`)
+- API endpoints (`/api/*`)
+
+The `/health` endpoint remains open for K8s probe compatibility.
+
+Token comparison uses constant-time equality (`ct_eq_str`) to prevent timing side channels.
+
+```bash
+# Example: authenticated request
+curl -H "Authorization: Bearer your-secret-bearer-token" \
+  http://localhost:7233/api/workflows
+```
+
+---
+
 ## CLI Options
 
 ```
@@ -349,7 +374,7 @@ Options:
   --rate-limit-rps <N>       Rate limit (requests per second per namespace) [default: 1000]
   --tls-cert <PATH>          TLS certificate PEM file
   --tls-key <PATH>           TLS private key PEM file
-  --auth-token <TOKEN>       Auth bearer token for API requests
+  --auth-token <TOKEN>       Auth bearer token — when set, gates ALL routes except /health (API + dashboard UI). Uses constant-time comparison.
   --embedded-mode            Enable PostgreSQL embedded mode
   --max-body-size <BYTES>    Max request body size [default: 10485760]
   -h, --help                 Print help

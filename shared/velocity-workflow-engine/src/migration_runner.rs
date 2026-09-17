@@ -29,19 +29,19 @@ use crate::db_adapter::{DatabaseAdapter, DatabaseError, DatabaseResult, InMemory
 
 // ─── Embedded Migration SQL ──────────────────────────────────────────────────
 
-const MIGRATION_001_UP: &str = include_str!("../../../infra/migrations/001_initial_schema.sql");
-const MIGRATION_002_UP: &str = include_str!("../../../infra/migrations/002_add_workflow_metadata.sql");
-const MIGRATION_003_UP: &str = include_str!("../../../infra/migrations/003_add_audit_tables.sql");
-const MIGRATION_004_UP: &str = include_str!("../../../infra/migrations/004_add_scheduling_tables.sql");
-const MIGRATION_005_UP: &str = include_str!("../../../infra/migrations/005_add_multi_region_tables.sql");
-const MIGRATION_006_UP: &str = include_str!("../../../infra/migrations/006_add_search_attribute_schema.sql");
+const MIGRATION_001_UP: &str = include_str!("../migrations/001_initial_schema.sql");
+const MIGRATION_002_UP: &str = include_str!("../migrations/002_add_workflow_metadata.sql");
+const MIGRATION_003_UP: &str = include_str!("../migrations/003_add_audit_tables.sql");
+const MIGRATION_004_UP: &str = include_str!("../migrations/004_add_scheduling_tables.sql");
+const MIGRATION_005_UP: &str = include_str!("../migrations/005_add_multi_region_tables.sql");
+const MIGRATION_006_UP: &str = include_str!("../migrations/006_add_search_attribute_schema.sql");
 
-const MIGRATION_001_DOWN: &str = include_str!("../../../infra/migrations/rollback/001_rollback.sql");
-const MIGRATION_002_DOWN: &str = include_str!("../../../infra/migrations/rollback/002_rollback.sql");
-const MIGRATION_003_DOWN: &str = include_str!("../../../infra/migrations/rollback/003_rollback.sql");
-const MIGRATION_004_DOWN: &str = include_str!("../../../infra/migrations/rollback/004_rollback.sql");
-const MIGRATION_005_DOWN: &str = include_str!("../../../infra/migrations/rollback/005_rollback.sql");
-const MIGRATION_006_DOWN: &str = include_str!("../../../infra/migrations/rollback/006_rollback.sql");
+const MIGRATION_001_DOWN: &str = include_str!("../migrations/rollback/001_rollback.sql");
+const MIGRATION_002_DOWN: &str = include_str!("../migrations/rollback/002_rollback.sql");
+const MIGRATION_003_DOWN: &str = include_str!("../migrations/rollback/003_rollback.sql");
+const MIGRATION_004_DOWN: &str = include_str!("../migrations/rollback/004_rollback.sql");
+const MIGRATION_005_DOWN: &str = include_str!("../migrations/rollback/005_rollback.sql");
+const MIGRATION_006_DOWN: &str = include_str!("../migrations/rollback/006_rollback.sql");
 
 // ─── Migration Types ─────────────────────────────────────────────────────────
 

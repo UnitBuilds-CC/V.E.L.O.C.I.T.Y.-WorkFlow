@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	velocity "github.com/velocity-workflow/sdk-go"
-	"github.com/velocity-workflow/sdk-go/client"
+	velocity "github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go"
+	"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/client"
 )
 
 // Options contains configuration for the Lambda worker.

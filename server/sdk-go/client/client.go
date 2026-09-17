@@ -10,12 +10,12 @@ import (
 	"reflect"
 	"time"
 
-	velocity "github.com/velocity-workflow/sdk-go"
-	common "github.com/velocity-workflow/sdk-go/api/common/v1"
-	enums "github.com/velocity-workflow/sdk-go/api/enums/v1"
-	history "github.com/velocity-workflow/sdk-go/api/history/v1"
-	workflowpb "github.com/velocity-workflow/sdk-go/api/workflow/v1"
-	"github.com/velocity-workflow/sdk-go/api/workflowservice/v1"
+	velocity "github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go"
+	common "github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/api/common/v1"
+	enums "github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/api/enums/v1"
+	history "github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/api/history/v1"
+	workflowpb "github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/api/workflow/v1"
+	"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/api/workflowservice/v1"
 )
 
 // ─── Constants ───────────────────────────────────────────────────────────────────

@@ -3,11 +3,11 @@ schema_version: 1
 locale: en-US
 branch: main
 nodes_managed: true
-exported_at: "2026-08-30T11:06:45Z"
+exported_at: "2026-09-14T10:46:17Z"
 modules:
     "":
-        dir_name: Velocity Workflow Durable Execution Platform
-        title: Velocity Workflow Durable Execution Platform
+        dir_name: Velocity Workflow Engine Monorepo
+        title: Velocity Workflow Engine Monorepo
         scope:
             - README.md
             - Cargo.toml
@@ -60,8 +60,6 @@ modules:
         depends_on: []
         related_to:
             - path: binaries
-            - path: embedded_server
-            - path: server_runtime
     binaries:
         dir_name: Velocity Binary — HTTP_NMCP Server & SDK Binaries
         title: Velocity Binary — HTTP/NMCP Server & SDK Binaries
@@ -73,7 +71,6 @@ modules:
         related_to:
             - path: benchmarks
             - path: docs
-            - path: infra_deploy
     docs:
         dir_name: VELOCITY-WorkFlow Documentation
         title: VELOCITY-WorkFlow Documentation
@@ -84,7 +81,6 @@ modules:
         depends_on: []
         related_to:
             - path: binaries
-            - path: embedded_server
             - path: server_runtime
     embedded_server:
         dir_name: Velocity Embedded — PostgreSQL-Backed Durable Execution Engine
@@ -94,21 +90,16 @@ modules:
         source_files: []
         children: []
         depends_on: []
-        related_to:
-            - path: benchmarks
-            - path: docs
-            - path: infra_deploy
+        related_to: []
     infra_deploy:
-        dir_name: Velocity Workflow Infrastructure & Deployment
-        title: Velocity Workflow Infrastructure & Deployment
+        dir_name: Velocity Workflow Engine Infrastructure & Deployment
+        title: Velocity Workflow Engine Infrastructure & Deployment
         scope:
             - infra/
         source_files: []
         children: []
         depends_on: []
         related_to:
-            - path: binaries
-            - path: embedded_server
             - path: server_runtime
     server_runtime:
         dir_name: Velocity Workflow Server Runtime & SDKs
@@ -119,7 +110,6 @@ modules:
         children: []
         depends_on: []
         related_to:
-            - path: benchmarks
             - path: docs
             - path: infra_deploy
     shared_core:

@@ -4,13 +4,21 @@ version = "1.0.0"
 edition = "2021"
 authors = ["UnitBuilds <ian@unitbuilds.com>"]
 description = "Hardware-native workflow execution engine — zero-allocation runtime, task queue, timer engine, and WAL persistence"
+license = "Apache-2.0"
+repository = "https://github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow"
+keywords = ["workflow", "durable-execution", "wal", "grpc"]
+categories = ["concurrency", "database", "development-tools"]
+# Explicit include: keeps stray *.wal bench artifacts out of the published
+# package and ships the in-crate proto files needed by build.rs (grpc feature)
+# and the embedded migration SQL used by migration_runner.rs.
+include = ["src/**", "benches/**", "tests/**", "build.rs", "proto/**", "migrations/**"]
 
 [lib]
 name = "velocity_workflow_engine"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-velocity-workflow-core = { path = "../velocity-workflow-core" }
+velocity-workflow-core = { path = "../velocity-workflow-core", version = "1.0.0" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = { version = "0.10", default-features = false }

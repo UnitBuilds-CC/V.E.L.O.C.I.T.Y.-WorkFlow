@@ -57,13 +57,13 @@ var TemporalPatterns = []*MigrationPattern{
 	{
 		Name:           "temporal-grpc-codes-import",
 		SourcePattern:  regexp.MustCompile(`"google\.golang\.org/grpc/codes"`),
-		TargetTemplate: `"github.com/velocity-workflow/sdk-go/api/grpc/codes"`,
+		TargetTemplate: `"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/api/grpc/codes"`,
 		SourceFramework: "temporal",
 	},
 	{
 		Name:           "temporal-grpc-status-import",
 		SourcePattern:  regexp.MustCompile(`"google\.golang\.org/grpc/status"`),
-		TargetTemplate: `"github.com/velocity-workflow/sdk-go/api/grpc/status"`,
+		TargetTemplate: `"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/api/grpc/status"`,
 		SourceFramework: "temporal",
 	},
 	// NOTE: google.golang.org/grpc/credentials/insecure is NOT converted because
@@ -73,7 +73,7 @@ var TemporalPatterns = []*MigrationPattern{
 	{
 		Name:           "temporal-grpc-metadata-import",
 		SourcePattern:  regexp.MustCompile(`"google\.golang\.org/grpc/metadata"`),
-		TargetTemplate: `"github.com/velocity-workflow/sdk-go/api/grpc/metadata"`,
+		TargetTemplate: `"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/api/grpc/metadata"`,
 		SourceFramework: "temporal",
 	},
 
@@ -81,25 +81,25 @@ var TemporalPatterns = []*MigrationPattern{
 	{
 		Name:           "temporal-import-workflow",
 		SourcePattern:  regexp.MustCompile(`"go\.temporal\.io/sdk/workflow"`),
-		TargetTemplate: `"github.com/velocity-workflow/sdk-go/workflow"`,
+		TargetTemplate: `"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/workflow"`,
 		SourceFramework: "temporal",
 	},
 	{
 		Name:           "temporal-import-activity",
 		SourcePattern:  regexp.MustCompile(`"go\.temporal\.io/sdk/activity"`),
-		TargetTemplate: `"github.com/velocity-workflow/sdk-go/activity"`,
+		TargetTemplate: `"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/activity"`,
 		SourceFramework: "temporal",
 	},
 	{
 		Name:           "temporal-import-client",
 		SourcePattern:  regexp.MustCompile(`"go\.temporal\.io/sdk/client"`),
-		TargetTemplate: `"github.com/velocity-workflow/sdk-go/client"`,
+		TargetTemplate: `"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/client"`,
 		SourceFramework: "temporal",
 	},
 	{
 		Name:           "temporal-import-worker",
 		SourcePattern:  regexp.MustCompile(`"go\.temporal\.io/sdk/worker"`),
-		TargetTemplate: `"github.com/velocity-workflow/sdk-go"`,
+		TargetTemplate: `"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go"`,
 		SourceFramework: "temporal",
 	},
 	// Function signature replacements
@@ -375,13 +375,13 @@ var TemporalPatterns = []*MigrationPattern{
 	{
 		Name:           "temporal-import-temporal-package",
 		SourcePattern:  regexp.MustCompile(`"go\.temporal\.io/sdk/temporal"`),
-		TargetTemplate: `velocity "github.com/velocity-workflow/sdk-go"`,
+		TargetTemplate: `velocity "github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go"`,
 		SourceFramework: "temporal",
 	},
 	{
 		Name:           "temporal-import-nexus-package",
 		SourcePattern:  regexp.MustCompile(`"go\.temporal\.io/sdk/temporalnexus"`),
-		TargetTemplate: `"github.com/velocity-workflow/sdk-go/relay"`,
+		TargetTemplate: `"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/relay"`,
 		SourceFramework: "temporal",
 	},
 	// ─── API Protobuf Subpackage Imports ──────────────────────────────────────
@@ -392,32 +392,32 @@ var TemporalPatterns = []*MigrationPattern{
 	{
 		Name:           "temporal-import-sdk-converter",
 		SourcePattern:  regexp.MustCompile(`"go\.temporal\.io/sdk/converter"`),
-		TargetTemplate: `"github.com/velocity-workflow/sdk-go/converter"`,
+		TargetTemplate: `"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/converter"`,
 		SourceFramework: "temporal",
 	},
 	{
 		Name:           "temporal-import-sdk-log",
 		SourcePattern:  regexp.MustCompile(`"go\.temporal\.io/sdk/log"`),
-		TargetTemplate: `"github.com/velocity-workflow/sdk-go/log"`,
+		TargetTemplate: `"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/log"`,
 		SourceFramework: "temporal",
 	},
 	{
 		Name:           "temporal-import-sdk-testsuite",
 		SourcePattern:  regexp.MustCompile(`"go\.temporal\.io/sdk/testsuite"`),
-		TargetTemplate: `"github.com/velocity-workflow/sdk-go/testsuite"`,
+		TargetTemplate: `"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/testsuite"`,
 		SourceFramework: "temporal",
 	},
 	{
 		Name:           "temporal-import-sdk-catchall",
 		SourcePattern:  regexp.MustCompile(`"go\.temporal\.io/sdk/(.+)"`),
-		TargetTemplate: `"github.com/velocity-workflow/sdk-go/$1"`,
+		TargetTemplate: `"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/$1"`,
 		SourceFramework: "temporal",
 	},
 	// Root SDK package import (go.temporal.io/sdk → velocity SDK root)
 	{
 		Name:           "temporal-import-sdk-root",
 		SourcePattern:  regexp.MustCompile(`"go\.temporal\.io/sdk"`),
-		TargetTemplate: `velocity "github.com/velocity-workflow/sdk-go"`,
+		TargetTemplate: `velocity "github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go"`,
 		SourceFramework: "temporal",
 	},
 	// ─── Qualified Type Reference Conversions ──────────────────────────────────
@@ -482,7 +482,7 @@ var TemporalPatterns = []*MigrationPattern{
 	},
 	// ─── temporal.* root package function/type references ────────────────────────
 	// These convert temporal.X() calls to velocity.X() since the root SDK package
-	// is imported as: velocity "github.com/velocity-workflow/sdk-go"
+	// is imported as: velocity "github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go"
 	{
 		Name:           "temporal-new-search-attributes",
 		SourcePattern:  regexp.MustCompile(`\btemporal\.NewSearchAttributes\b`),
@@ -564,7 +564,7 @@ var RestatePatterns = []*MigrationPattern{
 	{
 		Name:           "restate-import",
 		SourcePattern:  regexp.MustCompile(`"github\.com/restatedev/sdk-go"`),
-		TargetTemplate: `"github.com/velocity-workflow/sdk-go"`,
+		TargetTemplate: `"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go"`,
 		SourceFramework: "restate",
 	},
 	{
@@ -619,7 +619,7 @@ var DBOSPatterns = []*MigrationPattern{
 	{
 		Name:           "dbos-import",
 		SourcePattern:  regexp.MustCompile(`"github\.com/dbos-inc/dbos-go"`),
-		TargetTemplate: `"github.com/velocity-workflow/sdk-go"`,
+		TargetTemplate: `"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go"`,
 		SourceFramework: "dbos",
 	},
 	{
@@ -683,7 +683,7 @@ var AllPatterns = append(append(TemporalPatterns, RestatePatterns...), DBOSPatte
 var InterFlavorPatternSets = map[string][]*MigrationPattern{
 	// ── Server → Binary ──────────────────────────────────────────────────────
 	"server→binary": {
-		{Name: "server-to-binary-import", SourcePattern: regexp.MustCompile(`"github\.com/velocity-workflow/sdk-go"`), TargetTemplate: `"github.com/velocity-workflow/sdk-go/binary"`, SourceFramework: "server"},
+		{Name: "server-to-binary-import", SourcePattern: regexp.MustCompile(`"github\.com/velocity-workflow/sdk-go"`), TargetTemplate: `"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/binary"`, SourceFramework: "server"},
 		{Name: "server-to-binary-execute-activity", SourcePattern: regexp.MustCompile(`ctx\.ExecuteActivity\(`), TargetTemplate: `ctx.Call(`, SourceFramework: "server"},
 		{Name: "server-to-binary-child-workflow", SourcePattern: regexp.MustCompile(`ctx\.ExecuteChildWorkflow\(`), TargetTemplate: `ctx.Call(`, SourceFramework: "server"},
 		{Name: "server-to-binary-get-signal", SourcePattern: regexp.MustCompile(`ctx\.GetSignalChannel\(`), TargetTemplate: `ctx.Promise(`, SourceFramework: "server"},
@@ -698,7 +698,7 @@ var InterFlavorPatternSets = map[string][]*MigrationPattern{
 	},
 	// ── Server → Embedded ────────────────────────────────────────────────────
 	"server→embedded": {
-		{Name: "server-to-embedded-import", SourcePattern: regexp.MustCompile(`"github\.com/velocity-workflow/sdk-go"`), TargetTemplate: `"github.com/velocity-workflow/sdk-go/embedded"`, SourceFramework: "server"},
+		{Name: "server-to-embedded-import", SourcePattern: regexp.MustCompile(`"github\.com/velocity-workflow/sdk-go"`), TargetTemplate: `"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/embedded"`, SourceFramework: "server"},
 		{Name: "server-to-embedded-execute-activity", SourcePattern: regexp.MustCompile(`ctx\.ExecuteActivity\(`), TargetTemplate: `ctx.Invoke(`, SourceFramework: "server"},
 		{Name: "server-to-embedded-child-workflow", SourcePattern: regexp.MustCompile(`ctx\.ExecuteChildWorkflow\(`), TargetTemplate: `ctx.StartChildWorkflow(`, SourceFramework: "server"},
 		{Name: "server-to-embedded-get-signal", SourcePattern: regexp.MustCompile(`ctx\.GetSignalChannel\(`), TargetTemplate: `ctx.AwaitSignal(`, SourceFramework: "server"},
@@ -710,7 +710,7 @@ var InterFlavorPatternSets = map[string][]*MigrationPattern{
 	},
 	// ── Binary → Server ──────────────────────────────────────────────────────
 	"binary→server": {
-		{Name: "binary-to-server-import", SourcePattern: regexp.MustCompile(`"github\.com/velocity-workflow/sdk-go/binary"`), TargetTemplate: `"github.com/velocity-workflow/sdk-go"`, SourceFramework: "binary"},
+		{Name: "binary-to-server-import", SourcePattern: regexp.MustCompile(`"github\.com/velocity-workflow/sdk-go/binary"`), TargetTemplate: `"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go"`, SourceFramework: "binary"},
 		{Name: "binary-to-server-call", SourcePattern: regexp.MustCompile(`ctx\.Call\(`), TargetTemplate: `ctx.ExecuteActivity(`, SourceFramework: "binary"},
 		{Name: "binary-to-server-promise", SourcePattern: regexp.MustCompile(`ctx\.Promise\(`), TargetTemplate: `ctx.GetSignalChannel(`, SourceFramework: "binary"},
 		{Name: "binary-to-server-await", SourcePattern: regexp.MustCompile(`ctx\.Await\(`), TargetTemplate: `ctx.WaitForSignal(`, SourceFramework: "binary"},
@@ -723,7 +723,7 @@ var InterFlavorPatternSets = map[string][]*MigrationPattern{
 	},
 	// ── Binary → Embedded ────────────────────────────────────────────────────
 	"binary→embedded": {
-		{Name: "binary-to-embedded-import", SourcePattern: regexp.MustCompile(`"github\.com/velocity-workflow/sdk-go/binary"`), TargetTemplate: `"github.com/velocity-workflow/sdk-go/embedded"`, SourceFramework: "binary"},
+		{Name: "binary-to-embedded-import", SourcePattern: regexp.MustCompile(`"github\.com/velocity-workflow/sdk-go/binary"`), TargetTemplate: `"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/embedded"`, SourceFramework: "binary"},
 		{Name: "binary-to-embedded-call", SourcePattern: regexp.MustCompile(`ctx\.Call\(`), TargetTemplate: `ctx.Invoke(`, SourceFramework: "binary"},
 		{Name: "binary-to-embedded-promise", SourcePattern: regexp.MustCompile(`ctx\.Promise\(`), TargetTemplate: `ctx.AwaitSignal(`, SourceFramework: "binary"},
 		{Name: "binary-to-embedded-set", SourcePattern: regexp.MustCompile(`ctx\.Set\(`), TargetTemplate: `ctx.SetState(`, SourceFramework: "binary"},
@@ -734,7 +734,7 @@ var InterFlavorPatternSets = map[string][]*MigrationPattern{
 	},
 	// ── Embedded → Server ────────────────────────────────────────────────────
 	"embedded→server": {
-		{Name: "embedded-to-server-import", SourcePattern: regexp.MustCompile(`"github\.com/velocity-workflow/sdk-go/embedded"`), TargetTemplate: `"github.com/velocity-workflow/sdk-go"`, SourceFramework: "embedded"},
+		{Name: "embedded-to-server-import", SourcePattern: regexp.MustCompile(`"github\.com/velocity-workflow/sdk-go/embedded"`), TargetTemplate: `"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go"`, SourceFramework: "embedded"},
 		{Name: "embedded-to-server-invoke", SourcePattern: regexp.MustCompile(`ctx\.Invoke\(`), TargetTemplate: `ctx.ExecuteActivity(`, SourceFramework: "embedded"},
 		{Name: "embedded-to-server-child-wf", SourcePattern: regexp.MustCompile(`ctx\.StartChildWorkflow\(`), TargetTemplate: `ctx.ExecuteChildWorkflow(`, SourceFramework: "embedded"},
 		{Name: "embedded-to-server-await-signal", SourcePattern: regexp.MustCompile(`ctx\.AwaitSignal\(`), TargetTemplate: `ctx.GetSignalChannel(`, SourceFramework: "embedded"},
@@ -743,7 +743,7 @@ var InterFlavorPatternSets = map[string][]*MigrationPattern{
 	},
 	// ── Embedded → Binary ────────────────────────────────────────────────────
 	"embedded→binary": {
-		{Name: "embedded-to-binary-import", SourcePattern: regexp.MustCompile(`"github\.com/velocity-workflow/sdk-go/embedded"`), TargetTemplate: `"github.com/velocity-workflow/sdk-go/binary"`, SourceFramework: "embedded"},
+		{Name: "embedded-to-binary-import", SourcePattern: regexp.MustCompile(`"github\.com/velocity-workflow/sdk-go/embedded"`), TargetTemplate: `"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/binary"`, SourceFramework: "embedded"},
 		{Name: "embedded-to-binary-invoke", SourcePattern: regexp.MustCompile(`ctx\.Invoke\(`), TargetTemplate: `ctx.Call(`, SourceFramework: "embedded"},
 		{Name: "embedded-to-binary-child-wf", SourcePattern: regexp.MustCompile(`ctx\.StartChildWorkflow\(`), TargetTemplate: `ctx.Call(`, SourceFramework: "embedded"},
 		{Name: "embedded-to-binary-await-signal", SourcePattern: regexp.MustCompile(`ctx\.AwaitSignal\(`), TargetTemplate: `ctx.Promise(`, SourceFramework: "embedded"},
@@ -1269,7 +1269,7 @@ func patchWorkerBuildGo(filePath string) {
 	//   replace github.com/temporalio/omes/workers/go/harness/api => ../harness/api`
 	// We need to add velocity SDK require + replace before the closing backtick.
 	old := "replace github.com/temporalio/omes/workers/go/harness/api => ../harness/api"
-	replacement := old + "\nrequire github.com/velocity-workflow/sdk-go v0.0.0\nreplace github.com/velocity-workflow/sdk-go => ../../../../velocity-sdk-go"
+	replacement := old + "\nrequire github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go v0.0.0\nreplace github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go => ../../../../velocity-sdk-go"
 
 	if strings.Contains(content, old) && !strings.Contains(content, "velocity-workflow/sdk-go") {
 		content = strings.Replace(content, old, replacement, 1)
@@ -1287,18 +1287,18 @@ func transformGoMod(goModPath string) error {
 
 	// Replace go.temporal.io/sdk require line with Velocity SDK
 	temporalSDKRe := regexp.MustCompile(`(?m)^\s*go\.temporal\.io/sdk\s+v[\w.\-]+\s*$`)
-	content = temporalSDKRe.ReplaceAllString(content, "\tgithub.com/velocity-workflow/sdk-go v0.0.0")
+	content = temporalSDKRe.ReplaceAllString(content, "\tgithub.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go v0.0.0")
 
 	// Add replace directive for local Velocity SDK if not already present
-	if !strings.Contains(content, "github.com/velocity-workflow/sdk-go =>") {
+	if !strings.Contains(content, "github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go =>") {
 		// Find the replace block or create one
 		replaceBlockRe := regexp.MustCompile(`(?s)(replace\s*\()`)
 		if replaceBlockRe.MatchString(content) {
 			content = replaceBlockRe.ReplaceAllString(content,
-				"$1\n\t// Use local Velocity SDK\n\tgithub.com/velocity-workflow/sdk-go => ../velocity-sdk-go\n")
+				"$1\n\t// Use local Velocity SDK\n\tgithub.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go => ../velocity-sdk-go\n")
 		} else {
 			// Add a new replace block at the end
-			content += "\nreplace github.com/velocity-workflow/sdk-go => ../velocity-sdk-go\n"
+			content += "\nreplace github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go => ../velocity-sdk-go\n"
 		}
 	}
 
@@ -1487,24 +1487,24 @@ func extractPackageName(pkgPath string) string {
 		"google.golang.org/grpc/codes":                       "codes",
 		"google.golang.org/grpc/status":                      "status",
 		"google.golang.org/protobuf/encoding/protojson":      "protojson",
-		"github.com/velocity-workflow/sdk-go":                "velocity",
-		"github.com/velocity-workflow/sdk-go/client":         "client",
-		"github.com/velocity-workflow/sdk-go/workflow":       "workflow",
-		"github.com/velocity-workflow/sdk-go/activity":       "activity",
-		"github.com/velocity-workflow/sdk-go/converter":      "converter",
-		"github.com/velocity-workflow/sdk-go/testsuite":      "testsuite",
-		"github.com/velocity-workflow/sdk-go/log":            "log",
-		"github.com/velocity-workflow/sdk-go/api/enums/v1":   "enums",
-		"github.com/velocity-workflow/sdk-go/api/common/v1":  "common",
-		"github.com/velocity-workflow/sdk-go/api/namespace/v1": "namespace",
-		"github.com/velocity-workflow/sdk-go/api/history/v1": "history",
-		"github.com/velocity-workflow/sdk-go/api/workflowservice/v1": "workflowservice",
-		"github.com/velocity-workflow/sdk-go/api/operatorservice/v1": "operatorservice",
-		"github.com/velocity-workflow/sdk-go/api/serviceerror": "serviceerror",
-		"github.com/velocity-workflow/sdk-go/api/nexus/v1":   "nexus",
-		"github.com/velocity-workflow/sdk-go/api/failure/v1": "failure",
-		"github.com/velocity-workflow/sdk-go/api/workflow/v1": "workflow",
-		"github.com/velocity-workflow/sdk-go/api/batch/v1":   "batch",
+		"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go":                "velocity",
+		"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/client":         "client",
+		"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/workflow":       "workflow",
+		"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/activity":       "activity",
+		"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/converter":      "converter",
+		"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/testsuite":      "testsuite",
+		"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/log":            "log",
+		"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/api/enums/v1":   "enums",
+		"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/api/common/v1":  "common",
+		"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/api/namespace/v1": "namespace",
+		"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/api/history/v1": "history",
+		"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/api/workflowservice/v1": "workflowservice",
+		"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/api/operatorservice/v1": "operatorservice",
+		"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/api/serviceerror": "serviceerror",
+		"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/api/nexus/v1":   "nexus",
+		"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/api/failure/v1": "failure",
+		"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/api/workflow/v1": "workflow",
+		"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/api/batch/v1":   "batch",
 		"github.com/pelletier/go-toml/v2":                    "toml",
 		"github.com/shirou/gopsutil/v4":                      "gopsutil",
 		"github.com/shirou/gopsutil/v4/cpu":                  "cpu",

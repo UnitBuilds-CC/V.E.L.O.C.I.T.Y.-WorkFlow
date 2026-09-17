@@ -51,4 +51,16 @@ export declare class Worker {
      * Get task queue name
      */
     getTaskQueue(): string;
+    /**
+     * Execute a workflow locally without polling.
+     */
+    executeWorkflow(workflowId: string, workflowType: string, input?: any): Promise<any>;
+    /**
+     * Execute an activity locally (called by WorkflowHelpers.executeActivity).
+     */
+    executeActivityLocal(activityType: string, input?: any): Promise<any>;
+    /**
+     * Execute a child workflow locally (called by WorkflowHelpers.executeChildWorkflow).
+     */
+    executeChildWorkflowLocal(workflowType: string, workflowId: string, input?: any): Promise<any>;
 }

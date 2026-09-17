@@ -4,6 +4,11 @@ version = "1.0.0"
 edition = "2021"
 authors = ["UnitBuilds <ian@unitbuilds.com>"]
 description = "Hardware-native zero-allocation durable execution slab engine and C-ABI FFI core"
+license = "Apache-2.0"
+repository = "https://github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow"
+keywords = ["workflow", "durable-execution", "no-std", "slab"]
+categories = ["concurrency", "development-tools", "no-std"]
+include = ["src/**"]
 
 [lib]
 name = "velocity_workflow_core"

@@ -10,8 +10,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/velocity-workflow/velocity.git",
-    "directory": "velocity-sdk-typescript"
+    "url": "git+https://github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow.git",
+    "directory": "server/sdk-typescript"
   },
   "scripts": {
     "build": "tsc",

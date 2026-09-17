@@ -1,0 +1,705 @@
+// Copyright (c) VELOCITY Suite. All rights reserved.
+// Licensed under the MIT License.
+
+syntax = "proto3";
+
+package velocity.v1;
+
+option go_package = "go.velocity.dev/api/velocity/v1";
+option java_package = "dev.velocity.api.v1";
+option java_multiple_files = true;
+
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/duration.proto";
+import "velocity/v1/common.proto";
+import "velocity/v1/messages.proto";
+import "velocity/v1/workflow_service.proto";
+
+// ─── HistoryService ───────────────────────────────────────────────────────────
+// Internal service for workflow history management, replication, and shard control.
+// Types that conflict with workflow_service.proto use "Hist" prefix.
+// Types shared with worker_service.proto are in messages.proto.
+
+service HistoryService {
+
+  // StartWorkflowExecution — start a new workflow execution (internal)
+  rpc StartWorkflowExecution(HistStartWorkflowExecutionRequest)
+      returns (HistStartWorkflowExecutionResponse);
+
+  // GetMutableState — get mutable state for a workflow execution
+  rpc GetMutableState(HistGetMutableStateRequest)
+      returns (HistGetMutableStateResponse);
+
+  // PollMutableState — long-poll for mutable state changes
+  rpc PollMutableState(HistPollMutableStateRequest)
+      returns (HistPollMutableStateResponse);
+
+  // ResetStickyTaskQueue — reset the sticky task queue for a workflow
+  rpc ResetStickyTaskQueue(HistResetStickyTaskQueueRequest)
+      returns (HistResetStickyTaskQueueResponse);
+
+  // DescribeWorkflowExecution — describe a workflow execution (internal)
+  rpc DescribeWorkflowExecution(HistDescribeWorkflowExecutionRequest)
+      returns (HistDescribeWorkflowExecutionResponse);
+
+  // RecordWorkflowTaskStarted — record that a workflow task has started
+  rpc RecordWorkflowTaskStarted(HistRecordWorkflowTaskStartedRequest)
+      returns (HistRecordWorkflowTaskStartedResponse);
+
+  // RecordActivityTaskStarted — record that an activity task has started
+  rpc RecordActivityTaskStarted(HistRecordActivityTaskStartedRequest)
+      returns (HistRecordActivityTaskStartedResponse);
+
+  // RespondWorkflowTaskCompleted — complete a workflow task (internal)
+  rpc RespondWorkflowTaskCompleted(HistRespondWorkflowTaskCompletedRequest)
+      returns (HistRespondWorkflowTaskCompletedResponse);
+
+  // RespondWorkflowTaskFailed — fail a workflow task
+  rpc RespondWorkflowTaskFailed(HistRespondWorkflowTaskFailedRequest)
+      returns (HistRespondWorkflowTaskFailedResponse);
+
+  // RespondActivityTaskCompleted — complete an activity task (internal)
+  rpc RespondActivityTaskCompleted(HistRespondActivityTaskCompletedRequest)
+      returns (HistRespondActivityTaskCompletedResponse);
+
+  // RespondActivityTaskFailed — fail an activity task (internal)
+  rpc RespondActivityTaskFailed(HistRespondActivityTaskFailedRequest)
+      returns (HistRespondActivityTaskFailedResponse);
+
+  // RespondActivityTaskCanceled — cancel an activity task
+  rpc RespondActivityTaskCanceled(HistRespondActivityTaskCanceledRequest)
+      returns (HistRespondActivityTaskCanceledResponse);
+
+  // RecordActivityTaskHeartbeat — heartbeat an activity task
+  rpc RecordActivityTaskHeartbeat(HistRecordActivityTaskHeartbeatRequest)
+      returns (HistRecordActivityTaskHeartbeatResponse);
+
+  // RequestCancelWorkflowExecution — request cancellation (reuses workflow_service type)
+  rpc RequestCancelWorkflowExecution(RequestCancelWorkflowExecutionRequest)
+      returns (RequestCancelWorkflowExecutionResponse);
+
+  // SignalWorkflowExecution — signal a workflow (reuses workflow_service type)
+  rpc SignalWorkflowExecution(SignalWorkflowExecutionRequest)
+      returns (SignalWorkflowExecutionResponse);
+
+  // SignalWithStartWorkflowExecution — signal or start (reuses workflow_service type)
+  rpc SignalWithStartWorkflowExecution(SignalWithStartWorkflowExecutionRequest)
+      returns (SignalWithStartWorkflowExecutionResponse);
+
+  // RemoveSignalMutableState — remove a signal from mutable state
+  rpc RemoveSignalMutableState(HistRemoveSignalMutableStateRequest)
+      returns (HistRemoveSignalMutableStateResponse);
+
+  // TerminateWorkflowExecution — terminate a workflow (reuses workflow_service type)
+  rpc TerminateWorkflowExecution(TerminateWorkflowExecutionRequest)
+      returns (TerminateWorkflowExecutionResponse);
+
+  // DeleteWorkflowExecution — delete a workflow execution
+  rpc DeleteWorkflowExecution(DeleteWorkflowExecutionRequest)
+      returns (DeleteWorkflowExecutionResponse);
+
+  // ResetWorkflowExecution — reset a workflow (reuses workflow_service type)
+  rpc ResetWorkflowExecution(ResetWorkflowExecutionRequest)
+      returns (ResetWorkflowExecutionResponse);
+
+  // ScheduleWorkflowTask — schedule a workflow task
+  rpc ScheduleWorkflowTask(HistScheduleWorkflowTaskRequest)
+      returns (HistScheduleWorkflowTaskResponse);
+
+  // RecordChildExecutionCompleted — record child workflow completion
+  rpc RecordChildExecutionCompleted(HistRecordChildExecutionCompletedRequest)
+      returns (HistRecordChildExecutionCompletedResponse);
+
+  // VerifyChildExecutionCompletionRecorded — verify child completion
+  rpc VerifyChildExecutionCompletionRecorded(HistVerifyChildExecutionCompletionRecordedRequest)
+      returns (HistVerifyChildExecutionCompletionRecordedResponse);
+
+  // ReplicateEventsV2 — replicate events from another cluster
+  rpc ReplicateEventsV2(HistReplicateEventsV2Request)
+      returns (HistReplicateEventsV2Response);
+
+  // SyncShardStatus — sync shard status across clusters
+  rpc SyncShardStatus(HistSyncShardStatusRequest)
+      returns (HistSyncShardStatusResponse);
+
+  // SyncActivity — sync activity state across clusters
+  rpc SyncActivity(HistSyncActivityRequest)
+      returns (HistSyncActivityResponse);
+
+  // DescribeMutableState — describe mutable state (debug)
+  rpc DescribeMutableState(DescribeMutableStateRequest)
+      returns (DescribeMutableStateResponse);
+
+  // GetReplicationMessages — get replication messages for a shard
+  rpc GetReplicationMessages(GetReplicationMessagesRequest)
+      returns (GetReplicationMessagesResponse);
+
+  // GetDLQReplicationMessages — get DLQ replication messages
+  rpc GetDLQReplicationMessages(GetDLQReplicationMessagesRequest)
+      returns (GetDLQReplicationMessagesResponse);
+
+  // QueryWorkflow — query a workflow (internal, uses Hist prefix)
+  rpc QueryWorkflow(HistQueryWorkflowRequest)
+      returns (HistQueryWorkflowResponse);
+
+  // ReapplyEvents — reapply events to a workflow
+  rpc ReapplyEvents(ReapplyEventsRequest)
+      returns (ReapplyEventsResponse);
+
+  // GetDLQMessages — get dead letter queue messages
+  rpc GetDLQMessages(GetDLQMessagesRequest)
+      returns (GetDLQMessagesResponse);
+
+  // PurgeDLQMessages — purge dead letter queue messages
+  rpc PurgeDLQMessages(PurgeDLQMessagesRequest)
+      returns (PurgeDLQMessagesResponse);
+
+  // MergeDLQMessages — merge dead letter queue messages
+  rpc MergeDLQMessages(MergeDLQMessagesRequest)
+      returns (MergeDLQMessagesResponse);
+
+  // RefreshWorkflowTasks — refresh workflow tasks
+  rpc RefreshWorkflowTasks(RefreshWorkflowTasksRequest)
+      returns (RefreshWorkflowTasksResponse);
+
+  // GenerateLastHistoryReplicationTasks — generate replication tasks
+  rpc GenerateLastHistoryReplicationTasks(GenerateLastHistoryReplicationTasksRequest)
+      returns (GenerateLastHistoryReplicationTasksResponse);
+
+  // GetShard — get shard info
+  rpc GetShard(GetShardRequest)
+      returns (GetShardResponse);
+
+  // CloseShard — close a shard
+  rpc CloseShard(CloseShardRequest)
+      returns (CloseShardResponse);
+
+  // ListHistoryTasks — list tasks in history queue
+  rpc ListHistoryTasks(ListHistoryTasksRequest)
+      returns (ListHistoryTasksResponse);
+
+  // RemoveTask — remove a task from the queue
+  rpc RemoveTask(RemoveTaskRequest)
+      returns (RemoveTaskResponse);
+
+  // GetWorkflowExecutionRawHistoryV2 — get raw history events
+  rpc GetWorkflowExecutionRawHistoryV2(GetWorkflowExecutionRawHistoryV2Request)
+      returns (GetWorkflowExecutionRawHistoryV2Response);
+
+  // GetWorkflowExecutionHistory — get workflow history (internal)
+  rpc GetWorkflowExecutionHistory(HistGetWorkflowExecutionHistoryRequest)
+      returns (HistGetWorkflowExecutionHistoryResponse);
+
+  // GetWorkflowExecutionHistoryReverse — get history in reverse
+  rpc GetWorkflowExecutionHistoryReverse(HistGetWorkflowExecutionHistoryReverseRequest)
+      returns (HistGetWorkflowExecutionHistoryReverseResponse);
+
+  // ForceDeleteWorkflowExecution — force delete a workflow
+  rpc ForceDeleteWorkflowExecution(HistForceDeleteWorkflowExecutionRequest)
+      returns (HistForceDeleteWorkflowExecutionResponse);
+
+  // GetWorkflowExecutionRawHistory — get raw history
+  rpc GetWorkflowExecutionRawHistory(GetWorkflowExecutionRawHistoryRequest)
+      returns (GetWorkflowExecutionRawHistoryResponse);
+
+  // ListQueuedMessages — list queued messages
+  rpc ListQueuedMessages(ListQueuedMessagesRequest)
+      returns (ListQueuedMessagesResponse);
+
+  // InvokeStateMachineMethod — invoke a state machine method
+  rpc InvokeStateMachineMethod(HistInvokeStateMachineMethodRequest)
+      returns (HistInvokeStateMachineMethodResponse);
+}
+
+// ─── Hist-prefixed Messages (unique to HistoryService) ───────────────────────
+
+message HistStartWorkflowExecutionRequest {
+  string namespace_id = 1;
+  WorkflowExecution execution = 2;
+  string workflow_type = 3;
+  string task_queue = 4;
+  bytes input = 5;
+  google.protobuf.Duration workflow_run_timeout = 6;
+  google.protobuf.Duration workflow_task_timeout = 7;
+  string identity = 8;
+  string request_id = 9;
+  int32 workflow_id_reuse_policy = 10;
+  int32 retry_initial_interval_seconds = 11;
+  int32 retry_max_attempts = 12;
+  map<string, string> search_attributes = 13;
+  map<string, string> memo = 14;
+  int32 continue_as_new_initiator = 15;
+  string cron_schedule = 16;
+}
+
+message HistStartWorkflowExecutionResponse {
+  string run_id = 1;
+  int64 started_event_id = 2;
+  string cluster = 3;
+}
+
+message HistGetMutableStateRequest {
+  string namespace_id = 1;
+  WorkflowExecution execution = 2;
+  int64 expected_next_event_id = 3;
+  bytes current_branch_token = 4;
+}
+
+message HistGetMutableStateResponse {
+  WorkflowExecution execution = 1;
+  string workflow_type = 2;
+  int64 next_event_id = 3;
+  int64 previous_started_event_id = 4;
+  int32 workflow_state = 5;
+  int32 workflow_status = 6;
+  string task_queue = 7;
+  bool sticky_task_queue_enabled = 8;
+  string client_library_version = 9;
+  bytes current_branch_token = 10;
+  int64 version_histories_scheduled_event_id = 11;
+}
+
+message HistPollMutableStateRequest {
+  string namespace_id = 1;
+  WorkflowExecution execution = 2;
+  int64 expected_next_event_id = 3;
+  bytes current_branch_token = 4;
+}
+
+message HistPollMutableStateResponse {
+  WorkflowExecution execution = 1;
+  string workflow_type = 2;
+  int64 next_event_id = 3;
+  int64 previous_started_event_id = 4;
+  int32 workflow_state = 5;
+  int32 workflow_status = 6;
+  string task_queue = 7;
+}
+
+message HistResetStickyTaskQueueRequest {
+  string namespace_id = 1;
+  WorkflowExecution execution = 2;
+}
+
+message HistResetStickyTaskQueueResponse {}
+
+message HistDescribeWorkflowExecutionRequest {
+  string namespace_id = 1;
+  WorkflowExecution execution = 2;
+}
+
+message HistDescribeWorkflowExecutionResponse {
+  WorkflowExecutionConfig execution_config = 1;
+  WorkflowExecutionInfo execution_info = 2;
+  repeated PendingActivityInfo pending_activities = 3;
+  repeated PendingChildExecutionInfo pending_children = 4;
+  int32 pending_workflow_task_count = 5;
+}
+
+message HistRecordWorkflowTaskStartedRequest {
+  string namespace_id = 1;
+  WorkflowExecution execution = 2;
+  int64 schedule_event_id = 3;
+  string task_token = 4;
+  string poller_identity = 5;
+}
+
+message HistRecordWorkflowTaskStartedResponse {
+  int64 previous_started_event_id = 1;
+  int64 started_event_id = 2;
+  string workflow_type = 3;
+  int64 next_event_id = 4;
+  int32 attempt = 5;
+  bool sticky_task_queue_enabled = 6;
+}
+
+message HistRecordActivityTaskStartedRequest {
+  string namespace_id = 1;
+  WorkflowExecution execution = 2;
+  int64 schedule_event_id = 3;
+  string task_token = 4;
+  string poller_identity = 5;
+}
+
+message HistRecordActivityTaskStartedResponse {
+  int64 scheduled_event_id = 1;
+  int32 attempt = 2;
+  google.protobuf.Timestamp scheduled_time = 3;
+  google.protobuf.Timestamp started_time = 4;
+}
+
+message HistRespondWorkflowTaskCompletedRequest {
+  string task_token = 1;
+  repeated WorkflowCommand commands = 2;
+  string identity = 3;
+  StickyExecutionAttributes sticky_attributes = 4;
+  bool return_new_workflow_task = 5;
+  bool force_create_new_workflow_task = 6;
+  string worker_versioning_build_id = 7;
+  map<string, NexusOperationCancellationInfo> nexus_operations = 8;
+}
+
+message HistRespondWorkflowTaskCompletedResponse {
+  repeated WorkflowTask new_workflow_tasks = 1;
+  repeated ActivityTask new_activity_tasks = 2;
+}
+
+message HistRespondWorkflowTaskFailedRequest {
+  string task_token = 1;
+  int32 cause = 2;
+  string details = 3;
+  string identity = 4;
+}
+
+message HistRespondWorkflowTaskFailedResponse {}
+
+message HistRespondActivityTaskCompletedRequest {
+  string task_token = 1;
+  bytes result = 2;
+  string identity = 3;
+  string namespace_id = 4;
+}
+
+message HistRespondActivityTaskCompletedResponse {}
+
+message HistRespondActivityTaskFailedRequest {
+  string task_token = 1;
+  bytes failure = 2;
+  string identity = 3;
+  string namespace_id = 4;
+  int32 last_heartbeat_details_count = 5;
+}
+
+message HistRespondActivityTaskFailedResponse {}
+
+message HistRespondActivityTaskCanceledRequest {
+  string task_token = 1;
+  bytes details = 2;
+  string identity = 3;
+  string namespace_id = 4;
+}
+
+message HistRespondActivityTaskCanceledResponse {}
+
+message HistRecordActivityTaskHeartbeatRequest {
+  string task_token = 1;
+  bytes details = 2;
+  string identity = 3;
+  string namespace_id = 4;
+}
+
+message HistRecordActivityTaskHeartbeatResponse {
+  bool cancel_requested = 1;
+}
+
+message HistRemoveSignalMutableStateRequest {
+  string namespace_id = 1;
+  WorkflowExecution execution = 2;
+  string request_id = 3;
+}
+
+message HistRemoveSignalMutableStateResponse {}
+
+message HistScheduleWorkflowTaskRequest {
+  string namespace_id = 1;
+  WorkflowExecution execution = 2;
+  bool has_first_workflow_task = 3;
+}
+
+message HistScheduleWorkflowTaskResponse {}
+
+message HistRecordChildExecutionCompletedRequest {
+  string namespace_id = 1;
+  WorkflowExecution parent_execution = 2;
+  WorkflowExecution child_execution = 3;
+  int64 child_initiated_event_id = 4;
+  int32 child_completion_event_type = 5;
+  bytes child_completion_result = 6;
+}
+
+message HistRecordChildExecutionCompletedResponse {}
+
+message HistVerifyChildExecutionCompletionRecordedRequest {
+  string namespace_id = 1;
+  WorkflowExecution parent_execution = 2;
+  WorkflowExecution child_execution = 3;
+  int64 child_initiated_event_id = 4;
+}
+
+message HistVerifyChildExecutionCompletionRecordedResponse {}
+
+message HistReplicateEventsV2Request {
+  string namespace_id = 1;
+  WorkflowExecution execution = 2;
+  int64 version = 3;
+  int64 first_event_id = 4;
+  int64 next_event_id = 5;
+  bytes events = 6;
+  bytes new_run_events = 7;
+  string base_execution_info = 8;
+}
+
+message HistReplicateEventsV2Response {}
+
+message HistSyncShardStatusRequest {
+  string source_cluster = 1;
+  int32 shard_id = 2;
+  google.protobuf.Timestamp status_time = 3;
+}
+
+message HistSyncShardStatusResponse {}
+
+message HistSyncActivityRequest {
+  string namespace_id = 1;
+  WorkflowExecution execution = 2;
+  int64 version = 3;
+  int64 scheduled_event_id = 4;
+  google.protobuf.Timestamp scheduled_time = 5;
+  google.protobuf.Timestamp started_time = 6;
+  int32 attempt = 7;
+}
+
+message HistSyncActivityResponse {}
+
+message HistQueryWorkflowRequest {
+  string namespace_id = 1;
+  WorkflowExecution execution = 2;
+  string query_type = 3;
+  bytes query_args = 4;
+  int32 query_reject_condition = 5;
+}
+
+message HistQueryWorkflowResponse {
+  bytes result = 1;
+  QueryRejected query_rejected = 2;
+}
+
+message HistGetWorkflowExecutionHistoryRequest {
+  string namespace_id = 1;
+  WorkflowExecution execution = 2;
+  int32 maximum_page_size = 3;
+  bytes next_page_token = 4;
+  bool wait_new_event = 5;
+  int32 history_event_filter_type = 6;
+  bool skip_archival = 7;
+}
+
+message HistGetWorkflowExecutionHistoryResponse {
+  repeated HistoryEvent history_events = 1;
+  bytes next_page_token = 2;
+  bool archived = 3;
+}
+
+message HistGetWorkflowExecutionHistoryReverseRequest {
+  string namespace_id = 1;
+  WorkflowExecution execution = 2;
+  int32 maximum_page_size = 3;
+  bytes next_page_token = 4;
+}
+
+message HistGetWorkflowExecutionHistoryReverseResponse {
+  repeated HistoryEvent history_events = 1;
+  bytes next_page_token = 2;
+}
+
+message HistForceDeleteWorkflowExecutionRequest {
+  string namespace_id = 1;
+  WorkflowExecution execution = 2;
+}
+
+message HistForceDeleteWorkflowExecutionResponse {}
+
+message HistInvokeStateMachineMethodRequest {
+  string namespace_id = 1;
+  WorkflowExecution execution = 2;
+  int32 state_machine_type = 3;
+  int64 state_machine_id = 4;
+  int32 method = 5;
+  bytes input = 6;
+}
+
+message HistInvokeStateMachineMethodResponse {
+  bytes output = 1;
+}
+
+// ─── Shared types (canonical in this file for internal services) ──────────────
+// These are used by both HistoryService and WorkerService.
+// They reference types from messages.proto (WorkflowExecution, HistoryEvent, etc.)
+
+message RequestCancelWorkflowExecutionRequest {
+  string namespace_id = 1;
+  WorkflowExecution execution = 2;
+  string identity = 3;
+  string request_id = 4;
+  string first_execution_run_id = 5;
+  int32 reason = 6;
+}
+
+message RequestCancelWorkflowExecutionResponse {}
+
+message DeleteWorkflowExecutionRequest {
+  string namespace_id = 1;
+  WorkflowExecution execution = 2;
+}
+
+message DeleteWorkflowExecutionResponse {}
+
+message DescribeMutableStateRequest {
+  string namespace_id = 1;
+  WorkflowExecution execution = 2;
+}
+
+message DescribeMutableStateResponse {
+  string shard_id = 1;
+  string history_addr = 2;
+  bytes mutable_state = 3;
+  bytes database_mutable_state = 4;
+}
+
+message ReapplyEventsRequest {
+  string namespace_id = 1;
+  WorkflowExecution execution = 2;
+  repeated HistoryEvent events = 3;
+}
+
+message ReapplyEventsResponse {}
+
+message GetReplicationMessagesRequest {
+  repeated ShardReplicationInfo shards = 1;
+  string cluster_name = 2;
+}
+
+message GetReplicationMessagesResponse {
+  repeated ReplicationTaskList shard_messages = 1;
+}
+
+message GetDLQReplicationMessagesRequest {
+  repeated ReplicationTaskInfo task_infos = 1;
+}
+
+message GetDLQReplicationMessagesResponse {
+  repeated ReplicationTask tasks = 1;
+}
+
+message GetDLQMessagesRequest {
+  string cluster_name = 1;
+  int32 shard_id = 2;
+  int64 first_message_id = 3;
+  int32 max_message_count = 4;
+  bytes last_message_id = 5;
+}
+
+message GetDLQMessagesResponse {
+  repeated DLQMessage messages = 1;
+  bytes replication_tasks = 2;
+}
+
+message PurgeDLQMessagesRequest {
+  string cluster_name = 1;
+  int32 shard_id = 2;
+  int64 first_message_id = 3;
+  int64 last_message_id = 4;
+}
+
+message PurgeDLQMessagesResponse {}
+
+message MergeDLQMessagesRequest {
+  string cluster_name = 1;
+  int32 shard_id = 2;
+  int64 first_message_id = 3;
+  int64 last_message_id = 4;
+}
+
+message MergeDLQMessagesResponse {}
+
+message RefreshWorkflowTasksRequest {
+  string namespace_id = 1;
+  WorkflowExecution execution = 2;
+}
+
+message RefreshWorkflowTasksResponse {}
+
+message GenerateLastHistoryReplicationTasksRequest {
+  string namespace_id = 1;
+  WorkflowExecution execution = 2;
+}
+
+message GenerateLastHistoryReplicationTasksResponse {}
+
+message GetShardRequest {
+  int32 shard_id = 1;
+}
+
+message GetShardResponse {
+  ShardInfo shard = 1;
+}
+
+message CloseShardRequest {
+  int32 shard_id = 1;
+}
+
+message CloseShardResponse {}
+
+message ListHistoryTasksRequest {
+  int32 shard_id = 1;
+  int32 task_queue_type = 2;
+  TaskRange task_range = 3;
+  int32 batch_size = 4;
+  bytes next_page_token = 5;
+}
+
+message ListHistoryTasksResponse {
+  repeated InternalTask tasks = 1;
+  bytes next_page_token = 2;
+}
+
+message RemoveTaskRequest {
+  int32 shard_id = 1;
+  int32 category = 2;
+  int64 task_id = 3;
+  google.protobuf.Timestamp visibility_time = 4;
+}
+
+message RemoveTaskResponse {}
+
+message GetWorkflowExecutionRawHistoryV2Request {
+  string namespace_id = 1;
+  WorkflowExecution execution = 2;
+  int64 start_event_id = 3;
+  int64 end_event_id = 4;
+  bytes start_event_version = 5;
+  bytes end_event_version = 6;
+  int32 maximum_page_size = 7;
+  bytes next_page_token = 8;
+}
+
+message GetWorkflowExecutionRawHistoryV2Response {
+  repeated HistoryEvent history_events = 1;
+  bytes next_page_token = 2;
+}
+
+message GetWorkflowExecutionRawHistoryRequest {
+  string namespace_id = 1;
+  WorkflowExecution execution = 2;
+  int64 start_event_id = 3;
+  int64 end_event_id = 4;
+  int32 maximum_page_size = 5;
+  bytes next_page_token = 6;
+}
+
+message GetWorkflowExecutionRawHistoryResponse {
+  repeated HistoryEvent history_events = 1;
+  bytes next_page_token = 2;
+}
+
+message ListQueuedMessagesRequest {
+  int32 shard_id = 1;
+  int32 category = 2;
+  int32 page_size = 3;
+  bytes next_page_token = 4;
+}
+
+message ListQueuedMessagesResponse {
+  repeated QueuedMessage messages = 1;
+  bytes next_page_token = 2;
+}

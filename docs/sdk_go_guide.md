@@ -49,7 +49,7 @@ cd server/sdk-go
 go mod download
 
 # Or add to your project
-import velocity "github.com/velocity-workflow/sdk-go"
+import velocity "github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go"
 ```
 
 ### Prerequisites
@@ -64,7 +64,7 @@ import velocity "github.com/velocity-workflow/sdk-go"
 ## Connecting to the Server
 
 ```go
-import velocity "github.com/velocity-workflow/sdk-go"
+import velocity "github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go"
 
 // Default connection (localhost:5000)
 client, err := velocity.NewClient(velocity.ClientOptions{})
@@ -96,7 +96,7 @@ client, err := velocity.NewClient(velocity.ClientOptions{
 Workflows are functions with the signature `func(WorkflowContext, interface{}) (interface{}, error)`:
 
 ```go
-import velocity "github.com/velocity-workflow/sdk-go"
+import velocity "github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go"
 
 func GreetingWorkflow(ctx velocity.WorkflowContext, input interface{}) (interface{}, error) {
     args := input.(map[string]interface{})
@@ -244,7 +244,7 @@ err := client.Cancel(ctx, "order-12345")
 Workers poll for tasks and execute workflows/activities:
 
 ```go
-import velocity "github.com/velocity-workflow/sdk-go"
+import velocity "github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go"
 
 worker := velocity.NewWorker(velocity.WorkerOptions{
     TaskQueue: "orders",
@@ -503,7 +503,7 @@ import (
     "log"
     "time"
 
-    velocity "github.com/velocity-workflow/sdk-go"
+    velocity "github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go"
 )
 
 // ─── Activities ──────────────────────────────────────────────────────────────

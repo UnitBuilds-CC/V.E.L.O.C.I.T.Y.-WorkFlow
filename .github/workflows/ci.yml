@@ -29,6 +29,16 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - name: Check proto/migration drift (canonical sources vs engine crate copies)
+        # The engine crate ships its own copies of the protos and migration
+        # SQL for crates.io packaging (include_str!/build.rs may not reference
+        # files outside the crate). Fail CI if the canonical sources drift.
+        run: |
+          diff -r shared/proto/velocity/v1 shared/velocity-workflow-engine/proto/velocity/v1 \
+            || { echo "::error::shared/proto and velocity-workflow-engine/proto have drifted"; exit 1; }
+          diff -r infra/migrations shared/velocity-workflow-engine/migrations \
+            || { echo "::error::infra/migrations and velocity-workflow-engine/migrations have drifted"; exit 1; }
+
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:

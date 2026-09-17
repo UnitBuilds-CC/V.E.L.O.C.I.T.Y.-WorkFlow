@@ -7,7 +7,7 @@ package status
 import (
 	"fmt"
 
-	"github.com/velocity-workflow/sdk-go/api/grpc/codes"
+	"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/api/grpc/codes"
 )
 
 // Status represents a gRPC-compatible status with a code and message.

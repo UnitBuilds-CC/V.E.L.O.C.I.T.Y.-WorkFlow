@@ -1,17 +1,16 @@
 /**
- * gRPC Connection to Velocity server
+ * HTTP Connection to Velocity server
  */
-import * as grpc from '@grpc/grpc-js';
 export interface ConnectionOptions {
     address: string;
     tls?: boolean;
-    metadata?: grpc.Metadata;
+    headers?: Record<string, string>;
 }
 export declare class Connection {
-    private client;
-    private options;
+    private baseUrl;
+    private headers;
     constructor(options: ConnectionOptions);
-    private initializeClient;
+    private request;
     startWorkflow(params: {
         namespace: string;
         workflowId: string;
@@ -51,23 +50,25 @@ export declare class Connection {
         namespace: string;
         workflowId: string;
     }): Promise<any[]>;
-    pollWorkflowTaskQueue(params: {
+    listWorkflows(namespace: string): Promise<any[]>;
+    healthCheck(): Promise<boolean>;
+    pollWorkflowTaskQueue(_params: {
         namespace: string;
         taskQueue: string;
     }): Promise<any>;
-    pollActivityTaskQueue(params: {
+    pollActivityTaskQueue(_params: {
         namespace: string;
         taskQueue: string;
     }): Promise<any>;
-    respondWorkflowTaskCompleted(params: {
+    respondWorkflowTaskCompleted(_params: {
         taskToken: string;
         commands: any[];
     }): Promise<void>;
-    respondActivityTaskCompleted(params: {
+    respondActivityTaskCompleted(_params: {
         taskToken: string;
         result?: any;
     }): Promise<void>;
-    respondActivityTaskFailed(params: {
+    respondActivityTaskFailed(_params: {
         taskToken: string;
         failure: string;
     }): Promise<void>;

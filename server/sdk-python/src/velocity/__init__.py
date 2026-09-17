@@ -14,6 +14,7 @@ from velocity.types import (
     Schedule,
     BatchOperation,
 )
+from velocity.vctp import VctpClient
 from velocity.advanced import (
     UpdateOptions,
     UpdateResult,
@@ -27,7 +28,7 @@ from velocity.advanced import (
     Saga,
 )
 
-__version__ = "0.1.0"
+__version__ = "1.0.0"
 __all__ = [
     "Client",
     "ClientOptions",
@@ -45,6 +46,7 @@ __all__ = [
     "TaskQueue",
     "Schedule",
     "BatchOperation",
+    "VctpClient",
     "UpdateOptions",
     "UpdateResult",
     "ResetOptions",

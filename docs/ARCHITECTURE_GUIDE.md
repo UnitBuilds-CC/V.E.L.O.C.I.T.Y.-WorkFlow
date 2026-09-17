@@ -36,7 +36,7 @@ V.E.L.O.C.I.T.Y.:       [.slab File]   ──> [mmap Pointer Cast O(1)] ──�
 ```
 
 ### Key Performance Accomplishments:
-- **Resumption Latency**: **$0.42\text{ ns}$** ($0\text{ ms}$ replay lag) vs Temporal $43.03\text{ ms}$ ($102,184,608\times$ faster at 10,000 steps).
+- **Resumption Latency**: O(1) pointer cast vs Temporal O(N) event replay. End-to-end Docker benchmarks show **3.9×–74.3× throughput advantage** across 7 workloads (geometric mean ~17×) with full durability.
 - **Heap Allocations**: **0 Bytes** (Zero GC pressure) vs Megabytes of managed JSON trees.
 - **Process Crash Fuzzing**: **1,000 / 1,000 Hard Process Kills PASSED**.
 - **Transport Throughput**: **$7,800+\text{ MB/s}$** ($369\text{ Gbps}$ in-memory read) via VCTP zero-copy UDP transport.
@@ -265,23 +265,23 @@ dotnet run --project tools/temporal2velocity -- --hydrate 1001 25
 
 ## 9. Empirical Benchmark Verification & Scaling Matrices
 
-> **Note (September 2026):** Benchmarks are now executed via Rust `cargo test` and the `velocity-bench-server` crate. The BenchmarkDotNet results below were from the legacy .NET-first architecture and are retained for historical reference. Current production benchmarks use the Rust core engine.
+> **Note (September 2026):** Production benchmarks are run end-to-end in Docker containers with full durability (WAL fsync per step, PostgreSQL synchronous commit). Results below are from the comprehensive benchmark suite ([`comprehensive_bench.md`](../bench/bench-suite/bench_results/comprehensive_bench.md)), measured with 2 CPU / 2 GB RAM per container.
 
-### Head-to-Head Benchmark Matrix (Temporal Replay vs V.E.L.O.C.I.T.Y. Pointer Cast):
+### Head-to-Head: Velocity Server vs Temporal (Docker, Full Durability)
 
-| Method / Framework | Step Count ($N$) | Mean Latency | Median Latency | GC Gen 0 / 1k Ops | Allocated Memory | Speedup vs Temporal |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Traditional Temporal (Event Replay)** | **$10$** | **$32,187.08\text{ ns}$** ($32.18\text{ }\mu\text{s}$) | $30,512.15\text{ ns}$ | $0.4883$ | **$2,872\text{ B}$** | Baseline ($1\times$) |
-| **V.E.L.O.C.I.T.Y.-WorkFlow (Pointer Cast)** | **$10$** | **$0.0003\text{ ns}$** ($0.00\text{ ns}$) | $0.0000\text{ ns}$ | — | **$0\text{ B}$** | **$107,290,280\times$ Faster** |
-| | | | | | | |
-| **Traditional Temporal (Event Replay)** | **$100$** | **$490,314.05\text{ ns}$** ($490.31\text{ }\mu\text{s}$) | $482,422.85\text{ ns}$ | $6.3477$ | **$28,073\text{ B}$** ($28\text{ KB}$) | Baseline ($1\times$) |
-| **V.E.L.O.C.I.T.Y.-WorkFlow (Pointer Cast)** | **$100$** | **$0.6127\text{ ns}$** | $0.1411\text{ ns}$ | — | **$0\text{ B}$** | **$800,251\times$ Faster** |
-| | | | | | | |
-| **Traditional Temporal (Event Replay)** | **$1,000$** | **$2,904,897.88\text{ ns}$** ($2.90\text{ ms}$) | $2,907,216.41\text{ ns}$ | $66.4063$ | **$280,083\text{ B}$** ($280\text{ KB}$) | Baseline ($1\times$) |
-| **V.E.L.O.C.I.T.Y.-WorkFlow (Pointer Cast)** | **$1,000$** | **$0.6857\text{ ns}$** | $0.5073\text{ ns}$ | — | **$0\text{ B}$** | **$4,236,251\times$ Faster** |
-| | | | | | | |
-| **Traditional Temporal (Event Replay)** | **$10,000$** | **$43,029,938.55\text{ ns}$** ($43.03\text{ ms}$) | $40,981,054.55\text{ ns}$ | $636.3636$ | **$2,800,318\text{ B}$** ($2.8\text{ MB}$) | Baseline ($1\times$) |
-| **V.E.L.O.C.I.T.Y.-WorkFlow (Pointer Cast)** | **$10,000$** | **$0.4211\text{ ns}$** | $0.2869\text{ ns}$ | — | **$0\text{ B}$** | **$102,184,608\times$ Faster** |
+| Workload | Velocity (ops/s) | Temporal (ops/s) | Velocity p50 | Temporal p50 | Throughput Ratio |
+|:---------|------------------:|------------------:|-------------:|-------------:|------------------:|
+| simple_workflow | 59.7 | 1.9 | 16.0 ms | 304.3 ms | **31.6×** |
+| cold_start | 221.5 | 18.4 | 4.4 ms | 53.4 ms | **12.0×** |
+| echo | 230.3 | 16.7 | 4.1 ms | 53.5 ms | **13.8×** |
+| multi_step | 7.8 | 0.1 | 126.1 ms | 9,075.5 ms | **74.3×** |
+| signal_storm | 15.0 | 0.7 | 66.4 ms | 948.9 ms | **22.0×** |
+| durable_promise | 173.4 | 18.8 | 5.5 ms | 52.2 ms | **9.2×** |
+| concurrent | 62.6 | 16.2 | 15.6 ms | 57.9 ms | **3.9×** |
+
+**Geometric mean: ~17× throughput advantage.** Memory: Velocity ~15 MB vs Temporal ~330 MB (22× less). Storage: Velocity WAL 0.4 MB vs Temporal PostgreSQL 28.7 MB (72× less).
+
+> The legacy BenchmarkDotNet micro-benchmarks (which reported sub-nanosecond values for pointer-cast operations) have been retired. Those numbers reflected timer-resolution noise, not real performance. The Docker benchmarks above measure actual workflow execution end-to-end with synchronous persistence.
 
 ---
 

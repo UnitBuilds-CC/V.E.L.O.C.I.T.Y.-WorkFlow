@@ -3,6 +3,7 @@
  */
 import { ConnectionOptions } from './connection';
 import { WorkflowOptions, WorkflowResult, SignalOptions, QueryOptions } from './types';
+import { UpdateOptions, UpdateResult, ResetOptions, ScheduleClient, SearchAttributesClient, BatchOperationClient } from './advanced';
 export interface ClientOptions {
     connection?: ConnectionOptions;
     namespace?: string;
@@ -51,6 +52,26 @@ export declare class Client {
      * Close the client connection
      */
     close(): void;
+    /**
+     * Send an update to a running workflow
+     */
+    update(workflowId: string, options: UpdateOptions): Promise<UpdateResult>;
+    /**
+     * Reset a workflow to a specific event ID
+     */
+    reset(workflowId: string, options: ResetOptions): Promise<string>;
+    /**
+     * Get a ScheduleClient for schedule management
+     */
+    getScheduleClient(): ScheduleClient;
+    /**
+     * Get a SearchAttributesClient for search operations
+     */
+    getSearchAttributesClient(): SearchAttributesClient;
+    /**
+     * Get a BatchOperationClient for batch operations
+     */
+    getBatchOperationClient(): BatchOperationClient;
 }
 /**
  * Handle to an existing workflow execution

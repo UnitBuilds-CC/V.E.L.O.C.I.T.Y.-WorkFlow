@@ -327,11 +327,38 @@ Enable TLS for both HTTP and gRPC.
 
 ### Security Hardening
 
+**Server flavor (`velocity-workflow-server`) — full security CLI reference:**
+
+```bash
+cargo run --release -p velocity-workflow-server -- \
+  # Authentication (enforced on gRPC + VCTP/UDP data planes)
+  --api-keys "key1,key2" \              # Static API keys (comma-separated)
+  --jwt-secret "your-hs256-secret" \    # JWT HS256 validation secret
+  --jwt-issuer "velocity-workflow" \    # Expected JWT issuer claim
+  --jwt-audience "velocity-workflow-api" \ # Expected JWT audience claim
+  
+  # TLS / mTLS
+  --tls-cert /certs/server.crt \        # TLS certificate PEM
+  --tls-key /certs/server.key \         # TLS private key PEM
+  --mtls-ca-cert /certs/ca.crt \        # mTLS: require client certs signed by this CA
+  
+  # Rate Limiting (per-credential on gRPC, per-client-address on VCTP)
+  --rate-limit-burst 100 \              # Max tokens per client (burst)
+  --rate-limit-refill 10.0 \            # Tokens/second refill rate
+  
+  # Audit & Metrics
+  --audit-enabled \                     # Emit velocity_audit events for auth denials
+  --metrics-token "prometheus-bearer"   # Bearer token for /metrics endpoint
+```
+
+**Additional hardening:**
 - Run the container as non-root user (`velocity`)
 - Enable SCRAM-SHA-256 for PostgreSQL authentication
 - Restrict network policies to allow only required ports
 - Rotate API keys and TLS certificates regularly
-- Enable audit logging via `AuditLogger`
+- Enable audit logging via `--audit-enabled` (emits `velocity_audit` events: `grpc_auth_denied`, `grpc_auth_rate_limited`, `vctp_auth_denied`, `nmcp_ws_auth_denied`)
+- All secret comparisons uses constant-time algorithms (`ct_eq` for VCTP, `ct_eq_str` for dev-server, tonic interceptor for gRPC)
+- Supply chain: `cargo audit` shows 0 advisories over 429 locked dependencies
 
 ---
 

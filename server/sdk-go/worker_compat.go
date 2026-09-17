@@ -13,8 +13,8 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/velocity-workflow/sdk-go/contrib/sysinfo"
-	"github.com/velocity-workflow/sdk-go/autoapply"
+	"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/contrib/sysinfo"
+	"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/autoapply"
 	commonpb "go.temporal.io/api/common/v1"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"

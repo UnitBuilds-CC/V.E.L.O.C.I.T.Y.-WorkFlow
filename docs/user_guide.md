@@ -202,8 +202,8 @@ cargo run --release -p velocity-workflow-server -- \
 |----------|---------|---------|
 | **TypeScript** | `@velocity-workflow/sdk` | `npm install @velocity-workflow/sdk` |
 | **Python** | `velocity-workflow` | `pip install velocity-workflow` |
-| **Go** | `github.com/velocity-workflow/sdk-go` | `go get github.com/velocity-workflow/sdk-go` |
-| **Java** | `io.velocity:velocity-sdk-java` | Maven/Gradle dependency |
+| **Go** | `github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go` | `go get github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go` |
+| **Java** | `io.github.unitbuilds-cc:velocity-sdk-java` | Maven/Gradle dependency |
 | **Rust** | `velocity-sdk` | `cargo add velocity-sdk` |
 | **PHP** | `velocity/workflow-sdk` | `composer require velocity/workflow-sdk` |
 | **Ruby** | `velocity_sdk` | `gem install velocity_sdk` |
@@ -986,36 +986,194 @@ For the **Embedded** flavor (PostgreSQL-backed), durability is provided by Postg
 
 ## 18. Security Hardening
 
-### TLS
+VELOCITY's data-plane security covers every remote-reachable transport: gRPC, VCTP/UDP, NMCP WebSocket, and HTTP. All authentication uses constant-time comparisons to prevent timing side channels. Every denial emits a structured `velocity_audit` event when audit logging is enabled.
+
+### 18.1 Server Flavor — Full CLI Reference
+
+The production server flavor (`velocity-workflow-server`) supports comprehensive security configuration:
 
 ```bash
-# Enable TLS on the server
+cargo run --release -p velocity-workflow-server -- \
+  # ── Authentication ──────────────────────────────────────────────
+  --api-keys "key1,key2,key3" \              # Static API keys (comma-separated)
+  --jwt-secret "your-hs256-secret" \          # JWT HS256 validation secret
+  --jwt-issuer "velocity-workflow" \          # Expected JWT issuer claim
+  --jwt-audience "velocity-workflow-api" \    # Expected JWT audience claim
+  
+  # ── TLS / mTLS ─────────────────────────────────────────────────
+  --tls-cert /certs/server.crt \              # TLS certificate PEM
+  --tls-key /certs/server.key \               # TLS private key PEM
+  --mtls-ca-cert /certs/ca.crt \              # mTLS: require client certs signed by this CA
+  
+  # ── Rate Limiting ──────────────────────────────────────────────
+  --rate-limit-burst 100 \                    # Max tokens per client (burst)
+  --rate-limit-refill 10.0 \                  # Tokens/second refill rate
+  
+  # ── Audit & Metrics ────────────────────────────────────────────
+  --audit-enabled \                           # Emit velocity_audit events
+  --metrics-token "prometheus-bearer"         # Bearer token for /metrics endpoint
+```
+
+**When `--api-keys` or `--jwt-secret` is set, authentication is enforced on:**
+- **gRPC data plane** — every RPC requires API key or JWT
+- **VCTP/UDP data plane** — every non-health UDP request requires API key or JWT
+- **Health HTTP endpoint** — `/metrics` requires the bearer token or full auth
+
+### 18.2 gRPC Data Plane
+
+The gRPC endpoint enforces authentication via a tonic interceptor:
+
+```rust
+// Engine: grpc_auth.rs
+// - API key: constant-time comparison against configured keys
+// - JWT: HMAC-SHA256 signature validation (exp, iss, aud claims)
+// - Rate limiting: per-credential token bucket (AuthRateLimiter)
+//   - burst: max failed attempts before ResourceExhausted
+//   - refill: tokens/second recovery rate
+//   - opportunistic prune at 4096 keys (prevents map growth attacks)
+// - Audit: velocity_audit events for grpc_auth_denied, grpc_auth_rate_limited
+```
+
+**SDK authentication examples:**
+
+```bash
+# gRPC with API key
+grpcurl -H "x-api-key: YOUR_API_KEY" localhost:50051 ...
+
+# gRPC with JWT Bearer token
+grpcurl -H "authorization: Bearer eyJhbG..." localhost:50051 ...
+
+# gRPC with TLS
+grpcurl -insecure -H "x-api-key: YOUR_API_KEY" localhost:50052 ...
+```
+
+### 18.3 VCTP/UDP Data Plane
+
+The VCTP (Velocity Cluster Transport Protocol) data plane enforces authentication on every non-health UDP request:
+
+```rust
+// Engine: vctp_rpc.rs
+// - API key: constant-time comparison (ct_eq)
+// - JWT: HMAC-SHA256 signature validation with base64url encoding
+// - Rate limiting: per-client-address token bucket
+// - Audit: velocity_audit events for vctp_auth_denied
+// - Health check: always allowed (no auth required)
+```
+
+VCTP requests carry credentials in the request payload:
+```json
+{
+  "method": 1,
+  "api_key": "YOUR_API_KEY",
+  "auth_token": "eyJhbG...",
+  ...
+}
+```
+
+### 18.4 NMCP WebSocket (Binary/Embedded Flavors)
+
+The binary and embedded flavors expose an NMCP WebSocket endpoint for remote clients:
+
+```rust
+// Protocol: velocity-nmcp-protocol/src/ws.rs
+// - Handshake auth via AuthCallback
+// - API key: constant-time comparison
+// - Rejection: 401 Unauthorized
+// - Audit: velocity_audit events for nmcp_ws_auth_denied
+```
+
+**Client connection with authentication:**
+```rust
+// Rust SDK
+let client = NmcpClient::connect_with_auth(
+    "ws://localhost:8233",
+    "YOUR_API_KEY"
+).await?;
+```
+
+### 18.5 Dev Server — Full-Route Auth Gate
+
+The dev server (`velocity-dev-server`) enforces bearer token authentication on **all routes except `/health`** when `--auth-token` is configured:
+
+```bash
+cargo run --release -p velocity-dev-server -- \
+  --auth-token "your-bearer-token" \
+  --tls-cert /certs/server.crt \
+  --tls-key /certs/server.key
+```
+
+**Gated routes:** `/`, `/workflows/*`, `/schedules`, `/task-queues`, `/batch-operations`, `/search`, `/api/*`
+**Open routes:** `/health` (K8s probe compatibility)
+
+Token comparison uses constant-time equality (`ct_eq_str`) to prevent timing side channels.
+
+### 18.6 TLS / mTLS
+
+Enable TLS on all transports for encryption in transit:
+
+```bash
+# Server flavor: gRPC + VCTP (VCTP uses UDP, TLS not applicable; gRPC uses TLS)
+cargo run --release -p velocity-workflow-server -- \
+  --tls-cert /certs/server.crt \
+  --tls-key /certs/server.key \
+  --mtls-ca-cert /certs/ca.crt   # Optional: require client certs
+
+# Dev server: HTTP + TLS
 cargo run --release -p velocity-dev-server -- \
   --tls-cert /certs/server.crt \
   --tls-key /certs/server.key
 ```
 
-### Authentication
-
-VELOCITY supports API key and JWT authentication:
-
-```bash
-# API Key
-grpcurl -H "authorization: Bearer YOUR_API_KEY" localhost:7234 ...
-
-# JWT Token
-grpcurl -H "authorization: Bearer eyJhbG..." localhost:7234 ...
+**SDK TLS connection:**
+```rust
+// Rust SDK: connect with CA pinning
+let client = GrpcClient::connect_tls(
+    "https://localhost:50052",
+    Some(ca_cert_pem),  // Pin to specific CA
+).await?;
 ```
 
-### Encryption at Rest
+### 18.7 Audit Logging
+
+Enable structured audit events for security monitoring:
+
+```bash
+cargo run --release -p velocity-workflow-server -- \
+  --audit-enabled \
+  --api-keys "key1,key2"
+```
+
+**Emitted events (target: `velocity_audit`):**
+- `grpc_auth_denied` — gRPC authentication failure
+- `grpc_auth_rate_limited` — gRPC brute-force throttling
+- `vctp_auth_denied` — VCTP/UDP authentication failure
+- `nmcp_ws_auth_denied` — NMCP WebSocket authentication failure
+
+### 18.8 Encryption at Rest
 
 The engine uses AES-256-GCM with automatic key rotation for workflow state at rest. Key rotation is seamless — old keys are retained for decrypting existing data while new data uses the fresh key.
 
-### Request Validation
+### 18.9 Request Validation
 
 - **Content-Type enforcement**: POST/PUT/PATCH to `/api/` requires `application/json` (returns 415 on mismatch)
 - **Body size limit**: 10 MB max request body with Content-Length fast-path rejection
 - **Request correlation**: X-Request-Id header propagation for tracing
+- **Security headers**: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Cache-Control: no-store` on .NET admin UI
+
+### 18.10 Security Checklist
+
+Before production deployment, verify:
+
+- [ ] API keys or JWT secret configured (`--api-keys` or `--jwt-secret`)
+- [ ] TLS enabled (`--tls-cert` + `--tls-key`)
+- [ ] mTLS enabled for zero-trust networks (`--mtls-ca-cert`)
+- [ ] Rate limiting configured (`--rate-limit-burst` + `--rate-limit-refill`)
+- [ ] Audit logging enabled (`--audit-enabled`)
+- [ ] Metrics endpoint authenticated (`--metrics-token` or full auth)
+- [ ] Secrets stored in Kubernetes Secrets (not env vars in manifests)
+- [ ] Network policies restrict pod-to-pod traffic
+- [ ] Security headers verified on HTTP responses
+- [ ] `cargo audit` shows 0 advisories
 
 ---
 

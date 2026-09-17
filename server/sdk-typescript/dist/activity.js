@@ -24,6 +24,12 @@ class Activity {
     static has(name) {
         return Activity.activities.has(name);
     }
+    /**
+     * Clear all registered activities (for testing)
+     */
+    static clear() {
+        Activity.activities.clear();
+    }
 }
 exports.Activity = Activity;
 Activity.activities = new Map();

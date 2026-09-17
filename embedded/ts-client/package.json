@@ -4,6 +4,15 @@
   "description": "Velocity Embedded — DBOS-compatible durable execution SDK for TypeScript",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow.git",
+    "directory": "embedded/ts-client"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "scripts": {
     "build": "tsc",
     "test": "jest",
@@ -27,5 +36,6 @@
   },
   "engines": {
     "node": ">=18.0.0"
-  }
+  },
+  "files": ["dist/**/*"]
 }

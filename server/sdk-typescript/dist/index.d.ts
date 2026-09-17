@@ -10,3 +10,4 @@ export { Workflow, WorkflowContext, defineWorkflow } from './workflow';
 export { Activity, defineActivity } from './activity';
 export { Connection, ConnectionOptions } from './connection';
 export * from './types';
+export { UpdateOptions, UpdateResult, ResetOptions, ContinueAsNewError, ScheduleClient, ScheduleOptions, ScheduleDescription, SearchAttributesClient, BatchOperationClient, BatchOperationOptions, BatchOperationDescription, Saga, SagaStep, } from './advanced';

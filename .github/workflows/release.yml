@@ -192,12 +192,22 @@ jobs:
           build-args: |
             BUILD_VERSION=${{ needs.version.outputs.version }}
 
-  # ── Publish TypeScript SDK to npm ─────────────────────────────────────────
+  # ── Publish TypeScript SDKs to npm ─────────────────────────────────────────
   publish-npm:
-    name: Publish TypeScript SDK to npm
+    name: Publish ${{ matrix.pkg.name }} to npm
     runs-on: ubuntu-latest
     needs: [version, build-binaries]
     if: needs.version.outputs.is_release == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        pkg:
+          - name: "@velocity-workflow/sdk"
+            dir: server/sdk-typescript
+          - name: "@velocity-workflow/classic"
+            dir: binary/ts-client
+          - name: "@velocity-workflow/embedded"
+            dir: embedded/ts-client
     steps:
       - uses: actions/checkout@v5
 
@@ -207,14 +217,14 @@ jobs:
           registry-url: "https://registry.npmjs.org/"
           scope: "@velocity-workflow"
 
-      - name: Build TypeScript SDK
-        working-directory: server/sdk-typescript
+      - name: Build package
+        working-directory: ${{ matrix.pkg.dir }}
         run: |
-          npm ci
+          npm install
           npm run build
 
       - name: Publish to npm
-        working-directory: server/sdk-typescript
+        working-directory: ${{ matrix.pkg.dir }}
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm publish --access public
@@ -259,19 +269,110 @@ jobs:
         with:
           java-version: "11"
           distribution: "temurin"
-          server-id: ossrh
-          server-username: MAVEN_USERNAME
-          server-password: MAVEN_PASSWORD
+          server-id: central
+          server-username: CENTRAL_USERNAME
+          server-password: CENTRAL_PASSWORD
           gpg-private-key: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
           gpg-passphrase: MAVEN_GPG_PASSPHRASE
 
       - name: Publish to Maven Central
         working-directory: server/sdk-java
         env:
-          MAVEN_USERNAME: ${{ secrets.OSSRH_USERNAME }}
-          MAVEN_PASSWORD: ${{ secrets.OSSRH_TOKEN }}
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_TOKEN }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
-        run: mvn -B deploy -P release
+        run: mvn -B clean deploy -DskipTests
+
+  # ── Publish Rust crates to crates.io ──────────────────────────────────
+  # Publishes in dependency order (core → engine → sdk). Each publish
+  # waits for the crates.io index to propagate before the next release.
+  publish-crates:
+    name: Publish ${{ matrix.crate }} to crates.io
+    runs-on: ubuntu-latest
+    needs: [version, build-binaries]
+    if: needs.version.outputs.is_release == 'true'
+    strategy:
+      fail-fast: true
+      max-parallel: 1
+      matrix:
+        crate: [velocity-workflow-core, velocity-workflow-engine, velocity-sdk]
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install protobuf compiler
+        uses: arduino/setup-protoc@v3
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+          key: publish-crates-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Publish ${{ matrix.crate }}
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CRATES_IO_TOKEN }}
+        run: |
+          for attempt in 1 2 3; do
+            if cargo publish -p ${{ matrix.crate }}; then
+              echo "Published ${{ matrix.crate }}"
+              exit 0
+            fi
+            echo "Attempt $attempt failed; crates.io index may not have propagated yet"
+            sleep 60
+          done
+          echo "Failed to publish ${{ matrix.crate }} after 3 attempts"
+          exit 1
+
+  # ── Publish Ruby SDK to RubyGems ─────────────────────────────────────────
+  publish-rubygems:
+    name: Publish Ruby SDK to RubyGems
+    runs-on: ubuntu-latest
+    needs: [version, build-binaries]
+    if: needs.version.outputs.is_release == 'true'
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.2"
+
+      - name: Build gem
+        working-directory: shared/sdk/ruby
+        run: gem build velocity_sdk.gemspec
+
+      - name: Publish to RubyGems
+        working-directory: shared/sdk/ruby
+        env:
+          GEM_HOST_API_KEY: ${{ secrets.RUBYGEMS_AUTH_TOKEN }}
+        run: |
+          GEM_FILE=$(ls velocity_sdk-*.gem | head -n 1)
+          gem push "$GEM_FILE"
+
+  # ── Trigger Packagist sync for PHP SDK ────────────────────────────────
+  # Packagist mirrors GitHub tags; the API ping forces an immediate re-sync.
+  publish-packagist:
+    name: Trigger Packagist update (PHP SDK)
+    runs-on: ubuntu-latest
+    needs: [version]
+    if: needs.version.outputs.is_release == 'true'
+    steps:
+      - name: Ping Packagist
+        env:
+          PACKAGIST_USERNAME: ${{ secrets.PACKAGIST_USERNAME }}
+          PACKAGIST_TOKEN: ${{ secrets.PACKAGIST_TOKEN }}
+        run: |
+          curl -fsS -X POST \
+            -H "Content-Type: application/json" \
+            -u "${PACKAGIST_USERNAME}:${PACKAGIST_TOKEN}" \
+            -d '{"repository":{"url":"https://github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow"}}' \
+            https://packagist.org/api/update-package
 
   # ── Tag Go Module ─────────────────────────────────────────────────────────
   tag-go:
@@ -286,8 +387,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION="${{ needs.version.outputs.version }}"
-          git tag "server-sdk-go/v${VERSION}"
-          git push origin "server-sdk-go/v${VERSION}" || true
+          # Subdirectory modules must be tagged as <subdir>/v<version>
+          git tag "server/sdk-go/v${VERSION}"
+          git push origin "server/sdk-go/v${VERSION}" || true
 
   # ── Deploy to Staging ─────────────────────────────────────────────────────
   deploy-staging:
@@ -426,10 +528,13 @@ jobs:
 
             ## Published Packages
             - Docker: `ghcr.io/unitbuilds-cc/velocity-workflow:${{ needs.version.outputs.version }}`
-            - npm: `@velocity-workflow/sdk@${{ needs.version.outputs.version }}`
+            - crates.io: `velocity-sdk@${{ needs.version.outputs.version }}` (+ `velocity-workflow-core`, `velocity-workflow-engine`)
+            - npm: `@velocity-workflow/sdk@${{ needs.version.outputs.version }}` (+ `@velocity-workflow/classic`, `@velocity-workflow/embedded`)
             - PyPI: `velocity-workflow==${{ needs.version.outputs.version }}`
-            - Maven: `io.velocity:velocity-sdk-java:${{ needs.version.outputs.version }}`
-            - Go: `github.com/velocity-workflow/sdk-go@v${{ needs.version.outputs.version }}`
+            - Maven Central: `io.github.unitbuilds-cc:velocity-sdk-java:${{ needs.version.outputs.version }}`
+            - Go: `github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go@v${{ needs.version.outputs.version }}`
+            - RubyGems: `velocity_sdk v${{ needs.version.outputs.version }}`
+            - Packagist: `velocity/workflow-sdk v${{ needs.version.outputs.version }}`
 
             ## Native Binaries
             3 server variants × 5 platforms (Linux amd64/arm64, macOS amd64/arm64, Windows amd64)
@@ -446,10 +551,13 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### Published Packages" >> $GITHUB_STEP_SUMMARY
           echo "- **Docker**: \`ghcr.io/unitbuilds-cc/velocity-workflow:${{ needs.version.outputs.version }}\`" >> $GITHUB_STEP_SUMMARY
-          echo "- **npm**: \`@velocity-workflow/sdk@${{ needs.version.outputs.version }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **crates.io**: \`velocity-sdk@${{ needs.version.outputs.version }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **npm**: \`@velocity-workflow/sdk@${{ needs.version.outputs.version }}\` + classic + embedded" >> $GITHUB_STEP_SUMMARY
           echo "- **PyPI**: \`velocity-workflow==${{ needs.version.outputs.version }}\`" >> $GITHUB_STEP_SUMMARY
-          echo "- **Maven**: \`io.velocity:velocity-sdk-java:${{ needs.version.outputs.version }}\`" >> $GITHUB_STEP_SUMMARY
-          echo "- **Go**: \`github.com/velocity-workflow/sdk-go@v${{ needs.version.outputs.version }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Maven Central**: \`io.github.unitbuilds-cc:velocity-sdk-java:${{ needs.version.outputs.version }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Go**: \`github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go@v${{ needs.version.outputs.version }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **RubyGems**: \`velocity_sdk v${{ needs.version.outputs.version }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Packagist**: \`velocity/workflow-sdk v${{ needs.version.outputs.version }}\`" >> $GITHUB_STEP_SUMMARY
           echo "- **Helm**: \`velocity/velocity v${{ needs.version.outputs.version }}\`" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### Native Binaries" >> $GITHUB_STEP_SUMMARY

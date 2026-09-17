@@ -664,6 +664,60 @@ spec:
 
 ---
 
+## Data-Plane Security — Full Reference
+
+Every remote-reachable transport enforces authentication with constant-time comparisons. This section covers the server flavor (`velocity-workflow-server`) which exposes gRPC, VCTP/UDP, and health HTTP endpoints.
+
+### Server Flavor Security Configuration
+
+```bash
+cargo run --release -p velocity-workflow-server -- \
+  # Authentication (enforced on gRPC + VCTP/UDP data planes)
+  --api-keys "key1,key2" \              # Static API keys (comma-separated)
+  --jwt-secret "your-hs256-secret" \    # JWT HS256 validation secret
+  --jwt-issuer "velocity-workflow" \    # Expected JWT issuer claim
+  --jwt-audience "velocity-workflow-api" \ # Expected JWT audience claim
+  
+  # TLS / mTLS
+  --tls-cert /certs/server.crt \        # TLS certificate PEM
+  --tls-key /certs/server.key \         # TLS private key PEM
+  --mtls-ca-cert /certs/ca.crt \        # mTLS: require client certs signed by this CA
+  
+  # Rate Limiting
+  --rate-limit-burst 100 \              # Max tokens per client (burst)
+  --rate-limit-refill 10.0 \            # Tokens/second refill rate
+  
+  # Audit & Metrics
+  --audit-enabled \                     # Emit velocity_audit events
+  --metrics-token "prometheus-bearer"   # Bearer token for /metrics endpoint
+```
+
+### Transport Security Matrix
+
+| Transport | Auth | Rate Limiting | Audit Events |
+|:----------|:-----|:--------------|:-------------|
+| **gRPC** | API keys + JWT HS256 | Per-credential token bucket | `grpc_auth_denied`, `grpc_auth_rate_limited` |
+| **VCTP/UDP** | API keys + JWT HS256 | Per-client-address token bucket | `vctp_auth_denied` |
+| **NMCP WebSocket** (binary/embedded) | API keys | — | `nmcp_ws_auth_denied` |
+| **Health HTTP** | `/metrics` authenticated | Rate-limited | Audit events when enabled |
+
+### Audit Events
+
+When `--audit-enabled` is set, the server emits structured events on the `velocity_audit` target:
+
+- `grpc_auth_denied` — gRPC authentication failure (method, client identity)
+- `grpc_auth_rate_limited` — gRPC brute-force throttling (credential key)
+- `vctp_auth_denied` — VCTP/UDP authentication failure (method, client address)
+- `nmcp_ws_auth_denied` — NMCP WebSocket handshake rejection (remote URI)
+
+Credentials are truncated to 20 characters in audit events to prevent secret leakage.
+
+### SDK Authentication
+
+See [SDK Guide](sdk_guide.md#authentication) for language-specific examples.
+
+---
+
 ## Operational Verification — September 2026
 
 ### Docker Image Verification

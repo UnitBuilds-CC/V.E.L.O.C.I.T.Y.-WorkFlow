@@ -4,7 +4,7 @@ package converter
 import (
 	"encoding/json"
 
-	common "github.com/velocity-workflow/sdk-go/api/common/v1"
+	common "github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/api/common/v1"
 )
 
 // Payload represents a serialized data payload.

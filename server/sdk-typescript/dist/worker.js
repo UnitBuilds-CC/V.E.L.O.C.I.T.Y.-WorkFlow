@@ -212,6 +212,56 @@ class Worker {
     getTaskQueue() {
         return this.taskQueue;
     }
+    // ─── Local Execution (for testing or embedded mode) ───────────────────────
+    /**
+     * Execute a workflow locally without polling.
+     */
+    async executeWorkflow(workflowId, workflowType, input) {
+        const workflowFn = workflow_1.Workflow.get(workflowType);
+        if (!workflowFn) {
+            throw new Error(`Workflow "${workflowType}" not registered`);
+        }
+        const ctx = {
+            workflowId,
+            runId: `run-${workflowId}-${Date.now()}`,
+            taskQueue: this.taskQueue,
+            _worker: this,
+        };
+        // Set the context for WorkflowHelpers
+        const prevCtx = workflow_1.WorkflowHelpers.getCurrentContext();
+        workflow_1.WorkflowHelpers.setCurrentContext(ctx);
+        try {
+            return await workflowFn(ctx, input);
+        }
+        finally {
+            workflow_1.WorkflowHelpers.setCurrentContext(prevCtx);
+        }
+    }
+    /**
+     * Execute an activity locally (called by WorkflowHelpers.executeActivity).
+     */
+    async executeActivityLocal(activityType, input) {
+        const activityFn = activity_1.Activity.get(activityType);
+        if (!activityFn) {
+            throw new Error(`Activity "${activityType}" not registered`);
+        }
+        const actCtx = {
+            taskToken: `local-${Date.now()}`,
+            workflowExecution: { workflowId: '', runId: '' },
+            activityId: `act-${Date.now()}`,
+            activityType,
+            scheduledTime: Date.now(),
+            startedTime: Date.now(),
+            attempt: 1,
+        };
+        return activityFn(actCtx, input);
+    }
+    /**
+     * Execute a child workflow locally (called by WorkflowHelpers.executeChildWorkflow).
+     */
+    async executeChildWorkflowLocal(workflowType, workflowId, input) {
+        return this.executeWorkflow(workflowId, workflowType, input);
+    }
 }
 exports.Worker = Worker;
 //# sourceMappingURL=worker.js.map

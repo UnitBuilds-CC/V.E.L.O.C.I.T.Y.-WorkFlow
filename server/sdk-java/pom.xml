@@ -4,14 +4,14 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>io.velocity</groupId>
+    <groupId>io.github.unitbuilds-cc</groupId>
     <artifactId>velocity-sdk-java</artifactId>
     <version>1.0.0</version>
     <packaging>jar</packaging>
 
     <name>V.E.L.O.C.I.T.Y.-WorkFlow Java SDK</name>
     <description>Java SDK for V.E.L.O.C.I.T.Y.-WorkFlow - a hardware-native zero-allocation durable execution engine</description>
-    <url>https://github.com/velocity-workflow/velocity</url>
+    <url>https://github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow</url>
 
     <licenses>
         <license>
@@ -24,27 +24,16 @@
         <developer>
             <name>Velocity Team</name>
             <organization>Velocity Workflow</organization>
-            <organizationUrl>https://github.com/velocity-workflow</organizationUrl>
+            <organizationUrl>https://github.com/UnitBuilds-CC</organizationUrl>
         </developer>
     </developers>
 
     <scm>
-        <connection>scm:git:git://github.com/velocity-workflow/velocity.git</connection>
-        <developerConnection>scm:git:ssh://github.com/velocity-workflow/velocity.git</developerConnection>
-        <url>https://github.com/velocity-workflow/velocity</url>
+        <connection>scm:git:git://github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow.git</connection>
+        <developerConnection>scm:git:ssh://github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow.git</developerConnection>
+        <url>https://github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow</url>
         <tag>v1.0.0</tag>
     </scm>
-
-    <distributionManagement>
-        <snapshotRepository>
-            <id>ossrh</id>
-            <url>https://s01.oss.sonatype.org/content/repositories/snapshots</url>
-        </snapshotRepository>
-        <repository>
-            <id>ossrh</id>
-            <url>https://s01.oss.sonatype.org/service/local/staging/deploy/maven2/</url>
-        </repository>
-    </distributionManagement>
 
     <properties>
         <maven.compiler.source>11</maven.compiler.source>
@@ -122,14 +111,26 @@
                 </executions>
             </plugin>
             <plugin>
-                <groupId>org.sonatype.plugins</groupId>
-                <artifactId>nexus-staging-maven-plugin</artifactId>
-                <version>1.6.13</version>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-gpg-plugin</artifactId>
+                <version>3.2.4</version>
+                <executions>
+                    <execution>
+                        <id>sign-artifacts</id>
+                        <phase>verify</phase>
+                        <goals><goal>sign</goal></goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.sonatype.central</groupId>
+                <artifactId>central-publishing-maven-plugin</artifactId>
+                <version>0.7.0</version>
                 <extensions>true</extensions>
                 <configuration>
-                    <serverId>ossrh</serverId>
-                    <nexusUrl>https://s01.oss.sonatype.org/</nexusUrl>
-                    <autoReleaseAfterClose>true</autoReleaseAfterClose>
+                    <publishingServerId>central</publishingServerId>
+                    <autoPublish>true</autoPublish>
+                    <waitUntil>published</waitUntil>
                 </configuration>
             </plugin>
         </plugins>

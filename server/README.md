@@ -32,7 +32,7 @@ docker compose up velocity-server postgres prometheus grafana
 | Language | Directory | Package |
 |----------|-----------|---------|
 | Go | `sdk-go/` | `github.com/velocity-workflow/sdk-go` |
-| Java | `sdk-java/` | `io.velocity:velocity-sdk-java` |
+| Java | `sdk-java/` | `io.github.unitbuilds-cc:velocity-sdk-java` |
 | Python | `sdk-python/` | `velocity-workflow` (PyPI) |
 | TypeScript | `sdk-typescript/` | `@velocity-workflow/sdk` (npm) |
 | .NET | `net/` | NuGet |

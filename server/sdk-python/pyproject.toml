@@ -25,16 +25,16 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
 ]
 
-[project.urls]
-Homepage = "https://github.com/velocity-workflow/velocity"
-Repository = "https://github.com/velocity-workflow/velocity"
-Documentation = "https://github.com/velocity-workflow/velocity/tree/main/docs"
-
 dependencies = [
     "grpcio>=1.50.0",
     "grpcio-tools>=1.50.0",
     "protobuf>=4.21.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow"
+Repository = "https://github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow"
+Documentation = "https://github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/tree/main/docs"
 
 [project.optional-dependencies]
 dev = [

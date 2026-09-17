@@ -37,7 +37,7 @@ mvn clean install
 # Or use as a dependency in your project
 # Add to pom.xml:
 # <dependency>
-#   <groupId>io.velocity</groupId>
+#   <groupId>io.github.unitbuilds-cc</groupId>
 #   <artifactId>velocity-sdk-java</artifactId>
 #   <version>1.0.0</version>
 # </dependency>

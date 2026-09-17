@@ -101,3 +101,48 @@ Following the September 2026 production hardening pass, all critical findings ha
 - **Compose**: Passwords use `${VAR:?error}` required-variable syntax
 - **CI**: Trivy scan exit-code set to 1 (fails CI on HIGH/CRITICAL)
 - **Tests**: 2,165+ engine lib tests + 12 chaos tests all passing
+
+---
+
+## September 2026 Addendum — Data-Plane Hardening (Adversarial Audit Cycle)
+
+Three adversarial audit passes challenged the "fully hardened" claim and found real holes. All have been closed and verified:
+
+### Finding 8: gRPC Data Plane Open — FIXED
+- **Severity**: Critical
+- **Finding**: The gRPC data plane had no auth interceptor, no TLS, and CLI auth flags reached only the HTTP health endpoint.
+- **Fix**: `grpc_auth.rs` — tonic interceptor enforcing API keys + JWT HS256 (constant-time compare, exp/iss/aud); `run_server_with_security` adds TLS/mTLS; `AuthRateLimiter` throttles failed auth per credential (token bucket, `ResourceExhausted` when drained).
+- **Files**: `shared/velocity-workflow-engine/src/grpc_auth.rs`, `server/server/velocity-workflow-server/src/main.rs`
+- **Tests**: 15 grpc_auth unit tests + `grpc_e2e_brute_force_is_rate_limited`
+
+### Finding 9: VCTP/UDP Data Plane Completely Open — FIXED
+- **Severity**: Critical
+- **Finding**: Server flavor's `main.rs` used `VctpRpcServer::new()` (no-security constructor). All 15 VCTP dispatch arms (start/signal/terminate workflow…) were reachable over UDP with zero credentials even with `--api-keys` set. API keys compared with `==` (timing side channel).
+- **Fix**: `main.rs` now builds `VctpSecurityConfig` from CLI credential/rate-limit flags and calls `VctpRpcServer::with_security`; `ct_eq` constant-time comparison for API keys and JWT signatures; `vctp_auth_denied` velocity_audit event on every rejection.
+- **Files**: `shared/velocity-workflow-engine/src/vctp_rpc.rs`, `server/server/velocity-workflow-server/src/main.rs`
+- **Tests**: `test_vctp_security_enforced_on_request_path` — proves rejection/acceptance on the live request path; 46/46 vctp_rpc tests pass
+
+### Finding 10: Dev-Server UI Routes Leak Workflow Data — FIXED
+- **Severity**: Medium
+- **Finding**: Dev-server's bearer-token gate covered only `/api/`. Dashboard UI, `/workflows/*`, `/schedules`, `/task-queues`, `/batch-operations`, and `/search` rendered live engine data without any token.
+- **Fix**: `auth_denied()` now requires the bearer on every route except `/health` when `--auth-token` is configured; `ct_eq_str` constant-time bearer comparison.
+- **Files**: `binary/dev-server/src/main.rs`
+- **Tests**: `test_auth_gate_covers_ui_and_api_routes`, `test_ct_eq_str`; 40/40 dev-server tests pass
+
+### Finding 11: NMCP WebSocket Auth Denials Silent — FIXED
+- **Severity**: Low
+- **Finding**: NMCP WebSocket handshake rejections were silent — no audit trail.
+- **Fix**: `tracing::warn!(target: "velocity_audit", event = "nmcp_ws_auth_denied", ...)` on every rejection.
+- **Files**: `shared/velocity-nmcp-protocol/src/ws.rs`
+
+### Current Verification State
+
+| Check | Result |
+|:------|:-------|
+| Full workspace | 61 suites, 3,014 passed, 0 failed |
+| VCTP enforcement | 46/46 passed |
+| SDK gRPC e2e | 10/10 passed |
+| Dev-server | 40/40 passed |
+| Python SDK | 81/81 passed |
+| Supply chain | `cargo audit`: 0 advisories over 429 deps |
+| All four server binaries | Compile clean |

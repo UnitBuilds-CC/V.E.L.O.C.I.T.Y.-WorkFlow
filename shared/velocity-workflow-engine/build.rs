@@ -3,15 +3,17 @@
 //! This script is only active when the `grpc` feature is enabled.
 //! It compiles the proto files in `proto/velocity/v1/` into Rust types
 //! and gRPC service stubs.
+//!
+//! The proto files live inside this crate (not `../proto`) so that the
+//! crate can be packaged and published to crates.io — packaged crates
+//! may not reference files outside their own directory. The canonical
+//! source remains `shared/proto/velocity/v1/`; CI keeps the two in sync.
 
 #[cfg(feature = "grpc")]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     use std::path::PathBuf;
 
-    let proto_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .expect("velocity-workflow-engine should be inside VELOCITY-WorkFlow")
-        .join("proto");
+    let proto_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("proto");
 
     let protos = &[
         "velocity/v1/common.proto",

@@ -251,9 +251,9 @@ Offset  Size  Field              Description
 |----------|-------|
 | Header size | 128 bytes (fixed) |
 | Max steps per slab | 256 (Bitmask256) |
-| Allocation latency | 0.0157 ns (pointer cast, micro-benchmark — not end-to-end) |
+| State resumption | O(1) pointer cast — below timer resolution in micro-benchmarks |
 | GC pressure | Zero (stack + bump arenas) |
-| Access latency | 0.12 ns (direct pointer lookup) |
+| Access pattern | Direct pointer lookup (no deserialization, no replay) |
 
 ---
 
@@ -490,7 +490,7 @@ EncryptionState {
 | NDA document proof | 473 ns |
 | VCTP packet header | 13.86 ns |
 | Bump arena allocation | 11.64 ns |
-| O(1) pointer resumption | 0.0157 ns |
+| O(1) pointer resumption | Below timer resolution (< 1 ns) |
 
 ### Throughput
 

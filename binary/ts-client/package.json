@@ -1,9 +1,18 @@
 {
   "name": "@velocity-workflow/classic",
   "version": "1.0.0",
-  "description": "Velocity Binary — Restate-compatible durable workflow SDK for TypeScript"
+  "description": "Velocity Binary — Restate-compatible durable workflow SDK for TypeScript",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow",
+    "directory": "binary/ts-client"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "scripts": {
     "build": "tsc",
     "test": "jest"
@@ -18,5 +27,6 @@
     "ts-jest": "^29.1.2",
     "typescript": "^5.3.3"
   },
-  "engines": { "node": ">=18.0.0" }
+  "engines": { "node": ">=18.0.0" },
+  "files": ["dist/**/*"]
 }

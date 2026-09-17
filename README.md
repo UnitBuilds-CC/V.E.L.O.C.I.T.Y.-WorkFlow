@@ -110,7 +110,14 @@ docker run -p 5000:5000 -p 50051:50051 -p 50052:50052 velocity-server:latest
 
 **Helm (Kubernetes):**
 ```bash
-# Deploy to any K8s cluster (tested with kind, Docker Desktop, GKE)
+# From the published chart repository (recommended)
+helm repo add velocity https://unitbuilds-cc.github.io/V.E.L.O.C.I.T.Y.-WorkFlow
+helm repo update
+helm install velocity velocity/velocity \
+    --set postgresql.auth.password=<your-password> \
+    --namespace velocity-system --create-namespace
+
+# Or from a local checkout
 helm install velocity infra/deploy/helm/velocity/ \
     --set postgresql.auth.password=<your-password> \
     --namespace velocity-system --create-namespace
@@ -129,7 +136,7 @@ pip install velocity-workflow
 **Maven (Java SDK):**
 ```xml
 <dependency>
-  <groupId>io.velocity</groupId>
+  <groupId>io.github.unitbuilds-cc</groupId>
   <artifactId>velocity-sdk-java</artifactId>
   <version>1.0.0</version>
 </dependency>
@@ -137,7 +144,7 @@ pip install velocity-workflow
 
 **Go:**
 ```bash
-go get github.com/velocity-workflow/sdk-go@v1.0.0
+go get github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go@v1.0.0
 ```
 
 **Cargo (Rust):**
@@ -177,7 +184,7 @@ result = handle.result()
 
 **Go:**
 ```go
-import velocity "github.com/velocity-workflow/sdk-go"
+import velocity "github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go"
 
 client, _ := velocity.NewClient(velocity.ClientOptions{HostPort: "localhost:7234"})
 result, err := client.Execute(ctx, velocity.WorkflowOptions{
@@ -196,8 +203,8 @@ Seven language SDKs connect to the Velocity server over gRPC. Each SDK provides 
 |----------|---------|---------|-----------------|
 | **TypeScript** | `@velocity-workflow/sdk` | `npm install @velocity-workflow/sdk` | Node 18+ |
 | **Python** | `velocity-workflow` | `pip install velocity-workflow` | Python 3.8+ |
-| **Go** | `github.com/velocity-workflow/sdk-go` | `go get github.com/velocity-workflow/sdk-go` | Go 1.21+ |
-| **Java** | `io.velocity:velocity-sdk-java` | Maven dependency | Java 17+ |
+| **Go** | `github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go` | `go get github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go` | Go 1.21+ |
+| **Java** | `io.github.unitbuilds-cc:velocity-sdk-java` | Maven dependency | Java 17+ |
 | **Rust** | `velocity-sdk` | `cargo add velocity-sdk` | Rust 1.82+ |
 | **PHP** | `velocity/workflow-sdk` | `composer require velocity/workflow-sdk` | PHP 8.1+ |
 | **Ruby** | `velocity_sdk` | `gem install velocity_sdk` | Ruby 3.1+ |
@@ -308,16 +315,19 @@ All three deployment flavors have been hardened and verified through comprehensi
 
 | Test Suite | Result | Details |
 |:-----------|:-------|:--------|
-| **Engine unit tests** | 2,165+ passed | Core slab allocator, WAL, timers, sagas, encryption |
+| **Engine unit tests** | 3,014 passed | Full workspace: 61 suites, 0 failures |
 | **Chaos load tests** | 12/12 passed | Network partition, resource exhaustion, pool capacity |
 | **Bootstrap tests** | 49 passed | Server startup, configuration, health probes |
 | **Auth E2E tests** | 35 passed | HMAC-SHA256, JWT, RBAC, forged signature rejection |
 | **Penetration tests** | 30/30 passed | Auth bypass, JWT, RBAC, REST, rate limiting, transport, DoS |
+| **VCTP enforcement** | 46/46 passed | Auth, rate limiting, circuit breaker, constant-time compares |
+| **SDK gRPC e2e** | 10/10 passed | Auth, TLS, brute-force throttle |
 | **Chaos engineering** | 6/6 phases survived | PG I/O stall, network partition, burst recovery, PG kill |
 | **Soak test** | 306,347 workflows | 5-minute sustained load, 0 failures, 1,021 wf/sec avg |
 | **DR failover** | PASS | 5,000 workflows at 1,293 wf/s, PG killed, recovered in 1s |
 | **K8s integration** | All checks passed | Pods, services, health (HTTP+TLS), metrics, REST API, batch |
 | **K8s chaos** | 5/5 scenarios passed | Pod kill, PG kill, scale 1→3, rolling restart, scale down |
+| **Supply chain** | 0 advisories | `cargo audit` over 429 locked dependencies |
 
 ### Docker Image Hardening
 
@@ -325,6 +335,31 @@ All three deployment flavors have been hardened and verified through comprehensi
 - **Self-signed TLS**: auto-generated at build time via OpenSSL (PFX cert for Kestrel)
 - **Health check**: `/health` endpoint on HTTP port, Docker `HEALTHCHECK` directive
 - **Three endpoints**: HTTP :5000, gRPC :50051, gRPC+TLS :50052
+
+### Data-Plane Security
+
+Every remote-reachable transport enforces authentication with constant-time comparisons:
+
+| Transport | Auth | Rate Limiting | Audit Events |
+|:----------|:-----|:--------------|:-------------|
+| **gRPC** | API keys + JWT HS256 | Per-credential token bucket | `grpc_auth_denied`, `grpc_auth_rate_limited` |
+| **VCTP/UDP** | API keys + JWT HS256 | Per-client-address token bucket | `vctp_auth_denied` |
+| **NMCP WebSocket** | API keys | — | `nmcp_ws_auth_denied` |
+| **Dev-server HTTP** | Bearer token (all routes except `/health`) | — | — |
+| **.NET admin UI** | JWT on `/api/*` | — | — |
+| **Health/metrics HTTP** | Optional `--metrics-token` or full auth | Rate-limited | Audit events when enabled |
+
+**Quick start — hardened server:**
+```bash
+cargo run --release -p velocity-workflow-server -- \
+  --api-keys "prod-key-1,prod-key-2" \
+  --jwt-secret "your-hs256-secret" \
+  --tls-cert /certs/server.crt --tls-key /certs/server.key \
+  --rate-limit-burst 100 --rate-limit-refill 10.0 \
+  --audit-enabled --metrics-token "prometheus-token"
+```
+
+See [docs/user_guide.md §18](docs/user_guide.md#18-security-hardening) for the full security reference.
 
 ### Kubernetes Deployment
 
@@ -425,8 +460,8 @@ npx @velocity-workflow/migration-toolkit --from temporal --to classic ./workflow
 ├── server/
 │   ├── sdk-typescript/                   # @velocity-workflow/sdk (gRPC client)
 │   ├── sdk-python/                       # velocity-workflow (gRPC client)
-│   ├── sdk-go/                           # github.com/velocity-workflow/sdk-go
-│   ├── sdk-java/                         # io.velocity:velocity-sdk-java (Maven)
+│   ├── sdk-go/                           # github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go
+│   ├── sdk-java/                         # io.github.unitbuilds-cc:velocity-sdk-java (Maven)
 │   └── velocity-workflow-server/         # Production gRPC server
 │
 │  ── Flavor-Specific SDKs ──

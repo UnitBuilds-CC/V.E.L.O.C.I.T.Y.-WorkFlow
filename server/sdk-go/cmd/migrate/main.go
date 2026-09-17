@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/velocity-workflow/sdk-go/migrate"
+	"github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/migrate"
 )
 
 func main() {

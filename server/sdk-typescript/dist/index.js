@@ -20,7 +20,7 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
     for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.Connection = exports.defineActivity = exports.Activity = exports.defineWorkflow = exports.Workflow = exports.Worker = exports.Client = void 0;
+exports.Saga = exports.BatchOperationClient = exports.SearchAttributesClient = exports.ScheduleClient = exports.ContinueAsNewError = exports.Connection = exports.defineActivity = exports.Activity = exports.defineWorkflow = exports.Workflow = exports.Worker = exports.Client = void 0;
 var client_1 = require("./client");
 Object.defineProperty(exports, "Client", { enumerable: true, get: function () { return client_1.Client; } });
 var worker_1 = require("./worker");
@@ -34,4 +34,10 @@ Object.defineProperty(exports, "defineActivity", { enumerable: true, get: functi
 var connection_1 = require("./connection");
 Object.defineProperty(exports, "Connection", { enumerable: true, get: function () { return connection_1.Connection; } });
 __exportStar(require("./types"), exports);
+var advanced_1 = require("./advanced");
+Object.defineProperty(exports, "ContinueAsNewError", { enumerable: true, get: function () { return advanced_1.ContinueAsNewError; } });
+Object.defineProperty(exports, "ScheduleClient", { enumerable: true, get: function () { return advanced_1.ScheduleClient; } });
+Object.defineProperty(exports, "SearchAttributesClient", { enumerable: true, get: function () { return advanced_1.SearchAttributesClient; } });
+Object.defineProperty(exports, "BatchOperationClient", { enumerable: true, get: function () { return advanced_1.BatchOperationClient; } });
+Object.defineProperty(exports, "Saga", { enumerable: true, get: function () { return advanced_1.Saga; } });
 //# sourceMappingURL=index.js.map

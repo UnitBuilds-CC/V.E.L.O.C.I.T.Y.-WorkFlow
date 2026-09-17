@@ -2,8 +2,8 @@
 package operatorservice
 
 import (
-	enums "github.com/velocity-workflow/sdk-go/api/enums/v1"
-	nexus "github.com/velocity-workflow/sdk-go/api/nexus/v1"
+	enums "github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/api/enums/v1"
+	nexus "github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go/api/nexus/v1"
 )
 
 // OperatorServiceClient is the gRPC client interface for the operator service.

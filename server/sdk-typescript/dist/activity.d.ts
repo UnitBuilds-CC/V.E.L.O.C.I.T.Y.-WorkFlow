@@ -17,6 +17,10 @@ export declare class Activity {
      * Check if an activity is registered
      */
     static has(name: string): boolean;
+    /**
+     * Clear all registered activities (for testing)
+     */
+    static clear(): void;
 }
 /**
  * Define an activity

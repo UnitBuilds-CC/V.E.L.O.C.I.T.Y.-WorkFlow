@@ -67,6 +67,67 @@ All SDKs share these core concepts:
 client = new VelocityClient(address, [auth_token])
 ```
 
+### Authentication
+
+All SDKs support authentication to hardened Velocity servers. The server must be started with `--api-keys` or `--jwt-secret`.
+
+**Python SDK:**
+```python
+from velocity_sdk import VelocityClient
+
+# JWT authentication
+client = VelocityClient("localhost:50051", jwt_token="eyJhbG...")
+
+# TLS with CA pinning
+client = VelocityClient("localhost:50052", jwt_token="eyJhbG...",
+                        root_certificates=open("ca.crt").read())
+```
+
+**Go SDK:**
+```go
+import "github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go"
+
+// API key authentication
+creds := sdk.NewAPIKeyStaticCredentials("your-api-key")
+client, err := sdk.NewClient("localhost:50051", creds)
+```
+
+**TypeScript SDK (VCTP):**
+```typescript
+import { VctpTransport } from '@velocity-workflow/sdk-typescript';
+
+// API key + JWT authentication
+const transport = new VctpTransport({
+  address: "127.0.0.1:7234",
+  apiKey: "your-api-key",
+  authToken: "eyJhbG...",
+});
+```
+
+**Rust SDK:**
+```rust
+use velocity_sdk::{GrpcClient, GrpcWorker};
+
+// API key / JWT authentication
+let client = GrpcClient::connect_with_auth(
+    "http://localhost:50051",
+    "your-api-key",
+).await?;
+
+// TLS with CA pinning
+let client = GrpcClient::connect_tls(
+    "https://localhost:50052",
+    Some(ca_cert_pem),
+).await?;
+
+// Authenticated + TLS
+let client = GrpcClient::connect_with_auth_and_tls(
+    "https://localhost:50052",
+    "your-api-key",
+    Some(ca_cert_pem),
+).await?;
+```
+
 ### Workflow Lifecycle
 
 ```

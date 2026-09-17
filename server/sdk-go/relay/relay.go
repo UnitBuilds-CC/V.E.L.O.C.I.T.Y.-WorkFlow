@@ -2,7 +2,7 @@
 package relay
 
 import (
-	velocity "github.com/velocity-workflow/sdk-go"
+	velocity "github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go"
 	"github.com/nexus-rpc/sdk-go/nexus"
 )
 

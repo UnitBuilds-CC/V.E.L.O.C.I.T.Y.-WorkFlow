@@ -1,4 +1,4 @@
-module github.com/velocity-workflow/sdk-go
+module github.com/UnitBuilds-CC/V.E.L.O.C.I.T.Y.-WorkFlow/server/sdk-go
 
 go 1.25.4
 

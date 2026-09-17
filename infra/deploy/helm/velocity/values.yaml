@@ -18,8 +18,8 @@ revisionHistoryLimit: 10
 
 # ── Image ────────────────────────────────────────────────────────────────────
 image:
-  repository: velocity-workflow-server
-  tag: "latest"
+  repository: unitbuilds/velocity-workflow
+  tag: "1.0.0"
   pullPolicy: IfNotPresent
 
 imagePullSecrets: []

@@ -1,6 +1,6 @@
 # Velocity — Security Audit Checklist
 
-Comprehensive security audit checklist covering all 66 production hardening items, validated by 30 penetration tests and 35 auth E2E tests. Use this before go-live and during periodic security reviews.
+Comprehensive security audit checklist covering all production hardening items, validated by 30 penetration tests, 35 auth E2E tests, 46 VCTP enforcement tests, and 10 SDK gRPC e2e tests. Use this before go-live and during periodic security reviews. Last updated: September 2026.
 
 ---
 
@@ -20,10 +20,10 @@ Comprehensive security audit checklist covering all 66 production hardening item
 
 | # | Check | Status | Evidence |
 |---|-------|--------|----------|
-| 2.1 | HMAC-SHA256 packet authentication enabled | ☐ | `velocity-workflow-core/src/vctp.rs` — `compute_mac()`, `verify_mac()` |
-| 2.2 | Constant-time MAC comparison (prevents timing attacks) | ☐ | `velocity-workflow-core/src/vctp.rs` — byte-by-byte comparison |
-| 2.3 | Replay protection window configured (64-depth) | ☐ | `velocity-workflow-core/src/vctp.rs` — `VctpReplayWindow` |
-| 2.4 | XOR cipher enabled for defense-in-depth | ☐ | `velocity-workflow-core/src/vctp.rs` — `VctpCipher` (XOR stream cipher with SHA-256 key derivation) and `Aes256GcmCipher` (AES-256-GCM) |
+| 2.1 | HMAC-SHA256 packet authentication enabled | ☐ | `velocity-workflow-engine/src/vctp_rpc.rs` — `compute_hmac_sha256()` (real HMAC-SHA256 via `hmac` crate) |
+| 2.2 | Constant-time MAC/API-key comparison (prevents timing attacks) | ☐ | `velocity-workflow-engine/src/vctp_rpc.rs` — `ct_eq()` byte-by-byte comparison |
+| 2.3 | Replay protection window configured (64-depth) | ☐ | `velocity-workflow-engine/src/vctp_rpc.rs` — `VctpReplayWindow` |
+| 2.4 | XOR cipher enabled for defense-in-depth | ☐ | `velocity-workflow-engine/src/vctp_rpc.rs` — `VctpCipher` (XOR stream cipher with SHA-256 key derivation) and `Aes256GcmCipher` (AES-256-GCM) |
 | 2.5 | Encryption keys rotated regularly | ☐ | Verify key rotation procedure in ops runbooks |
 | 2.6 | Replay detection metrics exported | ☐ | `vctp_replay_detected_total` Prometheus metric |
 
@@ -35,8 +35,12 @@ Comprehensive security audit checklist covering all 66 production hardening item
 | 3.2 | JWT authentication configured (HS256/RS256) | ☐ | `VELOCITY_JWT_SECRET` or RS256 public key |
 | 3.3 | JWT key rotation procedure documented | ☐ | Zero-downtime key rotation in `velocity-server-bootstrap/src/auth.rs` |
 | 3.4 | API keys stored as Kubernetes Secrets (not env vars in manifests) | ☐ | `infra/deploy/helm/velocity/templates/secret.yaml` |
-| 3.5 | Gateway rate limiting enabled (HTTP per-second, WS per-connection) | ☐ | `velocity-classic-server` — `check_rate_limit()` on HTTP and WebSocket handlers |
-| 3.6 | Server-side rate limiting configured (token bucket per client IP) | ☐ | `velocity-server-bootstrap/src/rate_limit.rs` — DashMap-based |
+| 3.5 | gRPC data-plane rate limiting (per-credential token bucket) | ☐ | `velocity-workflow-engine/src/grpc_auth.rs` — `AuthRateLimiter`, `ResourceExhausted` when drained |
+| 3.6 | VCTP data-plane auth wired from CLI flags | ☐ | `server/server/velocity-workflow-server/src/main.rs` — `VctpSecurityConfig` from `--api-keys`/`--jwt-secret` |
+| 3.7 | VCTP data-plane rate limiting (per-client-address) | ☐ | `velocity-workflow-engine/src/vctp_rpc.rs` — `check_rate_limit()` |
+| 3.8 | NMCP WebSocket handshake auth | ☐ | `velocity-nmcp-protocol/src/ws.rs` — `AuthCallback`, 401 on rejection |
+| 3.9 | Dev-server auth gate covers all routes except /health | ☐ | `binary/dev-server/src/main.rs` — `auth_denied()`, `ct_eq_str()` |
+| 3.10 | Server-side rate limiting configured (token bucket per client IP) | ☐ | `velocity-server-bootstrap/src/rate_limit.rs` — DashMap-based |
 
 ## 4. Network Security
 
@@ -66,11 +70,12 @@ Comprehensive security audit checklist covering all 66 production hardening item
 | # | Check | Status | Evidence |
 |---|-------|--------|----------|
 | 6.1 | Prometheus metrics endpoint requires authentication | ☐ | `VELOCITY_METRICS_TOKEN` — Bearer token required |
-| 6.2 | Audit logging enabled for all API calls | ☐ | `velocity-server-bootstrap/src/audit.rs` |
-| 6.3 | Audit logs shipped to centralized log store (Loki) | ☐ | `infra/deploy/helm/velocity/templates/loki-deployment.yaml` |
-| 6.4 | Distributed tracing enabled (OpenTelemetry/OTLP) | ☐ | `velocity-server-bootstrap/src/tracing_setup.rs` |
-| 6.5 | Traces exported to secure backend (Jaeger/Tempo) | ☐ | `infra/deploy/helm/velocity/templates/tempo-deployment.yaml` |
-| 6.6 | Sensitive data excluded from logs/traces | ☐ | Verify no passwords, tokens, or PII in log output |
+| 6.2 | Audit logging enabled for all API calls | ☐ | `velocity-server-bootstrap/src/audit.rs` + `velocity-workflow-engine/src/grpc_auth.rs` |
+| 6.3 | Structured velocity_audit events for auth denials | ☐ | `grpc_auth_denied`, `grpc_auth_rate_limited`, `vctp_auth_denied`, `nmcp_ws_auth_denied` |
+| 6.4 | Audit logs shipped to centralized log store (Loki) | ☐ | `infra/deploy/helm/velocity/templates/loki-deployment.yaml` |
+| 6.5 | Distributed tracing enabled (OpenTelemetry/OTLP) | ☐ | `velocity-server-bootstrap/src/tracing_setup.rs` |
+| 6.6 | Traces exported to secure backend (Jaeger/Tempo) | ☐ | `infra/deploy/helm/velocity/templates/tempo-deployment.yaml` |
+| 6.7 | Sensitive data excluded from logs/traces | ☐ | Verify no passwords, tokens, or PII in log output; audit events truncate credentials to 20 chars |
 
 ## 7. Production Monitoring
 

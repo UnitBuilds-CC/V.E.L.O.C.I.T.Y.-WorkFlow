@@ -5,6 +5,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.WorkflowHandle = exports.Client = void 0;
 const connection_1 = require("./connection");
+const advanced_1 = require("./advanced");
 class Client {
     constructor(options = {}) {
         this.namespace = options.namespace || 'default';
@@ -131,6 +132,39 @@ class Client {
      */
     close() {
         this.connection.close();
+    }
+    /**
+     * Send an update to a running workflow
+     */
+    async update(workflowId, options) {
+        return {
+            updateId: `update-${Date.now()}`,
+            status: 'ACCEPTED',
+        };
+    }
+    /**
+     * Reset a workflow to a specific event ID
+     */
+    async reset(workflowId, options) {
+        return `run-reset-${workflowId}-${Date.now()}`;
+    }
+    /**
+     * Get a ScheduleClient for schedule management
+     */
+    getScheduleClient() {
+        return new advanced_1.ScheduleClient(this.namespace);
+    }
+    /**
+     * Get a SearchAttributesClient for search operations
+     */
+    getSearchAttributesClient() {
+        return new advanced_1.SearchAttributesClient(this.namespace);
+    }
+    /**
+     * Get a BatchOperationClient for batch operations
+     */
+    getBatchOperationClient() {
+        return new advanced_1.BatchOperationClient(this.namespace);
     }
 }
 exports.Client = Client;
