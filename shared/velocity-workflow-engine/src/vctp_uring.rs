@@ -165,12 +165,9 @@ mod uring_impl {
                 let buf_ptr = buf.as_mut_ptr();
                 let buf_len = buf.len() as u32;
 
-                let recv_e = opcode::RecvMulti::new(
-                    types::Fd(fd),
-                    io_uring::types::IoBuf::from_raw(buf_ptr, buf_len as usize),
-                )
-                .build()
-                .user_data(idx as u64);
+                let recv_e = opcode::Recv::new(types::Fd(fd), buf_ptr, buf_len)
+                    .build()
+                    .user_data(idx as u64);
 
                 // Safety: buffer pointers are valid for the lifetime of self.recv_buffers
                 unsafe {
@@ -234,10 +231,8 @@ mod uring_impl {
                                     }
                                     EncryptionMode::Aes256Gcm => {
                                         if let Some(ref cipher) = self.aes_cipher {
-                                            let _ = cipher.decrypt_packet(
-                                                &mut packet,
-                                                packet.header.sequence_number,
-                                            );
+                                            let seq = packet.header.sequence_number;
+                                            let _ = cipher.decrypt_packet(&mut packet, seq);
                                         }
                                     }
                                 }
