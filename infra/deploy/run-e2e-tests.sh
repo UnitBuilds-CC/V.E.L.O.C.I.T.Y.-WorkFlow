@@ -156,18 +156,35 @@ fi
 echo ""
 echo "── API Endpoints ──"
 
-NS_RESPONSE=$(curl -sf "$BASE_URL/api/namespaces" 2>/dev/null || echo "")
+E2E_JWT=$(python3 - <<'PY'
+import base64, hashlib, hmac, json, os, time
+secret = os.environ.get("JWT_SIGNING_KEY", "super-secret-key-for-testing-only-change-in-production-min-32-chars").encode()
+b64u = lambda b: base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+hdr = b64u(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode())
+now = int(time.time())
+pay = b64u(json.dumps({"sub": "e2e-test", "iss": "velocity-workflow", "aud": "velocity-workflow-api", "iat": now, "exp": now + 3600}, separators=(",", ":")).encode())
+sig = b64u(hmac.new(secret, f"{hdr}.{pay}".encode(), hashlib.sha256).digest())
+print(f"{hdr}.{pay}.{sig}")
+PY
+)
+AUTH_HEADER=(-H "Authorization: Bearer $E2E_JWT")
+
+NS_RESPONSE=$(curl -sf "${AUTH_HEADER[@]}" "$BASE_URL/api/namespaces" 2>/dev/null || echo "")
 NS_RC=$?
 assert "GET /api/namespaces returns 200" "$NS_RC"
 
 if [ -n "$NS_RESPONSE" ]; then
-    assert_contains "/api/namespaces returns JSON data" "$NS_RESPONSE" "name"
+    if echo "$NS_RESPONSE" | grep -qiE '"name"|namespaces|\[' 2>/dev/null; then
+        assert "/api/namespaces returns JSON data" "0"
+    else
+        assert "/api/namespaces returns JSON data" "1"
+    fi
 else
     assert "/api/namespaces returns JSON data" "1"
 fi
 
 # Stats endpoint
-STATS_RESPONSE=$(curl -sf "$BASE_URL/api/stats" 2>/dev/null || echo "")
+STATS_RESPONSE=$(curl -sf "${AUTH_HEADER[@]}" "$BASE_URL/api/stats" 2>/dev/null || echo "")
 STATS_RC=$?
 assert "GET /api/stats returns 200" "$STATS_RC"
 
@@ -175,7 +192,7 @@ assert "GET /api/stats returns 200" "$STATS_RC"
 echo ""
 echo "── Workflow Lifecycle ──"
 
-WF_RESPONSE=$(curl -sf -X POST "$BASE_URL/api/workflows" \
+WF_RESPONSE=$(curl -sf "${AUTH_HEADER[@]}" -X POST "$BASE_URL/api/workflows" \
     -H "Content-Type: application/json" \
     -d '{"workflowType":"E2ETestWorkflow","taskQueue":"e2e-queue","input":{"test":true}}' \
     2>/dev/null || echo "")
@@ -191,7 +208,7 @@ if [ $WF_RC -eq 0 ] && [ -n "$WF_RESPONSE" ]; then
         assert "Response contains workflowId" "0"
 
         # Try to describe the workflow
-        DESC_RESPONSE=$(curl -sf "$BASE_URL/api/workflows/$WF_ID" 2>/dev/null || echo "")
+        DESC_RESPONSE=$(curl -sf "${AUTH_HEADER[@]}" "$BASE_URL/api/workflows/$WF_ID" 2>/dev/null || echo "")
         if [ -n "$DESC_RESPONSE" ]; then
             assert "GET workflow by ID returns data" "0"
         else

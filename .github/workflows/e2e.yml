@@ -99,6 +99,7 @@ jobs:
         env:
           VELOCITY_URL: http://localhost:5000
           GRPC_PORT: "50051"
+          JWT_SIGNING_KEY: super-secret-key-for-testing-only-change-in-production-min-32-chars
 
       # ── Informational smoke tests (diagnostic only) ─────────────────────
       - name: Run API smoke tests (informational)

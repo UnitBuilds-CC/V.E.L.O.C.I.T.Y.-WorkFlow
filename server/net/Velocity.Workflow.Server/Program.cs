@@ -131,9 +131,11 @@ app.MapGet("/health", (WorkflowRuntime runtime) =>
     }
 
     var statusCode = engineOk ? 200 : 503;
+    var version = typeof(Program).Assembly.GetName().Version?.ToString() ?? "1.0.0";
     return Results.Json(new
     {
         status = engineOk ? "healthy" : "unhealthy",
+        version = version,
         engine = engineStatus,
         timestamp = DateTimeOffset.UtcNow.ToString("o"),
         uptime = uptimeSecs,

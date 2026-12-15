@@ -1,7 +1,7 @@
 {
   "name": "@velocity-workflow/runtime",
   "version": "1.0.0",
-  "description": "Velocity Binary — Restate-compatible durable execution SDK for TypeScript"
+  "description": "Velocity Binary — Restate-compatible durable execution SDK for TypeScript",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
