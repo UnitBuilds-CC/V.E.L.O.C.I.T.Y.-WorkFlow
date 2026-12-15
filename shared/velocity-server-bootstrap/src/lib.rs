@@ -227,7 +227,8 @@ pub fn bootstrap_engine(
     let mut engine = engine;
     #[cfg(not(feature = "postgres"))]
     let engine = engine;
-    let pg_enabled = false;
+    #[allow(unused_mut)]
+    let mut pg_enabled = false;
     #[cfg(feature = "postgres")]
     if let Some(pg_conn) = postgres_conn {
         let config = DatabaseConfig::from_connection_string(pg_conn);

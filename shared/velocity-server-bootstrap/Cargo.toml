@@ -21,7 +21,7 @@ chrono = "0.4"     # Audit log timestamps
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 opentelemetry = { version = "0.27", optional = true }
 tracing-opentelemetry = { version = "0.28", optional = true }
-opentelemetry-otlp = { version = "0.27", optional = true }
+opentelemetry-otlp = { version = "0.27", optional = true, features = ["grpc-tonic"] }
 opentelemetry_sdk = { version = "0.27", optional = true, features = ["rt-tokio"] }
 
 [features]

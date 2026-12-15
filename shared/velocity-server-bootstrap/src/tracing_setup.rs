@@ -194,10 +194,14 @@ pub fn init_tracing(config: &TracingConfig) -> TracingGuard {
 }
 
 #[cfg(feature = "otel")]
-fn init_with_otel(config: &TracingConfig, endpoint: &str, env_filter: EnvFilter) -> TracingGuard {
-    use opentelemetry::trace::TraceConfig;
-    use opentelemetry_otlp::WithExportConfig;
-    use opentelemetry_sdk::trace::{self, Sampler};
+fn init_with_otel(
+    config: &TracingConfig,
+    endpoint: &str,
+    env_filter: tracing_subscriber::EnvFilter,
+) -> TracingGuard {
+    use opentelemetry::trace::TracerProvider as _;
+    use opentelemetry_otlp::{SpanExporter, WithExportConfig};
+    use opentelemetry_sdk::trace::Sampler;
     use tracing_subscriber::prelude::*;
 
     let sampler = if config.sample_rate >= 1.0 {
@@ -208,33 +212,55 @@ fn init_with_otel(config: &TracingConfig, endpoint: &str, env_filter: EnvFilter)
         Sampler::TraceIdRatioBased(config.sample_rate)
     };
 
-    let trace_config = TraceConfig::default().with_sampler(sampler);
-
-    let exporter = opentelemetry_otlp::new_exporter()
-        .tonic()
-        .with_endpoint(endpoint.to_string());
+    let exporter = match SpanExporter::builder()
+        .with_tonic()
+        .with_endpoint(endpoint.to_string())
+        .build()
+    {
+        Ok(exp) => exp,
+        Err(e) => {
+            eprintln!(
+                "[tracing] failed to build OTLP exporter: {}; falling back to local logs",
+                e
+            );
+            match config.log_format {
+                LogFormat::Json => {
+                    tracing_subscriber::registry()
+                        .with(env_filter)
+                        .with(tracing_subscriber::fmt::layer().json())
+                        .init();
+                }
+                LogFormat::Compact => {
+                    tracing_subscriber::registry()
+                        .with(env_filter)
+                        .with(tracing_subscriber::fmt::layer())
+                        .init();
+                }
+            }
+            return TracingGuard { _otel_guard: None };
+        }
+    };
 
     let provider = opentelemetry_sdk::trace::TracerProvider::builder()
         .with_batch_exporter(exporter, opentelemetry_sdk::runtime::Tokio)
-        .with_config(trace_config)
+        .with_sampler(sampler)
         .build();
 
-    let tracer = provider.tracer(&config.service_name);
-    let otel_layer = tracing_opentelemetry::layer().with_tracer(tracer);
+    let tracer = provider.tracer(config.service_name.clone());
 
     match config.log_format {
         LogFormat::Json => {
             tracing_subscriber::registry()
                 .with(env_filter)
                 .with(tracing_subscriber::fmt::layer().json())
-                .with(otel_layer)
+                .with(tracing_opentelemetry::layer().with_tracer(tracer))
                 .init();
         }
         LogFormat::Compact => {
             tracing_subscriber::registry()
                 .with(env_filter)
                 .with(tracing_subscriber::fmt::layer())
-                .with(otel_layer)
+                .with(tracing_opentelemetry::layer().with_tracer(tracer))
                 .init();
         }
     }
