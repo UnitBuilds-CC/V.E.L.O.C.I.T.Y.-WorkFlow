@@ -22,7 +22,7 @@ jobs:
   # ── Rust Engine Build & Test ──────────────────────────────────────────────
   rust:
     name: Rust Engine
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: .
@@ -110,7 +110,7 @@ jobs:
   # ── .NET Server Build & Test ──────────────────────────────────────────────
   dotnet:
     name: .NET Server
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: rust
     steps:
       - uses: actions/checkout@v5
@@ -124,7 +124,7 @@ jobs:
           sudo apt-get install -y pkg-config libssl-dev protobuf-compiler
 
       - name: Build Rust native libraries
-        run: cargo build --release --workspace
+        run: cargo build --release -p velocity-workflow-core -p velocity-workflow-engine
 
       - name: Copy native libraries for .NET
         run: |
