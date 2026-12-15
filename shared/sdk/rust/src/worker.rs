@@ -33,7 +33,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::auto_apply::{
-    self, ActivityHandler, ActivityHandlerContext, WorkflowHandlerInstance, WorkflowHandlerContext,
+    self, ActivityHandler, ActivityHandlerContext, WorkflowHandlerContext, WorkflowHandlerInstance,
 };
 use crate::client::VelocityClient;
 use crate::errors::VelocityError;
@@ -142,7 +142,8 @@ pub struct Worker {
     stats: Arc<WorkerStats>,
     running: AtomicBool,
     /// Manual workflow handler overrides (take precedence over auto-apply registry).
-    workflow_overrides: Mutex<HashMap<String, Arc<dyn Fn() -> Box<dyn WorkflowHandlerInstance> + Send + Sync>>>,
+    workflow_overrides:
+        Mutex<HashMap<String, Arc<dyn Fn() -> Box<dyn WorkflowHandlerInstance> + Send + Sync>>>,
     /// Manual activity handler overrides.
     activity_overrides: Mutex<HashMap<String, ActivityHandler>>,
 }
@@ -187,7 +188,13 @@ impl Worker {
     pub fn register_activity_handler(
         &self,
         name: &str,
-        handler: impl Fn(&ActivityHandlerContext, &[u8]) -> Result<Vec<u8>, Box<dyn std::error::Error + Send + Sync>> + Send + Sync + 'static,
+        handler: impl Fn(
+                &ActivityHandlerContext,
+                &[u8],
+            ) -> Result<Vec<u8>, Box<dyn std::error::Error + Send + Sync>>
+            + Send
+            + Sync
+            + 'static,
     ) {
         let mut overrides = self.activity_overrides.lock().unwrap();
         overrides.insert(name.to_string(), Arc::new(handler));
@@ -278,17 +285,26 @@ impl Worker {
         _activities: &HashMap<String, String>,
     ) -> Result<bool, VelocityError> {
         // Poll the engine for a pending workflow task
-        let task_queue_hash = self.options.task_queue.as_bytes().iter()
+        let task_queue_hash = self
+            .options
+            .task_queue
+            .as_bytes()
+            .iter()
             .fold(0u64, |acc, &b| acc.wrapping_mul(31).wrapping_add(b as u64));
 
         if let Some(task) = self.client.poll_workflow_task(task_queue_hash) {
             let workflow_type = task.workflow_type.to_string();
-            return self.execute_workflow(
-                &workflow_type,
-                task.workflow_key,
-                &format!("wf-{}", task.workflow_key),
-                &[],
-            ).map(|_| true).map_err(|e| VelocityError::new(crate::errors::ErrorKind::Internal, e.to_string()));
+            return self
+                .execute_workflow(
+                    &workflow_type,
+                    task.workflow_key,
+                    &format!("wf-{}", task.workflow_key),
+                    &[],
+                )
+                .map(|_| true)
+                .map_err(|e| {
+                    VelocityError::new(crate::errors::ErrorKind::Internal, e.to_string())
+                });
         }
 
         // No task available
@@ -320,10 +336,13 @@ impl Worker {
                 let ctx = WorkflowHandlerContext {
                     workflow_key,
                     workflow_id: workflow_id.to_string(),
-                    run_id: format!("run-{}", std::time::SystemTime::now()
-                        .duration_since(std::time::UNIX_EPOCH)
-                        .unwrap_or_default()
-                        .as_millis()),
+                    run_id: format!(
+                        "run-{}",
+                        std::time::SystemTime::now()
+                            .duration_since(std::time::UNIX_EPOCH)
+                            .unwrap_or_default()
+                            .as_millis()
+                    ),
                     workflow_type: workflow_type.to_string(),
                     task_queue: self.options.task_queue.clone(),
                     current_step: 0,
@@ -332,8 +351,12 @@ impl Worker {
                 match h.execute(&ctx, input) {
                     Ok(result) => {
                         // Report completion to the engine
-                        let _ = self.client.complete_workflow_task(workflow_key, result.clone());
-                        self.stats.workflows_completed.fetch_add(1, Ordering::Relaxed);
+                        let _ = self
+                            .client
+                            .complete_workflow_task(workflow_key, result.clone());
+                        self.stats
+                            .workflows_completed
+                            .fetch_add(1, Ordering::Relaxed);
                         Ok(result)
                     }
                     Err(e) => {
@@ -345,13 +368,15 @@ impl Worker {
                 }
             }
             None => {
-                let _ = self.client.fail_workflow_task(workflow_key, &format!("No workflow registered for '{}'", workflow_type));
+                let _ = self.client.fail_workflow_task(
+                    workflow_key,
+                    &format!("No workflow registered for '{}'", workflow_type),
+                );
                 self.stats.workflows_failed.fetch_add(1, Ordering::Relaxed);
                 Err(format!("No workflow handler registered for '{}'", workflow_type).into())
             }
         }
     }
-
 }
 
 // ─── Signal Handling ──────────────────────────────────────────────────────────
@@ -364,11 +389,9 @@ fn ctrlc_handler(_running: &AtomicBool) {
         use std::sync::Once;
         static INIT: Once = Once::new();
         // Safety: we only set a flag, no complex logic in the handler.
-        INIT.call_once(|| {
-            unsafe {
-                libc::signal(libc::SIGINT, handle_signal as libc::sighandler_t);
-                libc::signal(libc::SIGTERM, handle_signal as libc::sighandler_t);
-            }
+        INIT.call_once(|| unsafe {
+            libc::signal(libc::SIGINT, handle_signal as libc::sighandler_t);
+            libc::signal(libc::SIGTERM, handle_signal as libc::sighandler_t);
         });
     }
 }

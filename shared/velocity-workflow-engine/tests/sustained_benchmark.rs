@@ -39,8 +39,7 @@ fn test_sustained_throughput_1hour() {
     let wal_path = format!("/tmp/velocity-sustained-{}.wal", std::process::id());
     let wal_max_size = 64 * 1024 * 1024; // 64MB
 
-    let engine = WorkflowEngine::with_wal(&wal_path, wal_max_size)
-        .expect("Failed to create WAL");
+    let engine = WorkflowEngine::with_wal(&wal_path, wal_max_size).expect("Failed to create WAL");
     engine.recover_from_wal().ok();
 
     let run_duration_secs = run_duration_secs();
@@ -74,14 +73,7 @@ fn test_sustained_throughput_1hour() {
         let mut keys = Vec::with_capacity(batch_size as usize);
 
         for _ in 0..batch_size {
-            let key = engine.start_workflow(
-                workflow_id_counter,
-                1,
-                0,
-                42,
-                STEPS_PER_WF,
-                None,
-            );
+            let key = engine.start_workflow(workflow_id_counter, 1, 0, 42, STEPS_PER_WF, None);
             keys.push(key);
             workflow_id_counter += 1;
         }
@@ -107,10 +99,7 @@ fn test_sustained_throughput_1hour() {
             if second_count % 5 == 0 {
                 println!(
                     "  [{:3}s] throughput: {} wf/s, total: {} wf, {} steps",
-                    second_count,
-                    wf_this_second,
-                    total_workflows,
-                    total_steps,
+                    second_count, wf_this_second, total_workflows, total_steps,
                 );
             }
             wf_this_second = 0;
@@ -118,7 +107,8 @@ fn test_sustained_throughput_1hour() {
         }
 
         // Throttle to target throughput
-        let _target_interval = Duration::from_secs(1) / TARGET_WF_PER_SEC as u32 * batch_size as u32;
+        let _target_interval =
+            Duration::from_secs(1) / TARGET_WF_PER_SEC as u32 * batch_size as u32;
         let elapsed = start.elapsed();
         let expected = Duration::from_secs(total_workflows / TARGET_WF_PER_SEC);
         if elapsed < expected {
@@ -144,8 +134,14 @@ fn test_sustained_throughput_1hour() {
     println!("  Total workflows:  {}", total_workflows);
     println!("  Total steps:      {}", total_steps);
     println!("  Duration:         {:?}", total_elapsed);
-    println!("  Throughput:       {:.0} wf/s", total_workflows as f64 / total_elapsed.as_secs_f64());
-    println!("  Step throughput:  {:.0} steps/s", total_steps as f64 / total_elapsed.as_secs_f64());
+    println!(
+        "  Throughput:       {:.0} wf/s",
+        total_workflows as f64 / total_elapsed.as_secs_f64()
+    );
+    println!(
+        "  Step throughput:  {:.0} steps/s",
+        total_steps as f64 / total_elapsed.as_secs_f64()
+    );
     println!();
     println!("  Step persist latency:");
     println!("    p50:  {:.1} us", p50);
@@ -153,20 +149,31 @@ fn test_sustained_throughput_1hour() {
     println!("    p999: {:.1} us", p999);
     println!("    mean: {:.1} us", mean);
     println!();
-    println!("  WAL file size: {} bytes ({:.2} MB)", wal_size, wal_size as f64 / 1024.0 / 1024.0);
+    println!(
+        "  WAL file size: {} bytes ({:.2} MB)",
+        wal_size,
+        wal_size as f64 / 1024.0 / 1024.0
+    );
 
     // ── Verify zero data loss via WAL recovery ───────────────────────────
-    let engine2 = WorkflowEngine::with_wal(&wal_path, wal_max_size)
-        .expect("Failed to create recovery WAL");
+    let engine2 =
+        WorkflowEngine::with_wal(&wal_path, wal_max_size).expect("Failed to create recovery WAL");
     let (records, workflows) = engine2.recover_from_wal().expect("WAL recovery failed");
     println!();
-    println!("  WAL recovery: {} records, {} workflows", records, workflows);
+    println!(
+        "  WAL recovery: {} records, {} workflows",
+        records, workflows
+    );
     println!("  Zero data loss: {} workflows recovered", workflows);
     engine2.shutdown();
 
     // Assertions
     assert!(total_workflows > 0, "Should have completed some workflows");
-    assert!(p99 < 100_000.0, "p99 latency should be under 100ms (was {}us)", p99);
+    assert!(
+        p99 < 100_000.0,
+        "p99 latency should be under 100ms (was {}us)",
+        p99
+    );
 
     // Cleanup
     engine.shutdown();
@@ -190,24 +197,33 @@ fn test_cross_flavor_parity() {
     let steps_per_wf = 10u32;
 
     // ── Flavor 1: In-memory only ─────────────────────────────────────────
-    let (_keys_mem, results_mem) = run_flavor_workload("in-memory", num_workflows, steps_per_wf, None);
+    let (_keys_mem, results_mem) =
+        run_flavor_workload("in-memory", num_workflows, steps_per_wf, None);
 
     // ── Flavor 2: WAL-only ───────────────────────────────────────────────
     let wal_path = format!("/tmp/velocity-parity-{}.wal", std::process::id());
-    let (_keys_wal, results_wal) = run_flavor_workload("WAL", num_workflows, steps_per_wf, Some(&wal_path));
+    let (_keys_wal, results_wal) =
+        run_flavor_workload("WAL", num_workflows, steps_per_wf, Some(&wal_path));
 
     // ── Verify identical completion counts ───────────────────────────────
-    assert_eq!(results_mem, results_wal,
+    assert_eq!(
+        results_mem, results_wal,
         "In-memory ({}) and WAL ({}) should have same completion count",
-        results_mem, results_wal);
+        results_mem, results_wal
+    );
 
     // ── Verify WAL recovery matches ──────────────────────────────────────
-    let engine_wal2 = WorkflowEngine::with_wal(&wal_path, 16 * 1024 * 1024)
-        .expect("WAL open");
+    let engine_wal2 = WorkflowEngine::with_wal(&wal_path, 16 * 1024 * 1024).expect("WAL open");
     let (_records, recovered) = engine_wal2.recover_from_wal().expect("WAL recovery");
-    println!("  WAL recovery: {} workflows recovered (expected {})", recovered, num_workflows);
-    assert_eq!(recovered, num_workflows as usize,
-        "WAL should recover all {} workflows", num_workflows);
+    println!(
+        "  WAL recovery: {} workflows recovered (expected {})",
+        recovered, num_workflows
+    );
+    assert_eq!(
+        recovered, num_workflows as usize,
+        "WAL should recover all {} workflows",
+        num_workflows
+    );
     engine_wal2.shutdown();
 
     // ── Flavor 3: WAL with rotation ──────────────────────────────────────
@@ -220,9 +236,11 @@ fn test_cross_flavor_parity() {
         4096, // Small WAL to force rotation
     );
 
-    assert_eq!(results_wal, results_rot,
+    assert_eq!(
+        results_wal, results_rot,
         "WAL ({}) and WAL+rotation ({}) should have same completion count",
-        results_wal, results_rot);
+        results_wal, results_rot
+    );
 
     // Cleanup
     let _ = std::fs::remove_file(&wal_path);
@@ -235,8 +253,10 @@ fn test_cross_flavor_parity() {
 
     println!();
     println!("=== Cross-flavor parity PASSED ===");
-    println!("  All flavors completed {} workflows with {} steps each",
-        num_workflows, steps_per_wf);
+    println!(
+        "  All flavors completed {} workflows with {} steps each",
+        num_workflows, steps_per_wf
+    );
     println!("  Recovery semantics verified identical across flavors");
 }
 

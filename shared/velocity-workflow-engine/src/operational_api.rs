@@ -106,7 +106,10 @@ impl ScheduleBackfiller {
             duration_ms: duration,
         };
 
-        self.results.lock().unwrap_or_else(|e| e.into_inner()).push(result.clone());
+        self.results
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(result.clone());
         result
     }
 
@@ -235,12 +238,20 @@ impl UpdateValidatorRegistry {
 
     /// Check if a validator exists for an update name.
     pub fn has_validator(&self, update_name: &str) -> bool {
-        self.validators.read().unwrap_or_else(|e| e.into_inner()).contains_key(update_name)
+        self.validators
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains_key(update_name)
     }
 
     /// List registered validator names.
     pub fn list_validators(&self) -> Vec<String> {
-        self.validators.read().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect()
+        self.validators
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .cloned()
+            .collect()
     }
 
     /// Get validation stats.
@@ -248,13 +259,20 @@ impl UpdateValidatorRegistry {
         UpdateValidationStats {
             total_validated: self.total_validated.load(Ordering::Relaxed),
             total_rejected: self.total_rejected.load(Ordering::Relaxed),
-            registered_validators: self.validators.read().unwrap_or_else(|e| e.into_inner()).len(),
+            registered_validators: self
+                .validators
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .len(),
         }
     }
 
     /// Get recent validation log entries.
     pub fn recent_log(&self, limit: usize) -> Vec<UpdateValidationLogEntry> {
-        let log = self.validation_log.lock().unwrap_or_else(|e| e.into_inner());
+        let log = self
+            .validation_log
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         log.iter().rev().take(limit).cloned().collect()
     }
 }
@@ -336,14 +354,24 @@ impl WorkflowDeletionPipeline {
             visibility_cleaned: false,
         };
 
-        self.deletions.lock().unwrap_or_else(|e| e.into_inner()).insert(id, deletion);
-        self.queue.lock().unwrap_or_else(|e| e.into_inner()).push_back(id);
+        self.deletions
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(id, deletion);
+        self.queue
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push_back(id);
         id
     }
 
     /// Process the next deletion in the queue. Returns the deletion ID if processed.
     pub fn process_next(&self) -> Option<u64> {
-        let id = self.queue.lock().unwrap_or_else(|e| e.into_inner()).pop_front()?;
+        let id = self
+            .queue
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .pop_front()?;
         let mut deletions = self.deletions.lock().unwrap_or_else(|e| e.into_inner());
         let deletion = deletions.get_mut(&id)?;
 
@@ -367,7 +395,11 @@ impl WorkflowDeletionPipeline {
 
     /// Get the status of a deletion.
     pub fn get_deletion(&self, id: u64) -> Option<WorkflowDeletion> {
-        self.deletions.lock().unwrap_or_else(|e| e.into_inner()).get(&id).cloned()
+        self.deletions
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&id)
+            .cloned()
     }
 
     /// List pending deletions.
@@ -398,7 +430,12 @@ impl WorkflowDeletionPipeline {
 
     /// List all deletions.
     pub fn list_deletions(&self) -> Vec<WorkflowDeletion> {
-        self.deletions.lock().unwrap_or_else(|e| e.into_inner()).values().cloned().collect()
+        self.deletions
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .values()
+            .cloned()
+            .collect()
     }
 }
 
@@ -495,7 +532,10 @@ impl MutableStateRebuilder {
             error: None,
         };
 
-        self.rebuild_log.lock().unwrap_or_else(|e| e.into_inner()).push(result.clone());
+        self.rebuild_log
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(result.clone());
         result
     }
 
@@ -520,7 +560,10 @@ impl MutableStateRebuilder {
             error: Some(error.to_string()),
         };
 
-        self.rebuild_log.lock().unwrap_or_else(|e| e.into_inner()).push(result.clone());
+        self.rebuild_log
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(result.clone());
         result
     }
 
@@ -616,7 +659,12 @@ impl TaskValidator {
         }
 
         // Check for duplicate
-        if self.processed_tasks.read().unwrap_or_else(|e| e.into_inner()).contains(task_id) {
+        if self
+            .processed_tasks
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains(task_id)
+        {
             self.total_duplicate.fetch_add(1, Ordering::Relaxed);
             return TaskValidationResult::Duplicate(format!(
                 "Task '{}' already processed",
@@ -626,7 +674,10 @@ impl TaskValidator {
 
         // Check shard assignment
         if let Some(expected) = expected_shard {
-            let assignments = self.shard_assignments.read().unwrap_or_else(|e| e.into_inner());
+            let assignments = self
+                .shard_assignments
+                .read()
+                .unwrap_or_else(|e| e.into_inner());
             if let Some(&actual) = assignments.get(&workflow_key) {
                 if actual != expected {
                     self.total_stale.fetch_add(1, Ordering::Relaxed);
@@ -655,7 +706,12 @@ impl TaskValidator {
             return TaskValidationResult::Stale("Workflow already completed".into());
         }
 
-        if self.processed_tasks.read().unwrap_or_else(|e| e.into_inner()).contains(task_id) {
+        if self
+            .processed_tasks
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains(task_id)
+        {
             self.total_duplicate.fetch_add(1, Ordering::Relaxed);
             return TaskValidationResult::Duplicate(format!(
                 "Task '{}' already processed",
@@ -696,8 +752,16 @@ impl TaskValidator {
             total_validated: self.total_validated.load(Ordering::Relaxed),
             total_stale: self.total_stale.load(Ordering::Relaxed),
             total_duplicate: self.total_duplicate.load(Ordering::Relaxed),
-            completed_workflows: self.completed_workflows.read().unwrap_or_else(|e| e.into_inner()).len(),
-            processed_tasks: self.processed_tasks.read().unwrap_or_else(|e| e.into_inner()).len(),
+            completed_workflows: self
+                .completed_workflows
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .len(),
+            processed_tasks: self
+                .processed_tasks
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .len(),
         }
     }
 }
@@ -777,7 +841,10 @@ impl WorkflowTaskScheduler {
             child_verified: false,
         };
 
-        self.scheduled.lock().unwrap_or_else(|e| e.into_inner()).push(task.clone());
+        self.scheduled
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(task.clone());
         self.total_scheduled.fetch_add(1, Ordering::Relaxed);
         task
     }
@@ -927,13 +994,19 @@ impl BatchResetter {
             per_workflow,
         };
 
-        self.results.lock().unwrap_or_else(|e| e.into_inner()).push(result.clone());
+        self.results
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(result.clone());
         result
     }
 
     /// Get batch reset history.
     pub fn history(&self) -> Vec<BatchResetResult> {
-        self.results.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.results
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     /// Total batches executed.
@@ -1035,14 +1108,23 @@ impl OpSearchAttributeSchema {
             );
         }
 
-        *schema.system_attributes.write().unwrap_or_else(|e| e.into_inner()) = system_set;
-        *schema.definitions.write().unwrap_or_else(|e| e.into_inner()) = defs;
+        *schema
+            .system_attributes
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = system_set;
+        *schema
+            .definitions
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = defs;
         schema
     }
 
     /// Register a custom search attribute.
     pub fn register(&self, name: &str, attr_type: OpSearchAttributeType) -> Result<(), String> {
-        let system = self.system_attributes.read().unwrap_or_else(|e| e.into_inner());
+        let system = self
+            .system_attributes
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         if system.contains(name) {
             return Err(format!(
                 "'{}' is a system attribute and cannot be modified",
@@ -1051,38 +1133,56 @@ impl OpSearchAttributeSchema {
         }
         drop(system);
 
-        self.definitions.write().unwrap_or_else(|e| e.into_inner()).insert(
-            name.to_string(),
-            OpSearchAttributeDefinition {
-                name: name.to_string(),
-                attr_type,
-                is_system: false,
-                created_at_ms: now_ms(),
-            },
-        );
+        self.definitions
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(
+                name.to_string(),
+                OpSearchAttributeDefinition {
+                    name: name.to_string(),
+                    attr_type,
+                    is_system: false,
+                    created_at_ms: now_ms(),
+                },
+            );
         Ok(())
     }
 
     /// Delete a custom search attribute.
     pub fn delete(&self, name: &str) -> Result<(), String> {
-        let system = self.system_attributes.read().unwrap_or_else(|e| e.into_inner());
+        let system = self
+            .system_attributes
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         if system.contains(name) {
             return Err(format!("Cannot delete system attribute '{}'", name));
         }
         drop(system);
 
-        self.definitions.write().unwrap_or_else(|e| e.into_inner()).remove(name);
+        self.definitions
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(name);
         Ok(())
     }
 
     /// Get a search attribute definition.
     pub fn get(&self, name: &str) -> Option<OpSearchAttributeDefinition> {
-        self.definitions.read().unwrap_or_else(|e| e.into_inner()).get(name).cloned()
+        self.definitions
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(name)
+            .cloned()
     }
 
     /// List all search attributes.
     pub fn list(&self) -> Vec<OpSearchAttributeDefinition> {
-        self.definitions.read().unwrap_or_else(|e| e.into_inner()).values().cloned().collect()
+        self.definitions
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .values()
+            .cloned()
+            .collect()
     }
 
     /// List only custom (non-system) search attributes.
@@ -1098,7 +1198,10 @@ impl OpSearchAttributeSchema {
 
     /// Count total attributes.
     pub fn count(&self) -> usize {
-        self.definitions.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.definitions
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     /// Validate that a value matches the expected type for an attribute.
@@ -1261,12 +1364,21 @@ impl NexusEndpointManager {
 
     /// Get an endpoint by name.
     pub fn get(&self, name: &str) -> Option<NexusEndpointInfo> {
-        self.endpoints.read().unwrap_or_else(|e| e.into_inner()).get(name).cloned()
+        self.endpoints
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(name)
+            .cloned()
     }
 
     /// List all endpoints.
     pub fn list(&self) -> Vec<NexusEndpointInfo> {
-        self.endpoints.read().unwrap_or_else(|e| e.into_inner()).values().cloned().collect()
+        self.endpoints
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .values()
+            .cloned()
+            .collect()
     }
 
     /// List endpoints with pagination.
@@ -1275,7 +1387,13 @@ impl NexusEndpointManager {
         page_size: usize,
         offset: usize,
     ) -> (Vec<NexusEndpointInfo>, usize) {
-        let all: Vec<_> = self.endpoints.read().unwrap_or_else(|e| e.into_inner()).values().cloned().collect();
+        let all: Vec<_> = self
+            .endpoints
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .values()
+            .cloned()
+            .collect();
         let total = all.len();
         let page: Vec<_> = all.into_iter().skip(offset).take(page_size).collect();
         (page, total)
@@ -1283,7 +1401,10 @@ impl NexusEndpointManager {
 
     /// Count endpoints.
     pub fn count(&self) -> usize {
-        self.endpoints.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.endpoints
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 }
 
@@ -1339,7 +1460,10 @@ impl DeploymentVersionRamp {
             metadata: HashMap::new(),
         };
 
-        self.versions.write().unwrap_or_else(|e| e.into_inner()).insert(key, version.clone());
+        self.versions
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(key, version.clone());
         version
     }
 
@@ -1409,7 +1533,11 @@ impl DeploymentVersionRamp {
     /// Get a version.
     pub fn get_version(&self, deployment_name: &str, build_id: &str) -> Option<DeploymentVersion> {
         let key = format!("{}/{}", deployment_name, build_id);
-        self.versions.read().unwrap_or_else(|e| e.into_inner()).get(&key).cloned()
+        self.versions
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&key)
+            .cloned()
     }
 
     /// List versions for a deployment.
@@ -1431,7 +1559,11 @@ impl DeploymentVersionRamp {
             .unwrap_or_else(|e| e.into_inner())
             .get(deployment_name)
             .cloned()?;
-        self.versions.read().unwrap_or_else(|e| e.into_inner()).get(&key).cloned()
+        self.versions
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&key)
+            .cloned()
     }
 
     /// Update version metadata.
@@ -1468,7 +1600,10 @@ impl DeploymentVersionRamp {
 
     /// Count total versions.
     pub fn version_count(&self) -> usize {
-        self.versions.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.versions
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 }
 

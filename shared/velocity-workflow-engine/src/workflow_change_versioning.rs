@@ -236,15 +236,18 @@ impl ChangeVersionRegistry {
         self.total_decisions.fetch_add(1, Ordering::Relaxed);
 
         // Record audit trail
-        self.audit_trail.write().unwrap_or_else(|e| e.into_inner()).push(VersionAuditEntry {
-            workflow_key,
-            change_id: change_id.to_string(),
-            version,
-            min_supported,
-            max_supported,
-            was_replay: is_replay,
-            timestamp_ms: now_ms(),
-        });
+        self.audit_trail
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(VersionAuditEntry {
+                workflow_key,
+                change_id: change_id.to_string(),
+                version,
+                min_supported,
+                max_supported,
+                was_replay: is_replay,
+                timestamp_ms: now_ms(),
+            });
 
         VersionResult::Decided(version)
     }
@@ -270,12 +273,16 @@ impl ChangeVersionRegistry {
 
     /// Get all decisions for a workflow.
     pub fn get_workflow_decisions(&self, workflow_key: u64) -> Option<Vec<VersionDecision>> {
-        self.workflows.read().unwrap_or_else(|e| e.into_inner()).get(&workflow_key).map(|s| {
-            s.decision_order
-                .iter()
-                .filter_map(|cid| s.decisions.get(cid).cloned())
-                .collect()
-        })
+        self.workflows
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&workflow_key)
+            .map(|s| {
+                s.decision_order
+                    .iter()
+                    .filter_map(|cid| s.decisions.get(cid).cloned())
+                    .collect()
+            })
     }
 
     /// Get the number of decisions for a specific workflow.
@@ -289,7 +296,10 @@ impl ChangeVersionRegistry {
 
     /// Get the full audit trail.
     pub fn audit_trail(&self) -> Vec<VersionAuditEntry> {
-        self.audit_trail.read().unwrap_or_else(|e| e.into_inner()).clone()
+        self.audit_trail
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     /// Get audit entries for a specific workflow.
@@ -316,7 +326,10 @@ impl ChangeVersionRegistry {
 
     /// Total workflows tracked.
     pub fn tracked_workflow_count(&self) -> usize {
-        self.workflows.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.workflows
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     /// Total decisions made across all workflows.
@@ -341,7 +354,11 @@ impl ChangeVersionRegistry {
             total_decisions: self.total_decisions(),
             total_queries: self.total_queries(),
             total_incompatible: self.total_incompatible(),
-            audit_entries: self.audit_trail.read().unwrap_or_else(|e| e.into_inner()).len(),
+            audit_entries: self
+                .audit_trail
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .len(),
         }
     }
 

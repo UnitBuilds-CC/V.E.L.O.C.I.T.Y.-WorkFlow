@@ -238,7 +238,9 @@ impl TaskQueue {
                 return None;
             }
             // Recover guard + timeout result from poisoned mutex (avoids panic on poison).
-            let (new_map, _) = shard.condvar.wait_timeout(map, deadline - now)
+            let (new_map, _) = shard
+                .condvar
+                .wait_timeout(map, deadline - now)
                 .unwrap_or_else(|e| e.into_inner());
             map = new_map;
         }

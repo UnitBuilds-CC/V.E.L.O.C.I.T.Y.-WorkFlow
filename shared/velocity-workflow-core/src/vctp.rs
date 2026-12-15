@@ -278,8 +278,8 @@ impl Aes256GcmCipher {
 
     /// Encrypt data with AES-256-GCM, returning ciphertext + 16-byte GCM tag.
     pub fn encrypt(&self, data: &[u8], sequence: u64) -> Vec<u8> {
-        use aes_gcm::{Aes256Gcm, KeyInit, Nonce};
         use aes_gcm::aead::Aead;
+        use aes_gcm::{Aes256Gcm, KeyInit, Nonce};
 
         let cipher = Aes256Gcm::new_from_slice(&self.key).expect("Invalid key length");
         let nonce_bytes = Self::derive_nonce(sequence);
@@ -291,8 +291,8 @@ impl Aes256GcmCipher {
     /// Decrypt data with AES-256-GCM. Input should be ciphertext + 16-byte GCM tag.
     /// Returns None if authentication fails (tampered data).
     pub fn decrypt(&self, data: &[u8], sequence: u64) -> Option<Vec<u8>> {
-        use aes_gcm::{Aes256Gcm, KeyInit, Nonce};
         use aes_gcm::aead::Aead;
+        use aes_gcm::{Aes256Gcm, KeyInit, Nonce};
 
         let cipher = Aes256Gcm::new_from_slice(&self.key).expect("Invalid key length");
         let nonce_bytes = Self::derive_nonce(sequence);
@@ -776,7 +776,7 @@ mod tests {
         assert!(window.check_and_record(25));
         assert!(window.check_and_record(75));
         assert!(window.check_and_record(15)); // 75 - 15 = 60 < 64, within window
-        // All should be accepted (within window)
+                                              // All should be accepted (within window)
         assert_eq!(window.tracked_count(), 4);
         // Duplicates still rejected
         assert!(!window.check_and_record(50));
@@ -793,7 +793,7 @@ mod tests {
         // Old sequences should be rejected
         assert!(!window.check_and_record(0));
         assert!(!window.check_and_record(935)); // 1000 - 935 = 65 > 64
-        // Recent sequences should still work
+                                                // Recent sequences should still work
         assert!(window.check_and_record(950)); // 1000 - 950 = 50 < 64
     }
 
@@ -810,7 +810,9 @@ mod tests {
         // AES-256-GCM adds 16-byte authentication tag
         assert_eq!(ciphertext.len(), original.len() + 16);
 
-        let decrypted = cipher.decrypt(&ciphertext, sequence).expect("Decryption failed");
+        let decrypted = cipher
+            .decrypt(&ciphertext, sequence)
+            .expect("Decryption failed");
         assert_eq!(&decrypted, original);
     }
 

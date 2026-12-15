@@ -213,7 +213,10 @@ impl SyncMatchProtocol {
         let task_id = format!("task-{}", task.task_id);
 
         // Check for waiting pollers
-        let mut pending = self.pending_matches.write().unwrap_or_else(|e| e.into_inner());
+        let mut pending = self
+            .pending_matches
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         let match_key = format!(
             "{}:{}:{}",
             task.task_queue, task.build_id, task.task_type as u8
@@ -272,7 +275,10 @@ impl SyncMatchProtocol {
         timeout_ms: u64,
     ) -> Option<DeepPhysicalTask> {
         let match_key = format!("{}:{}:{}", task_queue, build_id, tq_type as u8);
-        let mut pending = self.pending_matches.write().unwrap_or_else(|e| e.into_inner());
+        let mut pending = self
+            .pending_matches
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
 
         // Look for a waiting task
         let task_key = pending
@@ -317,7 +323,10 @@ impl SyncMatchProtocol {
     }
 
     pub fn cleanup_expired(&self) -> usize {
-        let mut pending = self.pending_matches.write().unwrap_or_else(|e| e.into_inner());
+        let mut pending = self
+            .pending_matches
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         let now = Instant::now();
         let expired: Vec<String> = pending
             .iter()
@@ -427,7 +436,10 @@ impl TaskQueueCounter {
     }
 
     pub fn reset(&self) {
-        self.counts.write().unwrap_or_else(|e| e.into_inner()).clear();
+        self.counts
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
     }
 }
 
@@ -462,11 +474,17 @@ impl MatchingWorker {
     }
 
     pub fn unregister_task_queue(&self, task_queue: &str) {
-        self.task_queues.write().unwrap_or_else(|e| e.into_inner()).remove(task_queue);
+        self.task_queues
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(task_queue);
     }
 
     pub fn record_poll(&self) {
-        *self.last_poll_time.lock().unwrap_or_else(|e| e.into_inner()) = Instant::now();
+        *self
+            .last_poll_time
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = Instant::now();
     }
 
     pub fn record_completion(&self) {
@@ -474,7 +492,10 @@ impl MatchingWorker {
     }
 
     pub fn time_since_last_poll(&self) -> Duration {
-        self.last_poll_time.lock().unwrap_or_else(|e| e.into_inner()).elapsed()
+        self.last_poll_time
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .elapsed()
     }
 
     pub fn set_draining(&self, draining: bool) {
@@ -519,7 +540,11 @@ impl MatchingWorkerManager {
     }
 
     pub fn deregister_worker(&self, worker_id: &str) -> Option<Arc<MatchingWorker>> {
-        let removed = self.workers.write().unwrap_or_else(|e| e.into_inner()).remove(worker_id);
+        let removed = self
+            .workers
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(worker_id);
         if removed.is_some() {
             self.stats
                 .workers_deregistered
@@ -670,23 +695,29 @@ impl StickyMatcher {
         ttl_ms: u64,
     ) {
         let key = format!("{}:{}", workflow_id, run_id);
-        self.sticky_assignments.write().unwrap_or_else(|e| e.into_inner()).insert(
-            key,
-            StickyAssignment {
-                workflow_id: workflow_id.to_string(),
-                run_id: run_id.to_string(),
-                worker_id: worker_id.to_string(),
-                task_queue: task_queue.to_string(),
-                assigned_at: Instant::now(),
-                ttl_ms,
-            },
-        );
+        self.sticky_assignments
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(
+                key,
+                StickyAssignment {
+                    workflow_id: workflow_id.to_string(),
+                    run_id: run_id.to_string(),
+                    worker_id: worker_id.to_string(),
+                    task_queue: task_queue.to_string(),
+                    assigned_at: Instant::now(),
+                    ttl_ms,
+                },
+            );
         self.stats.assignments.fetch_add(1, Ordering::Relaxed);
     }
 
     pub fn get_sticky_worker(&self, workflow_id: &str, run_id: &str) -> Option<String> {
         let key = format!("{}:{}", workflow_id, run_id);
-        let assignments = self.sticky_assignments.read().unwrap_or_else(|e| e.into_inner());
+        let assignments = self
+            .sticky_assignments
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         if let Some(assignment) = assignments.get(&key) {
             if assignment.assigned_at.elapsed().as_millis() as u64 <= assignment.ttl_ms {
                 self.stats.sticky_hits.fetch_add(1, Ordering::Relaxed);
@@ -700,7 +731,10 @@ impl StickyMatcher {
     }
 
     pub fn cleanup_expired(&self) -> usize {
-        let mut assignments = self.sticky_assignments.write().unwrap_or_else(|e| e.into_inner());
+        let mut assignments = self
+            .sticky_assignments
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         let expired: Vec<String> = assignments
             .iter()
             .filter(|(_, v)| v.assigned_at.elapsed().as_millis() as u64 > v.ttl_ms)
@@ -751,19 +785,25 @@ impl RateLimitedDispatcher {
     }
 
     pub fn set_rate(&self, task_queue: &str, max_per_second: f64) {
-        self.dispatch_rates.write().unwrap_or_else(|e| e.into_inner()).insert(
-            task_queue.to_string(),
-            DispatchRate {
-                task_queue: task_queue.to_string(),
-                max_per_second,
-                current_tokens: max_per_second,
-                last_refill: Instant::now(),
-            },
-        );
+        self.dispatch_rates
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(
+                task_queue.to_string(),
+                DispatchRate {
+                    task_queue: task_queue.to_string(),
+                    max_per_second,
+                    current_tokens: max_per_second,
+                    last_refill: Instant::now(),
+                },
+            );
     }
 
     pub fn try_dispatch(&self, task_queue: &str) -> bool {
-        let mut rates = self.dispatch_rates.write().unwrap_or_else(|e| e.into_inner());
+        let mut rates = self
+            .dispatch_rates
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         if let Some(rate) = rates.get_mut(task_queue) {
             let now = Instant::now();
             let elapsed = now.duration_since(rate.last_refill).as_secs_f64();

@@ -52,7 +52,10 @@ impl ReachabilityTracker {
 
     /// Record a poll from a worker on a task queue.
     pub fn record_poll(&self, task_queue: &str, timestamp: u64) {
-        let mut activity = self.task_queue_activity.lock().unwrap_or_else(|e| e.into_inner());
+        let mut activity = self
+            .task_queue_activity
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let entry = activity.entry(task_queue.to_string()).or_insert((0, 0));
         entry.0 = timestamp;
         entry.1 += 1;
@@ -60,7 +63,10 @@ impl ReachabilityTracker {
 
     /// Record a worker disconnect.
     pub fn record_disconnect(&self, task_queue: &str) {
-        let mut activity = self.task_queue_activity.lock().unwrap_or_else(|e| e.into_inner());
+        let mut activity = self
+            .task_queue_activity
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         if let Some(entry) = activity.get_mut(task_queue) {
             entry.1 = entry.1.saturating_sub(1);
         }
@@ -68,7 +74,10 @@ impl ReachabilityTracker {
 
     /// Check reachability for a task queue.
     pub fn check_reachability(&self, query: &ReachabilityQuery) -> ReachabilityResult {
-        let activity = self.task_queue_activity.lock().unwrap_or_else(|e| e.into_inner());
+        let activity = self
+            .task_queue_activity
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let (last_seen, worker_count) = activity.get(&query.task_queue).copied().unwrap_or((0, 0));
 
         let is_reachable = worker_count > 0;
@@ -94,7 +103,10 @@ impl ReachabilityTracker {
 
     /// List all unreachable task queues.
     pub fn list_unreachable(&self) -> Vec<String> {
-        let activity = self.task_queue_activity.lock().unwrap_or_else(|e| e.into_inner());
+        let activity = self
+            .task_queue_activity
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         activity
             .iter()
             .filter(|(_, (_, count))| *count == 0)
@@ -104,7 +116,10 @@ impl ReachabilityTracker {
 
     /// List all reachable task queues.
     pub fn list_reachable(&self) -> Vec<String> {
-        let activity = self.task_queue_activity.lock().unwrap_or_else(|e| e.into_inner());
+        let activity = self
+            .task_queue_activity
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         activity
             .iter()
             .filter(|(_, (_, count))| *count > 0)
@@ -114,17 +129,26 @@ impl ReachabilityTracker {
 
     /// Get activity summary.
     pub fn activity_summary(&self) -> HashMap<String, (u64, usize)> {
-        self.task_queue_activity.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.task_queue_activity
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     /// Clear all activity data.
     pub fn clear(&self) {
-        self.task_queue_activity.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        self.task_queue_activity
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
     }
 
     /// Count tracked task queues.
     pub fn tracked_count(&self) -> usize {
-        self.task_queue_activity.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.task_queue_activity
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 }
 

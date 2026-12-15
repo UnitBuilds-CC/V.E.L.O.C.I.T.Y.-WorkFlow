@@ -315,10 +315,16 @@ impl TransactionManager {
             .transactions_committed
             .fetch_add(1, Ordering::Relaxed);
         self.stats.total_operations.fetch_add(
-            tx.operations.read().unwrap_or_else(|e| e.into_inner()).len() as u64,
+            tx.operations
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .len() as u64,
             Ordering::Relaxed,
         );
-        self.active_transactions.write().unwrap_or_else(|e| e.into_inner()).remove(&tx.tx_id);
+        self.active_transactions
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&tx.tx_id);
         Ok(())
     }
 
@@ -331,7 +337,10 @@ impl TransactionManager {
         self.stats
             .transactions_rolled_back
             .fetch_add(1, Ordering::Relaxed);
-        self.active_transactions.write().unwrap_or_else(|e| e.into_inner()).remove(&tx.tx_id);
+        self.active_transactions
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&tx.tx_id);
         Ok(())
     }
 
@@ -339,7 +348,10 @@ impl TransactionManager {
         if *tx.state.read().unwrap_or_else(|e| e.into_inner()) != TransactionState::Active {
             return Err(PersistenceError::TransactionError("Not active".into()));
         }
-        tx.operations.write().unwrap_or_else(|e| e.into_inner()).push(op);
+        tx.operations
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(op);
         Ok(())
     }
 }
@@ -419,7 +431,10 @@ impl InMemoryExecutionStore {
         run_id: &str,
     ) -> Result<(), PersistenceError> {
         let key = Self::exec_key(namespace_id, workflow_id, run_id);
-        self.executions.write().unwrap_or_else(|e| e.into_inner()).remove(&key);
+        self.executions
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&key);
         self.stats.deletes.fetch_add(1, Ordering::Relaxed);
         Ok(())
     }
@@ -466,7 +481,10 @@ impl InMemoryExecutionStore {
     }
 
     pub fn execution_count(&self) -> usize {
-        self.executions.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.executions
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 }
 
@@ -609,8 +627,14 @@ impl InMemoryMetadataStore {
     }
 
     pub fn create_namespace(&self, data: NamespaceData) -> Result<(), PersistenceError> {
-        let mut by_id = self.namespaces_by_id.write().unwrap_or_else(|e| e.into_inner());
-        let mut by_name = self.namespaces_by_name.write().unwrap_or_else(|e| e.into_inner());
+        let mut by_id = self
+            .namespaces_by_id
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
+        let mut by_name = self
+            .namespaces_by_name
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         if by_id.contains_key(&data.id) {
             return Err(PersistenceError::ConditionFailed(
                 "Namespace ID exists".into(),
@@ -655,7 +679,10 @@ impl InMemoryMetadataStore {
     }
 
     pub fn update_namespace(&self, data: NamespaceData) -> Result<(), PersistenceError> {
-        let mut by_id = self.namespaces_by_id.write().unwrap_or_else(|e| e.into_inner());
+        let mut by_id = self
+            .namespaces_by_id
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         if !by_id.contains_key(&data.id) {
             return Err(PersistenceError::NotFound(data.id.clone()));
         }
@@ -665,11 +692,17 @@ impl InMemoryMetadataStore {
     }
 
     pub fn delete_namespace(&self, id: &str) -> Result<(), PersistenceError> {
-        let mut by_id = self.namespaces_by_id.write().unwrap_or_else(|e| e.into_inner());
+        let mut by_id = self
+            .namespaces_by_id
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         let ns = by_id
             .remove(id)
             .ok_or(PersistenceError::NotFound(id.into()))?;
-        self.namespaces_by_name.write().unwrap_or_else(|e| e.into_inner()).remove(&ns.name);
+        self.namespaces_by_name
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&ns.name);
         self.stats.deletes.fetch_add(1, Ordering::Relaxed);
         Ok(())
     }
@@ -679,7 +712,10 @@ impl InMemoryMetadataStore {
         page_size: usize,
         page_token: &PageToken,
     ) -> PaginatedResult<NamespaceData> {
-        let by_id = self.namespaces_by_id.read().unwrap_or_else(|e| e.into_inner());
+        let by_id = self
+            .namespaces_by_id
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         let all: Vec<_> = by_id.values().cloned().collect();
         let offset = page_token.offset() as usize;
         let end = (offset + page_size).min(all.len());
@@ -702,7 +738,10 @@ impl InMemoryMetadataStore {
     }
 
     pub fn namespace_count(&self) -> usize {
-        self.namespaces_by_id.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.namespaces_by_id
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 }
 
@@ -746,7 +785,10 @@ impl InMemoryVisibilityStore {
     }
 
     pub fn record_workflow_started(&self, record: VisibilityRecord) {
-        self.records.write().unwrap_or_else(|e| e.into_inner()).push(record);
+        self.records
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(record);
         self.stats.records_added.fetch_add(1, Ordering::Relaxed);
     }
 
@@ -769,9 +811,14 @@ impl InMemoryVisibilityStore {
     }
 
     pub fn delete_visibility(&self, namespace_id: &str, workflow_id: &str, run_id: &str) {
-        self.records.write().unwrap_or_else(|e| e.into_inner()).retain(|r| {
-            !(r.namespace_id == namespace_id && r.workflow_id == workflow_id && r.run_id == run_id)
-        });
+        self.records
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .retain(|r| {
+                !(r.namespace_id == namespace_id
+                    && r.workflow_id == workflow_id
+                    && r.run_id == run_id)
+            });
         self.stats.records_deleted.fetch_add(1, Ordering::Relaxed);
     }
 
@@ -855,7 +902,12 @@ impl InMemoryQueueStore {
     }
 
     pub fn total_depth(&self) -> usize {
-        self.queues.read().unwrap_or_else(|e| e.into_inner()).values().map(|q| q.len()).sum()
+        self.queues
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .values()
+            .map(|q| q.len())
+            .sum()
     }
 }
 
@@ -1306,14 +1358,20 @@ mod tests {
     fn test_transaction_manager() {
         let tm = TransactionManager::new();
         let tx = tm.begin();
-        assert_eq!(*tx.state.read().unwrap_or_else(|e| e.into_inner()), TransactionState::Active);
+        assert_eq!(
+            *tx.state.read().unwrap_or_else(|e| e.into_inner()),
+            TransactionState::Active
+        );
         tm.add_op(
             &tx,
             TransactionOp::PutExecution(make_execution("ns", "wf", "run")),
         )
         .unwrap();
         tm.commit(&tx).unwrap();
-        assert_eq!(*tx.state.read().unwrap_or_else(|e| e.into_inner()), TransactionState::Committed);
+        assert_eq!(
+            *tx.state.read().unwrap_or_else(|e| e.into_inner()),
+            TransactionState::Committed
+        );
         assert_eq!(tm.stats.transactions_committed.load(Ordering::Relaxed), 1);
     }
 
@@ -1322,7 +1380,10 @@ mod tests {
         let tm = TransactionManager::new();
         let tx = tm.begin();
         tm.rollback(&tx).unwrap();
-        assert_eq!(*tx.state.read().unwrap_or_else(|e| e.into_inner()), TransactionState::RolledBack);
+        assert_eq!(
+            *tx.state.read().unwrap_or_else(|e| e.into_inner()),
+            TransactionState::RolledBack
+        );
     }
 
     #[test]

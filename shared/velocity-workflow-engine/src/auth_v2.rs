@@ -118,7 +118,10 @@ impl ApiKeyManager {
         };
 
         let prefix = hash_hex[..8].to_string();
-        self.keys.lock().unwrap_or_else(|e| e.into_inner()).insert(hash_hex.clone(), api_key);
+        self.keys
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(hash_hex.clone(), api_key);
         self.prefix_index
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -291,8 +294,9 @@ impl OAuth2Validator {
                 return Err(AuthError::InvalidSignature);
             }
             let signing_input = format!("{}.{}", parts[0], parts[1]);
-            let mut mac = <Hmac::<Sha256> as Mac>::new_from_slice(self.config.client_secret.as_bytes())
-                .map_err(|_| AuthError::InvalidSignature)?;
+            let mut mac =
+                <Hmac<Sha256> as Mac>::new_from_slice(self.config.client_secret.as_bytes())
+                    .map_err(|_| AuthError::InvalidSignature)?;
             mac.update(signing_input.as_bytes());
             let expected_sig = mac.finalize().into_bytes();
             let expected_b64 = base64url_encode(&expected_sig);
@@ -558,7 +562,10 @@ impl AuditLogger {
             let remove_count = self.max_entries / 10; // remove 10% at a time
             logs.drain(..remove_count);
             // Rebuild resource index after eviction
-            let mut ridx = self.resource_index.lock().unwrap_or_else(|e| e.into_inner());
+            let mut ridx = self
+                .resource_index
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
             ridx.clear();
             for (i, log) in logs.iter().enumerate() {
                 ridx.entry(log.resource.clone()).or_default().push(i);
@@ -621,7 +628,10 @@ impl AuditLogger {
     /// Get all logs for a specific resource.
     pub fn get_logs_for_resource(&self, resource: &str) -> Vec<AuditLog> {
         let logs = self.logs.lock().unwrap_or_else(|e| e.into_inner());
-        let ridx = self.resource_index.lock().unwrap_or_else(|e| e.into_inner());
+        let ridx = self
+            .resource_index
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         if let Some(indices) = ridx.get(resource) {
             indices
                 .iter()
@@ -733,10 +743,9 @@ impl EncryptionAtRest {
         let nonce = Nonce::from_slice(&nonce_bytes);
 
         let state = self.state.read().unwrap_or_else(|e| e.into_inner());
-        let ciphertext = state
-            .cipher
-            .encrypt(nonce, data)
-            .expect("AES-256-GCM encryption must not fail — plaintext fallback is a security violation");
+        let ciphertext = state.cipher.encrypt(nonce, data).expect(
+            "AES-256-GCM encryption must not fail — plaintext fallback is a security violation",
+        );
 
         let mut output = Vec::with_capacity(1 + 32 + 12 + ciphertext.len());
 
@@ -862,12 +871,20 @@ impl EncryptionAtRest {
 
     /// Number of retired keys retained for backward-compatible decryption.
     pub fn retired_key_count(&self) -> usize {
-        self.state.read().unwrap_or_else(|e| e.into_inner()).retired_keys.len()
+        self.state
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .retired_keys
+            .len()
     }
 
     /// Get a snapshot of the current config.
     pub fn config(&self) -> EncryptionConfig {
-        self.state.read().unwrap_or_else(|e| e.into_inner()).config.clone()
+        self.state
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .config
+            .clone()
     }
 }
 

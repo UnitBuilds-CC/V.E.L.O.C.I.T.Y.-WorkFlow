@@ -306,10 +306,17 @@ fn base64_decode(input: &str) -> Result<Vec<u8>, ()> {
     fn val(c: u8) -> Result<u32, ()> {
         match c {
             b'=' => Ok(0),
-            _ => CHARS.iter().position(|&x| x == c).map(|p| p as u32).ok_or(()),
+            _ => CHARS
+                .iter()
+                .position(|&x| x == c)
+                .map(|p| p as u32)
+                .ok_or(()),
         }
     }
-    let bytes: Vec<u8> = input.bytes().filter(|&b| b != b'=' && CHARS.contains(&b)).collect();
+    let bytes: Vec<u8> = input
+        .bytes()
+        .filter(|&b| b != b'=' && CHARS.contains(&b))
+        .collect();
     let pad = input.bytes().filter(|&b| b == b'=').count();
     let mut result = Vec::with_capacity(bytes.len() * 3 / 4);
     for chunk in input.as_bytes().chunks(4) {
@@ -318,8 +325,16 @@ fn base64_decode(input: &str) -> Result<Vec<u8>, ()> {
         }
         let a = val(chunk[0])?;
         let b = val(chunk[1])?;
-        let c = if chunk.len() > 2 && chunk[2] != b'=' { val(chunk[2])? } else { 0 };
-        let d = if chunk.len() > 3 && chunk[3] != b'=' { val(chunk[3])? } else { 0 };
+        let c = if chunk.len() > 2 && chunk[2] != b'=' {
+            val(chunk[2])?
+        } else {
+            0
+        };
+        let d = if chunk.len() > 3 && chunk[3] != b'=' {
+            val(chunk[3])?
+        } else {
+            0
+        };
         let triple = (a << 18) | (b << 12) | (c << 6) | d;
         result.push(((triple >> 16) & 0xFF) as u8);
         if chunk.len() > 2 && chunk[2] != b'=' {

@@ -82,7 +82,10 @@ impl DeploymentManager {
         let series = deployment.series_name.clone();
         drop(deployments);
 
-        let mut current = self.current_by_series.lock().unwrap_or_else(|e| e.into_inner());
+        let mut current = self
+            .current_by_series
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         current.insert(series, id.to_string());
 
         let mut deployments = self.deployments.lock().unwrap_or_else(|e| e.into_inner());
@@ -128,7 +131,11 @@ impl DeploymentManager {
 
     /// Get a deployment by ID.
     pub fn get_deployment(&self, id: &str) -> Option<Deployment> {
-        self.deployments.lock().unwrap_or_else(|e| e.into_inner()).get(id).cloned()
+        self.deployments
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(id)
+            .cloned()
     }
 
     /// List deployments, optionally filtered by series.
@@ -146,9 +153,16 @@ impl DeploymentManager {
 
     /// Get the current deployment for a series.
     pub fn get_current_deployment(&self, series: &str) -> Option<Deployment> {
-        let current = self.current_by_series.lock().unwrap_or_else(|e| e.into_inner());
+        let current = self
+            .current_by_series
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let id = current.get(series)?;
-        self.deployments.lock().unwrap_or_else(|e| e.into_inner()).get(id).cloned()
+        self.deployments
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(id)
+            .cloned()
     }
 
     /// Set the current deployment for a series.
@@ -179,12 +193,18 @@ impl DeploymentManager {
 
     /// Count total deployments.
     pub fn deployment_count(&self) -> usize {
-        self.deployments.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.deployments
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     /// Count series.
     pub fn series_count(&self) -> usize {
-        self.current_by_series.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.current_by_series
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 }
 

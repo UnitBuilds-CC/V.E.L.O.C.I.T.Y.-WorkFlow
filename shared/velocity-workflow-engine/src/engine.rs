@@ -23,18 +23,19 @@ use crate::cron::CronScheduler;
 use crate::db_adapter::{DatabaseAdapter, WorkflowRecord};
 use crate::dynamic_config::DynamicConfig;
 use crate::event_history::HistoryStore;
+use crate::graceful_shutdown::{GracefulShutdownConfig, ShutdownController};
 use crate::hardware_integration::HardwareAbstractionLayer;
 use crate::heartbeat::HeartbeatTracker;
 use crate::matching_service::{MatchTask, MatchingService, MatchingServiceConfig};
 use crate::memo::MemoStore;
 use crate::metrics::MetricsRegistry;
 use crate::namespace::NamespaceRegistry;
-use crate::relay::RelayManager;
 use crate::partition::PartitionManager;
 use crate::patch::PatchRegistry;
 use crate::payload_codec::CodecChain;
 use crate::query_handler::QueryRegistry;
 use crate::rate_limiter::RateLimiter;
+use crate::relay::RelayManager;
 use crate::replay::ReplayEngine;
 use crate::replication_transport::ReplicationTransport;
 use crate::saga::SagaOrchestrator;
@@ -48,7 +49,6 @@ use crate::worker_process::WorkerProcessManager;
 use crate::worker_registry::WorkerRegistry;
 use crate::worker_versioning::WorkerVersioning;
 use crate::workflow_reset::{ResetReason, WorkflowResetter};
-use crate::graceful_shutdown::{ShutdownController, GracefulShutdownConfig};
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -99,17 +99,29 @@ pub struct DurabilityConfig {
 impl DurabilityConfig {
     /// Maximum safety: fsync after every step.
     pub fn strict() -> Self {
-        Self { sync_steps: 0, flush_interval_ms: 0, direct_execution: false }
+        Self {
+            sync_steps: 0,
+            flush_interval_ms: 0,
+            direct_execution: false,
+        }
     }
 
     /// Balanced: fsync every N steps or every `flush_interval_ms`, whichever first.
     pub fn batched(sync_steps: u32, flush_interval_ms: u64) -> Self {
-        Self { sync_steps, flush_interval_ms, direct_execution: false }
+        Self {
+            sync_steps,
+            flush_interval_ms,
+            direct_execution: false,
+        }
     }
 
     /// Maximum throughput: rely entirely on background fsync thread.
     pub fn async_only(flush_interval_ms: u64) -> Self {
-        Self { sync_steps: u32::MAX, flush_interval_ms, direct_execution: false }
+        Self {
+            sync_steps: u32::MAX,
+            flush_interval_ms,
+            direct_execution: false,
+        }
     }
 
     /// Enable direct execution mode — caller drives the step loop, skip task queue.
@@ -300,7 +312,8 @@ impl FullEventPayload {
     /// Format: [event_type:u8][workflow_key:u64][sequence:u64][ts:u64]
     ///         [input_len:u32][input][output_len:u32][output][meta_len:u32][meta]
     pub fn encode(&self) -> Vec<u8> {
-        let total = 1 + 8 + 8 + 8 + 4 + self.input.len() + 4 + self.output.len() + 4 + self.metadata.len();
+        let total =
+            1 + 8 + 8 + 8 + 4 + self.input.len() + 4 + self.output.len() + 4 + self.metadata.len();
         let mut buf = Vec::with_capacity(total);
         buf.push(self.event_type as u8);
         buf.extend_from_slice(&self.workflow_key.to_le_bytes());
@@ -323,19 +336,23 @@ impl FullEventPayload {
         let mut pos = 0;
         let event_type = WalEventType::from_u8(data[pos])?;
         pos += 1;
-        let workflow_key = u64::from_le_bytes(data[pos..pos+8].try_into().ok()?);
+        let workflow_key = u64::from_le_bytes(data[pos..pos + 8].try_into().ok()?);
         pos += 8;
-        let sequence = u64::from_le_bytes(data[pos..pos+8].try_into().ok()?);
+        let sequence = u64::from_le_bytes(data[pos..pos + 8].try_into().ok()?);
         pos += 8;
-        let timestamp_ms = u64::from_le_bytes(data[pos..pos+8].try_into().ok()?);
+        let timestamp_ms = u64::from_le_bytes(data[pos..pos + 8].try_into().ok()?);
         pos += 8;
 
         let read_blob = |pos: &mut usize, data: &[u8]| -> Option<Vec<u8>> {
-            if *pos + 4 > data.len() { return None; }
-            let len = u32::from_le_bytes(data[*pos..*pos+4].try_into().ok()?) as usize;
+            if *pos + 4 > data.len() {
+                return None;
+            }
+            let len = u32::from_le_bytes(data[*pos..*pos + 4].try_into().ok()?) as usize;
             *pos += 4;
-            if *pos + len > data.len() { return None; }
-            let blob = data[*pos..*pos+len].to_vec();
+            if *pos + len > data.len() {
+                return None;
+            }
+            let blob = data[*pos..*pos + len].to_vec();
             *pos += len;
             Some(blob)
         };
@@ -344,7 +361,15 @@ impl FullEventPayload {
         let output = read_blob(&mut pos, data)?;
         let metadata = read_blob(&mut pos, data)?;
 
-        Some(Self { event_type, workflow_key, sequence, input, output, metadata, timestamp_ms })
+        Some(Self {
+            event_type,
+            workflow_key,
+            sequence,
+            input,
+            output,
+            metadata,
+            timestamp_ms,
+        })
     }
 }
 
@@ -872,9 +897,7 @@ impl WorkflowEngine {
                     timer_id.to_le_bytes().to_vec(),
                 );
                 // Re-drive: enqueue a workflow task so the worker resumes.
-                let tq_hash = workflows.with(workflow_key, |c| {
-                    c.map(|ctx| ctx.task_queue_hash)
-                });
+                let tq_hash = workflows.with(workflow_key, |c| c.map(|ctx| ctx.task_queue_hash));
                 if let Some(tq) = tq_hash {
                     task_queue.enqueue(
                         tq,
@@ -1066,7 +1089,12 @@ impl WorkflowEngine {
     ///
     /// Crash safety: worst case loses 1ms of steps (recovered from PG journal).
     /// Use `persist_step_strict()` when you need synchronous fsync per step.
-    pub fn persist_step_async(&self, key: u64, step: u32, _namespace_name: &str) -> Result<(), String> {
+    pub fn persist_step_async(
+        &self,
+        key: u64,
+        step: u32,
+        _namespace_name: &str,
+    ) -> Result<(), String> {
         // Step 1: complete in-memory + WAL append (group commit via background fsync)
         self.complete_step(key, step, vec![]);
         // Step 2: fire-and-forget PG write (best-effort, non-blocking)
@@ -1080,7 +1108,12 @@ impl WorkflowEngine {
     /// Strict per-step persistence with synchronous fsync.
     /// Guarantees the step is durable on disk before returning.
     /// Use when you need zero data loss at the cost of per-step fsync latency.
-    pub fn persist_step_strict(&self, key: u64, step: u32, _namespace_name: &str) -> Result<(), String> {
+    pub fn persist_step_strict(
+        &self,
+        key: u64,
+        step: u32,
+        _namespace_name: &str,
+    ) -> Result<(), String> {
         // Complete in-memory + WAL append + immediate fsync
         self.complete_step_sync(key, step, vec![])?;
         // PG write (synchronous)
@@ -1129,10 +1162,11 @@ impl WorkflowEngine {
     /// Each step is crash-durable before the next step starts — if the process dies
     /// at any point, recovery replays completed steps from WAL and re-executes the rest.
     pub fn run_bench_workflow(&self, namespace_name: &str) -> Result<u64, String> {
-        let wf_id = self.next_run_id.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let wf_id = self
+            .next_run_id
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let key = self.start_workflow(
-            wf_id,
-            11, // workflow_type_id = len("simple_workflow")
+            wf_id, 11, // workflow_type_id = len("simple_workflow")
             0,  // namespace_id
             0,  // task_queue_hash
             10, // total_steps
@@ -1511,7 +1545,10 @@ impl WorkflowEngine {
                 Ok(())
             }
             DurabilityMode::Production => {
-                let wal = self.wal.as_ref().ok_or("WAL not enabled in production mode")?;
+                let wal = self
+                    .wal
+                    .as_ref()
+                    .ok_or("WAL not enabled in production mode")?;
                 let seq = self.event_sequence_counter.fetch_add(1, Ordering::Relaxed);
                 let now_ms = std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
@@ -1550,16 +1587,31 @@ impl WorkflowEngine {
                 wal.sync().map_err(|e| format!("WAL fsync failed: {}", e))?;
                 // Store FullEventPayload in history store for replay verification
                 let hist_type = match event_type {
-                    WalEventType::WorkflowStarted => crate::event_history::HistoryEventType::WorkflowStarted,
-                    WalEventType::StepCompleted => crate::event_history::HistoryEventType::StepCompleted,
-                    WalEventType::SignalReceived => crate::event_history::HistoryEventType::SignalReceived,
-                    WalEventType::WorkflowCompleted => crate::event_history::HistoryEventType::WorkflowCompleted,
-                    WalEventType::WorkflowFailed => crate::event_history::HistoryEventType::WorkflowFailed,
-                    WalEventType::WorkflowCanceled => crate::event_history::HistoryEventType::WorkflowCanceled,
-                    WalEventType::WorkflowTerminated => crate::event_history::HistoryEventType::WorkflowTerminated,
+                    WalEventType::WorkflowStarted => {
+                        crate::event_history::HistoryEventType::WorkflowStarted
+                    }
+                    WalEventType::StepCompleted => {
+                        crate::event_history::HistoryEventType::StepCompleted
+                    }
+                    WalEventType::SignalReceived => {
+                        crate::event_history::HistoryEventType::SignalReceived
+                    }
+                    WalEventType::WorkflowCompleted => {
+                        crate::event_history::HistoryEventType::WorkflowCompleted
+                    }
+                    WalEventType::WorkflowFailed => {
+                        crate::event_history::HistoryEventType::WorkflowFailed
+                    }
+                    WalEventType::WorkflowCanceled => {
+                        crate::event_history::HistoryEventType::WorkflowCanceled
+                    }
+                    WalEventType::WorkflowTerminated => {
+                        crate::event_history::HistoryEventType::WorkflowTerminated
+                    }
                     _ => return Ok(()),
                 };
-                self.history_store.record_event(workflow_key, hist_type, encoded);
+                self.history_store
+                    .record_event(workflow_key, hist_type, encoded);
                 Ok(())
             }
         }
@@ -1590,26 +1642,36 @@ impl WorkflowEngine {
             let key = record.workflow_key;
             match record.event_type {
                 WalEventType::WorkflowStarted => {
-                    if record.data.len() < 36 { continue; }
+                    if record.data.len() < 36 {
+                        continue;
+                    }
                     let workflow_id = match record.data[0..8].try_into() {
-                        Ok(a) => u64::from_le_bytes(a), Err(_) => continue,
+                        Ok(a) => u64::from_le_bytes(a),
+                        Err(_) => continue,
                     };
                     let workflow_type_id = match record.data[8..16].try_into() {
-                        Ok(a) => u64::from_le_bytes(a), Err(_) => continue,
+                        Ok(a) => u64::from_le_bytes(a),
+                        Err(_) => continue,
                     };
                     let namespace_id = match record.data[16..24].try_into() {
-                        Ok(a) => u64::from_le_bytes(a), Err(_) => continue,
+                        Ok(a) => u64::from_le_bytes(a),
+                        Err(_) => continue,
                     };
                     let task_queue_hash = match record.data[24..32].try_into() {
-                        Ok(a) => u64::from_le_bytes(a), Err(_) => continue,
+                        Ok(a) => u64::from_le_bytes(a),
+                        Err(_) => continue,
                     };
                     let total_steps = match record.data[32..36].try_into() {
-                        Ok(a) => u32::from_le_bytes(a), Err(_) => continue,
+                        Ok(a) => u32::from_le_bytes(a),
+                        Err(_) => continue,
                     };
                     verify_pool.insert_if_absent(key, {
                         let mut ctx = WorkflowContext::new(
-                            workflow_id, key & 0xFFFFFFFF, workflow_type_id,
-                            task_queue_hash, total_steps,
+                            workflow_id,
+                            key & 0xFFFFFFFF,
+                            workflow_type_id,
+                            task_queue_hash,
+                            total_steps,
                         );
                         ctx.namespace_id = namespace_id;
                         ctx
@@ -1630,18 +1692,34 @@ impl WorkflowEngine {
                 WalEventType::WorkflowCompleted => {
                     verify_pool.with_mut(key, |c| {
                         if let Some(ctx) = c {
-                            ctx.complete(if record.data.is_empty() { None } else { Some(record.data.clone()) });
+                            ctx.complete(if record.data.is_empty() {
+                                None
+                            } else {
+                                Some(record.data.clone())
+                            });
                         }
                     });
                 }
                 WalEventType::WorkflowFailed => {
-                    verify_pool.with_mut(key, |c| { if let Some(ctx) = c { ctx.fail(); } });
+                    verify_pool.with_mut(key, |c| {
+                        if let Some(ctx) = c {
+                            ctx.fail();
+                        }
+                    });
                 }
                 WalEventType::WorkflowCanceled => {
-                    verify_pool.with_mut(key, |c| { if let Some(ctx) = c { ctx.cancel(); } });
+                    verify_pool.with_mut(key, |c| {
+                        if let Some(ctx) = c {
+                            ctx.cancel();
+                        }
+                    });
                 }
                 WalEventType::WorkflowTerminated => {
-                    verify_pool.with_mut(key, |c| { if let Some(ctx) = c { ctx.terminate(); } });
+                    verify_pool.with_mut(key, |c| {
+                        if let Some(ctx) = c {
+                            ctx.terminate();
+                        }
+                    });
                 }
                 _ => {}
             }
@@ -1796,7 +1874,10 @@ impl WorkflowEngine {
         &self.replication_transport
     }
     pub fn cloud_storage(&self) -> Arc<dyn CloudStorageAdapter> {
-        self.cloud_storage.read().unwrap_or_else(|e| e.into_inner()).clone()
+        self.cloud_storage
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     /// Access the hardware abstraction layer (read-only).
@@ -1811,7 +1892,10 @@ impl WorkflowEngine {
 
     /// Set the cloud storage adapter (e.g., switch from mock S3 to mock GCS).
     pub fn set_cloud_storage(&self, adapter: Arc<dyn CloudStorageAdapter>) {
-        *self.cloud_storage.write().unwrap_or_else(|e| e.into_inner()) = adapter;
+        *self
+            .cloud_storage
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = adapter;
     }
 
     /// Apply an incoming replication task from a remote cluster.
@@ -1862,7 +1946,10 @@ impl WorkflowEngine {
 
     /// Set the archive policy.
     pub fn set_archive_policy(&self, policy: ArchivePolicy) {
-        *self.archive_policy.write().unwrap_or_else(|e| e.into_inner()) = policy;
+        *self
+            .archive_policy
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = policy;
     }
 
     /// Get search attributes for a running workflow by its workflow_key.
@@ -1907,7 +1994,11 @@ impl WorkflowEngine {
 
     /// Start a new workflow execution. Creates the context, slab header, and schedules
     /// the first workflow task. Returns the workflow key.
-    #[tracing::instrument(level = "info", skip(self, input), fields(workflow_id, workflow_type_id, namespace_id, task_queue_hash))]
+    #[tracing::instrument(
+        level = "info",
+        skip(self, input),
+        fields(workflow_id, workflow_type_id, namespace_id, task_queue_hash)
+    )]
     pub fn start_workflow(
         &self,
         workflow_id: u64,
@@ -1929,7 +2020,11 @@ impl WorkflowEngine {
     }
 
     /// Start a workflow with search attributes registered in visibility.
-    #[tracing::instrument(level = "info", skip(self, input, search_attributes), fields(workflow_key, workflow_type_id, namespace_id))]
+    #[tracing::instrument(
+        level = "info",
+        skip(self, input, search_attributes),
+        fields(workflow_key, workflow_type_id, namespace_id)
+    )]
     pub fn start_workflow_with_attrs(
         &self,
         workflow_id: u64,
@@ -1949,7 +2044,10 @@ impl WorkflowEngine {
             c.is_some_and(|ctx| ctx.status == WorkflowStatus::Running)
         });
         if already_exists {
-            tracing::warn!(workflow_key = key, "start_workflow: workflow already running, ignoring duplicate start");
+            tracing::warn!(
+                workflow_key = key,
+                "start_workflow: workflow already running, ignoring duplicate start"
+            );
             return key;
         }
 
@@ -1994,7 +2092,10 @@ impl WorkflowEngine {
         // at this key, preventing the TOCTOU race between the existence check
         // above and this insert.
         if !self.workflows.insert_if_absent(key, ctx) {
-            tracing::warn!(workflow_key = key, "start_workflow: lost TOCTOU race, another caller inserted first");
+            tracing::warn!(
+                workflow_key = key,
+                "start_workflow: lost TOCTOU race, another caller inserted first"
+            );
             return key;
         }
 
@@ -2045,13 +2146,9 @@ impl WorkflowEngine {
         input_data.extend_from_slice(&namespace_id.to_le_bytes());
         input_data.extend_from_slice(&task_queue_hash.to_le_bytes());
         input_data.extend_from_slice(&total_steps.to_le_bytes());
-        if let Err(e) = self.append_durable_event(
-            WalEventType::WorkflowStarted,
-            key,
-            &input_data,
-            &[],
-            &[],
-        ) {
+        if let Err(e) =
+            self.append_durable_event(WalEventType::WorkflowStarted, key, &input_data, &[], &[])
+        {
             tracing::error!("Failed to persist WorkflowStarted event: {}", e);
         }
 
@@ -2094,14 +2191,16 @@ impl WorkflowEngine {
 
     /// Check if a step is completed (bitmask check, O(1)).
     pub fn is_step_completed(&self, workflow_key: u64, step: u32) -> bool {
-        self.workflows
-            .with(workflow_key, |c| c.is_some_and(|ctx| ctx.is_step_completed(step)))
+        self.workflows.with(workflow_key, |c| {
+            c.is_some_and(|ctx| ctx.is_step_completed(step))
+        })
     }
 
     /// Get the cached result for a completed step.
     pub fn get_step_result(&self, workflow_key: u64, step: u32) -> Option<Vec<u8>> {
-        self.workflows
-            .with(workflow_key, |c| c.and_then(|ctx| ctx.get_step_result(step).cloned()))
+        self.workflows.with(workflow_key, |c| {
+            c.and_then(|ctx| ctx.get_step_result(step).cloned())
+        })
     }
 
     /// Complete a step: store the result, update the bitmask + Merkle root, and schedule
@@ -2163,7 +2262,12 @@ impl WorkflowEngine {
     /// Complete a step with synchronous fsync — ensures durability before returning.
     /// This matches the durability model of competitors (DBOS/Restate/Temporal) where
     /// each step is fsynced to disk before the operation returns.
-    pub fn complete_step_sync(&self, workflow_key: u64, step: u32, result: Vec<u8>) -> Result<(), String> {
+    pub fn complete_step_sync(
+        &self,
+        workflow_key: u64,
+        step: u32,
+        result: Vec<u8>,
+    ) -> Result<(), String> {
         // Persist to WAL and fsync immediately
         if let Some(wal) = &self.wal {
             let mut data = Vec::with_capacity(4 + result.len());
@@ -2225,7 +2329,12 @@ impl WorkflowEngine {
     ///
     /// Crash safety: lose at most `sync_steps` steps (or `flush_interval_ms` of work).
     /// Throughput: approaches `complete_step` (no-fsync) as `sync_steps` increases.
-    pub fn complete_step_durable(&self, workflow_key: u64, step: u32, result: Vec<u8>) -> Result<(), String> {
+    pub fn complete_step_durable(
+        &self,
+        workflow_key: u64,
+        step: u32,
+        result: Vec<u8>,
+    ) -> Result<(), String> {
         let sync_steps = self.durability_config.sync_steps;
         let direct = self.durability_config.direct_execution;
 
@@ -2318,7 +2427,10 @@ impl WorkflowEngine {
 
         // Time-based floor: fsync if flush_interval_ms has elapsed
         let time_threshold = {
-            let last = self.last_sync_instant.read().unwrap_or_else(|e| e.into_inner());
+            let last = self
+                .last_sync_instant
+                .read()
+                .unwrap_or_else(|e| e.into_inner());
             last.elapsed() >= Duration::from_millis(self.durability_config.flush_interval_ms)
         };
 
@@ -2327,7 +2439,10 @@ impl WorkflowEngine {
                 wal.sync().map_err(|e| format!("WAL fsync failed: {}", e))?;
             }
             self.steps_since_sync.store(0, Ordering::Relaxed);
-            *self.last_sync_instant.write().unwrap_or_else(|e| e.into_inner()) = Instant::now();
+            *self
+                .last_sync_instant
+                .write()
+                .unwrap_or_else(|e| e.into_inner()) = Instant::now();
         }
 
         // Skip task queue in direct execution mode
@@ -2405,7 +2520,10 @@ impl WorkflowEngine {
         let count = self.steps_since_sync.fetch_add(1, Ordering::Relaxed) + 1;
         let step_threshold = count >= sync_steps;
         let time_threshold = {
-            let last = self.last_sync_instant.read().unwrap_or_else(|e| e.into_inner());
+            let last = self
+                .last_sync_instant
+                .read()
+                .unwrap_or_else(|e| e.into_inner());
             last.elapsed() >= Duration::from_millis(self.durability_config.flush_interval_ms)
         };
         if step_threshold || time_threshold {
@@ -2413,7 +2531,10 @@ impl WorkflowEngine {
                 let _ = wal.sync();
             }
             self.steps_since_sync.store(0, Ordering::Relaxed);
-            *self.last_sync_instant.write().unwrap_or_else(|e| e.into_inner()) = Instant::now();
+            *self
+                .last_sync_instant
+                .write()
+                .unwrap_or_else(|e| e.into_inner()) = Instant::now();
         }
         breakdown.fsync_check_us = t3.elapsed().as_nanos() as f64 / 1000.0;
 
@@ -2457,27 +2578,27 @@ impl WorkflowEngine {
             if let Some(ctx) = c {
                 // Store timeout tracking
                 let timeouts = ActivityTimeouts::new(
-                if schedule_to_start_ms > 0 {
-                    Some(Duration::from_millis(schedule_to_start_ms))
-                } else {
-                    None
-                },
-                if start_to_close_ms > 0 {
-                    Some(Duration::from_millis(start_to_close_ms))
-                } else {
-                    None
-                },
-                if schedule_to_close_ms > 0 {
-                    Some(Duration::from_millis(schedule_to_close_ms))
-                } else {
-                    None
-                },
-                if heartbeat_ms > 0 {
-                    Some(Duration::from_millis(heartbeat_ms))
-                } else {
-                    None
-                },
-            );
+                    if schedule_to_start_ms > 0 {
+                        Some(Duration::from_millis(schedule_to_start_ms))
+                    } else {
+                        None
+                    },
+                    if start_to_close_ms > 0 {
+                        Some(Duration::from_millis(start_to_close_ms))
+                    } else {
+                        None
+                    },
+                    if schedule_to_close_ms > 0 {
+                        Some(Duration::from_millis(schedule_to_close_ms))
+                    } else {
+                        None
+                    },
+                    if heartbeat_ms > 0 {
+                        Some(Duration::from_millis(heartbeat_ms))
+                    } else {
+                        None
+                    },
+                );
                 ctx.activity_timeouts.insert(step as u64, timeouts);
                 // Store activity input payload for retrieval during poll
                 if !_args.is_empty() {
@@ -2596,14 +2717,21 @@ impl WorkflowEngine {
     /// Process a fired timer by re-enqueuing any pending activity retries for the workflow.
     pub fn process_fired_timer(&self, workflow_key: u64) {
         let retries = {
-            let mut map = self.pending_retries.lock().unwrap_or_else(|e| e.into_inner());
+            let mut map = self
+                .pending_retries
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
             map.remove(&workflow_key)
         };
         if let Some(entries) = retries {
             for (step, task_queue_hash) in entries {
                 let attempt = {
                     self.workflows
-                        .with(workflow_key, |c| c.and_then(|ctx| ctx.activity_timeouts.get(step as u64).map(|t| t.attempt)))
+                        .with(workflow_key, |c| {
+                            c.and_then(|ctx| {
+                                ctx.activity_timeouts.get(step as u64).map(|t| t.attempt)
+                            })
+                        })
                         .unwrap_or(1)
                 };
                 self.task_queue.enqueue(
@@ -2625,8 +2753,17 @@ impl WorkflowEngine {
     }
 
     /// Signal a running workflow.
-    #[tracing::instrument(level = "info", skip(self, payload), fields(workflow_key, signal_name_id))]
-    pub fn signal_workflow(&self, workflow_key: u64, signal_name_id: u64, payload: Vec<u8>) -> Result<(), String> {
+    #[tracing::instrument(
+        level = "info",
+        skip(self, payload),
+        fields(workflow_key, signal_name_id)
+    )]
+    pub fn signal_workflow(
+        &self,
+        workflow_key: u64,
+        signal_name_id: u64,
+        payload: Vec<u8>,
+    ) -> Result<(), String> {
         // Persist signal payload to WAL first (borrows payload, avoids clone)
         if let Some(wal) = &self.wal {
             let mut data = Vec::with_capacity(8 + payload.len());
@@ -2648,7 +2785,9 @@ impl WorkflowEngine {
         });
 
         // Schedule a workflow task to process the signal
-        let tq_hash = self.workflows.with(workflow_key, |c| c.map_or(0, |ctx| ctx.task_queue_hash));
+        let tq_hash = self
+            .workflows
+            .with(workflow_key, |c| c.map_or(0, |ctx| ctx.task_queue_hash));
         if tq_hash > 0 {
             self.task_queue.enqueue(
                 tq_hash,
@@ -2670,18 +2809,24 @@ impl WorkflowEngine {
 
     /// Check if a signal is pending for a workflow.
     pub fn has_signal(&self, workflow_key: u64, signal_name_id: u64) -> bool {
-        self.workflows
-            .with(workflow_key, |c| c.is_some_and(|ctx| ctx.has_signal(signal_name_id)))
+        self.workflows.with(workflow_key, |c| {
+            c.is_some_and(|ctx| ctx.has_signal(signal_name_id))
+        })
     }
 
     /// Take the next pending signal payload.
     pub fn take_signal(&self, workflow_key: u64, signal_name_id: u64) -> Option<Vec<u8>> {
-        self.workflows
-            .with_mut(workflow_key, |c| c.and_then(|ctx| ctx.take_signal(signal_name_id)))
+        self.workflows.with_mut(workflow_key, |c| {
+            c.and_then(|ctx| ctx.take_signal(signal_name_id))
+        })
     }
 
     /// Complete a workflow with a result.
-    pub fn complete_workflow(&self, workflow_key: u64, result: Option<Vec<u8>>) -> Result<(), String> {
+    pub fn complete_workflow(
+        &self,
+        workflow_key: u64,
+        result: Option<Vec<u8>>,
+    ) -> Result<(), String> {
         // Idempotency guard: check if already in a terminal state
         let already_terminal = self.workflows.with(workflow_key, |c| {
             c.map_or(true, |ctx| ctx.status.is_terminal())
@@ -2692,7 +2837,7 @@ impl WorkflowEngine {
 
         // Extract result bytes for durable event before moving into context
         let result_bytes = result.as_ref().map(|v| v.clone()).unwrap_or_default();
-        
+
         // Zero-alloc: do NOT clone result for WAL — just record the completion event.
         // The result payload lives in the WorkflowContext until purge.
         self.workflows.with_mut(workflow_key, |c| {
@@ -2913,7 +3058,10 @@ impl WorkflowEngine {
         let status = self.get_status(workflow_key);
         // Check policy without cloning
         let should_archive = {
-            let policy = self.archive_policy.read().unwrap_or_else(|e| e.into_inner());
+            let policy = self
+                .archive_policy
+                .read()
+                .unwrap_or_else(|e| e.into_inner());
             policy.should_archive(status)
         };
         if !should_archive {
@@ -2921,36 +3069,37 @@ impl WorkflowEngine {
         }
 
         self.workflows.with(workflow_key, |c| {
-        if let Some(ctx) = c {
-            let record = ArchiveRecord {
-                workflow_key,
-                workflow_id: ctx.workflow_id,
-                run_id: ctx.run_id,
-                workflow_type_id: ctx.workflow_type_id,
-                namespace_id: ctx.namespace_id,
-                status: ctx.status,
-                input_data: ctx.input_data.clone(),
-                result_data: ctx.result_data.clone(),
-                step_count: ctx.slab.total_steps,
-                step_results: ctx
-                    .step_results
-                    .iter()
-                    .map(|(k, v)| (k as u32, v.clone()))
-                    .collect(),
-                event_count: ctx.event_sequence,
-                archived_at_ms: 0,
-                start_time_ms: 0,
-                close_time_ms: 0,
-            };
-            self.archive_store.archive(record);
-        }
+            if let Some(ctx) = c {
+                let record = ArchiveRecord {
+                    workflow_key,
+                    workflow_id: ctx.workflow_id,
+                    run_id: ctx.run_id,
+                    workflow_type_id: ctx.workflow_type_id,
+                    namespace_id: ctx.namespace_id,
+                    status: ctx.status,
+                    input_data: ctx.input_data.clone(),
+                    result_data: ctx.result_data.clone(),
+                    step_count: ctx.slab.total_steps,
+                    step_results: ctx
+                        .step_results
+                        .iter()
+                        .map(|(k, v)| (k as u32, v.clone()))
+                        .collect(),
+                    event_count: ctx.event_sequence,
+                    archived_at_ms: 0,
+                    start_time_ms: 0,
+                    close_time_ms: 0,
+                };
+                self.archive_store.archive(record);
+            }
         });
     }
 
     /// Get the status of a workflow.
     pub fn get_status(&self, workflow_key: u64) -> WorkflowStatus {
-        self.workflows
-            .with(workflow_key, |c| c.map_or(WorkflowStatus::Void, |ctx| ctx.status))
+        self.workflows.with(workflow_key, |c| {
+            c.map_or(WorkflowStatus::Void, |ctx| ctx.status)
+        })
     }
 
     /// Get the total steps for a workflow.
@@ -2961,8 +3110,9 @@ impl WorkflowEngine {
 
     /// Get the input payload for a scheduled activity (by workflow key and step index).
     pub fn get_activity_input(&self, workflow_key: u64, step: u32) -> Option<Vec<u8>> {
-        self.workflows
-            .with(workflow_key, |c| c.and_then(|ctx| ctx.activity_inputs.get(step as u64).cloned()))
+        self.workflows.with(workflow_key, |c| {
+            c.and_then(|ctx| ctx.activity_inputs.get(step as u64).cloned())
+        })
     }
 
     /// Get the slab header for a workflow (for Merkle verification).
@@ -2989,7 +3139,8 @@ impl WorkflowEngine {
 
     /// Get the event sequence number for a workflow.
     pub fn get_event_sequence(&self, workflow_key: u64) -> u64 {
-        self.workflows.with(workflow_key, |c| c.map_or(0, |ctx| ctx.event_sequence))
+        self.workflows
+            .with(workflow_key, |c| c.map_or(0, |ctx| ctx.event_sequence))
     }
 
     /// Get the number of active workflows.
@@ -3061,19 +3212,23 @@ impl WorkflowEngine {
 
         // Stop accepting new tasks and timers
         self.task_queue.shutdown();
-        self.shutdown_controller.mark_component_drained("task_queue");
+        self.shutdown_controller
+            .mark_component_drained("task_queue");
 
         self.timer_engine.shutdown();
-        self.shutdown_controller.mark_component_drained("timer_engine");
+        self.shutdown_controller
+            .mark_component_drained("timer_engine");
 
         // Wait for in-flight work to drain (non-blocking best effort)
-        let _drained = self.shutdown_controller.wait_for_drain(
-            Duration::from_millis(
-                self.shutdown_controller.shutdown_status().elapsed_ms.saturating_sub(
-                    GracefulShutdownConfig::production_defaults().drain_timeout_ms
-                ).max(100)
-            )
-        );
+        let _drained = self
+            .shutdown_controller
+            .wait_for_drain(Duration::from_millis(
+                self.shutdown_controller
+                    .shutdown_status()
+                    .elapsed_ms
+                    .saturating_sub(GracefulShutdownConfig::production_defaults().drain_timeout_ms)
+                    .max(100),
+            ));
     }
 
     /// Get a reference to the shutdown controller for external coordination.
@@ -3328,8 +3483,12 @@ impl WorkflowEngine {
 
         for child_key in child_keys {
             match policy {
-                ParentClosePolicy::Terminate => { let _ = self.terminate_workflow(child_key); }
-                ParentClosePolicy::Cancel => { let _ = self.cancel_workflow(child_key); }
+                ParentClosePolicy::Terminate => {
+                    let _ = self.terminate_workflow(child_key);
+                }
+                ParentClosePolicy::Cancel => {
+                    let _ = self.cancel_workflow(child_key);
+                }
                 ParentClosePolicy::Abandon => {} // Do nothing
             }
         }
@@ -3367,7 +3526,9 @@ impl WorkflowEngine {
     /// Returns true if reset was successful, false otherwise.
     pub fn reset_workflow(&self, workflow_key: u64, reset_to_event_id: u64) -> bool {
         let reset_ok = self.workflows.with_mut(workflow_key, |c| {
-            let Some(ctx) = c else { return false; };
+            let Some(ctx) = c else {
+                return false;
+            };
             // Only reset running or failed workflows
             if ctx.status != WorkflowStatus::Running && ctx.status != WorkflowStatus::Failed {
                 return false;
@@ -3447,19 +3608,19 @@ impl WorkflowEngine {
     /// was already in a terminal state).
     pub fn continue_as_new(&self, workflow_key: u64, new_input: Option<Vec<u8>>) -> u64 {
         // Idempotency guard — only non-terminal workflows can be continued
-        let params = self.workflows.with(workflow_key, |c| {
-            match c {
-                Some(ctx) if !ctx.status.is_terminal() => Some((
-                    ctx.workflow_id,
-                    ctx.workflow_type_id,
-                    ctx.namespace_id,
-                    ctx.task_queue_hash,
-                    ctx.slab.total_steps,
-                )),
-                _ => None,
-            }
+        let params = self.workflows.with(workflow_key, |c| match c {
+            Some(ctx) if !ctx.status.is_terminal() => Some((
+                ctx.workflow_id,
+                ctx.workflow_type_id,
+                ctx.namespace_id,
+                ctx.task_queue_hash,
+                ctx.slab.total_steps,
+            )),
+            _ => None,
         });
-        let Some((_workflow_id, workflow_type_id, namespace_id, task_queue_hash, total_steps)) = params else {
+        let Some((_workflow_id, workflow_type_id, namespace_id, task_queue_hash, total_steps)) =
+            params
+        else {
             return 0;
         };
 
@@ -3506,7 +3667,9 @@ impl WorkflowEngine {
     pub fn describe_workflow(&self, workflow_key: u64) -> Option<WorkflowExecutionDescription> {
         // Extract context data under one read guard, then release
         let ctx_data = self.workflows.with(workflow_key, |c| {
-            let Some(ctx) = c else { return None; };
+            let Some(ctx) = c else {
+                return None;
+            };
 
             // Pending activities: steps that are scheduled but not completed
             let mut pending_activities = Vec::new();
@@ -3564,7 +3727,9 @@ impl WorkflowEngine {
             ))
         });
 
-        let Some(ctx_data) = ctx_data else { return None; };
+        let Some(ctx_data) = ctx_data else {
+            return None;
+        };
 
         let (
             workflow_id,
@@ -4212,7 +4377,9 @@ mod tests {
         let key = engine.start_workflow(1, 1, 0, 42, 5, None);
 
         for step in 0..5 {
-            engine.complete_step_durable(key, step, format!("step_{}", step).into_bytes()).unwrap();
+            engine
+                .complete_step_durable(key, step, format!("step_{}", step).into_bytes())
+                .unwrap();
         }
 
         assert_eq!(engine.get_status(key), WorkflowStatus::Running);
@@ -4225,13 +4392,14 @@ mod tests {
     #[test]
     fn test_complete_step_durable_batched_mode() {
         // sync_steps = 3 should batch fsyncs every 3 steps
-        let engine = WorkflowEngine::new()
-            .with_durability_config(DurabilityConfig::batched(3, 5));
+        let engine = WorkflowEngine::new().with_durability_config(DurabilityConfig::batched(3, 5));
         let key = engine.start_workflow(2, 1, 0, 42, 10, None);
 
         // Complete 10 steps — should only fsync at step 3, 6, 9
         for step in 0..10 {
-            engine.complete_step_durable(key, step, format!("step_{}", step).into_bytes()).unwrap();
+            engine
+                .complete_step_durable(key, step, format!("step_{}", step).into_bytes())
+                .unwrap();
         }
 
         // All steps should be completed in-memory regardless of fsync batching
@@ -4244,8 +4412,8 @@ mod tests {
     #[test]
     fn test_complete_step_durable_async_mode() {
         // async_only should never fsync on the hot path (background thread handles it)
-        let engine = WorkflowEngine::new()
-            .with_durability_config(DurabilityConfig::async_only(100));
+        let engine =
+            WorkflowEngine::new().with_durability_config(DurabilityConfig::async_only(100));
         let key = engine.start_workflow(3, 1, 0, 42, 100, None);
 
         // Complete 100 steps — no synchronous fsyncs at all
@@ -4272,7 +4440,9 @@ mod tests {
 
         // Complete 10 steps with direct execution
         for step in 0..10 {
-            engine.complete_step_durable(key, step, format!("step_{}", step).into_bytes()).unwrap();
+            engine
+                .complete_step_durable(key, step, format!("step_{}", step).into_bytes())
+                .unwrap();
         }
 
         // All steps should be completed
@@ -4301,7 +4471,9 @@ mod tests {
 
         // Complete 10 steps
         for step in 0..10 {
-            engine.complete_step_durable(key, step, format!("step_{}", step).into_bytes()).unwrap();
+            engine
+                .complete_step_durable(key, step, format!("step_{}", step).into_bytes())
+                .unwrap();
         }
 
         // Task queue should have grown by 10 (one enqueue per step)
@@ -4322,7 +4494,10 @@ mod tests {
         let configs = vec![
             ("batched(5)", DurabilityConfig::batched(5, 5)),
             ("batched(100)", DurabilityConfig::batched(100, 100)),
-            ("batched(5)+direct", DurabilityConfig::batched(5, 5).with_direct_execution()),
+            (
+                "batched(5)+direct",
+                DurabilityConfig::batched(5, 5).with_direct_execution(),
+            ),
         ];
 
         for (label, config) in configs {
@@ -4351,31 +4526,63 @@ mod tests {
                 totals.fsync_check_us += b.fsync_check_us;
                 totals.task_queue_us += b.task_queue_us;
                 totals.total_us += b.total_us;
-                if b.total_us > max_total { max_total = b.total_us; }
-                if b.total_us < min_total { min_total = b.total_us; }
+                if b.total_us > max_total {
+                    max_total = b.total_us;
+                }
+                if b.total_us < min_total {
+                    min_total = b.total_us;
+                }
             }
 
             let n = num_profiled as f64;
             eprintln!("\n╔══════════════════════════════════════════════════════════════════╗");
-            eprintln!("║  STEP TIMING BREAKDOWN — {} {} steps                         ║", label, num_profiled);
+            eprintln!(
+                "║  STEP TIMING BREAKDOWN — {} {} steps                         ║",
+                label, num_profiled
+            );
             eprintln!("╠══════════════════════════════════════════════════════════════════╣");
             eprintln!("║ Phase                    │  Avg (µs) │   Total (µs) │    %     ║");
             eprintln!("╠═══════════════════════════╪═══════════╪══════════════╪══════════╣");
-            eprintln!("║ WAL append               │ {:>9.2} │ {:>10.0} │ {:>6.1}%   ║",
-                totals.wal_append_us / n, totals.wal_append_us, totals.wal_append_us / totals.total_us * 100.0);
-            eprintln!("║ DashMap+slab+Merkle      │ {:>9.2} │ {:>10.0} │ {:>6.1}%   ║",
-                totals.dashmap_slab_us / n, totals.dashmap_slab_us, totals.dashmap_slab_us / totals.total_us * 100.0);
-            eprintln!("║ HAL ECC parity           │ {:>9.2} │ {:>10.0} │ {:>6.1}%   ║",
-                totals.hal_ecc_us / n, totals.hal_ecc_us, totals.hal_ecc_us / totals.total_us * 100.0);
-            eprintln!("║ Fsync check+sync         │ {:>9.2} │ {:>10.0} │ {:>6.1}%   ║",
-                totals.fsync_check_us / n, totals.fsync_check_us, totals.fsync_check_us / totals.total_us * 100.0);
-            eprintln!("║ Task queue enqueue       │ {:>9.2} │ {:>10.0} │ {:>6.1}%   ║",
-                totals.task_queue_us / n, totals.task_queue_us, totals.task_queue_us / totals.total_us * 100.0);
+            eprintln!(
+                "║ WAL append               │ {:>9.2} │ {:>10.0} │ {:>6.1}%   ║",
+                totals.wal_append_us / n,
+                totals.wal_append_us,
+                totals.wal_append_us / totals.total_us * 100.0
+            );
+            eprintln!(
+                "║ DashMap+slab+Merkle      │ {:>9.2} │ {:>10.0} │ {:>6.1}%   ║",
+                totals.dashmap_slab_us / n,
+                totals.dashmap_slab_us,
+                totals.dashmap_slab_us / totals.total_us * 100.0
+            );
+            eprintln!(
+                "║ HAL ECC parity           │ {:>9.2} │ {:>10.0} │ {:>6.1}%   ║",
+                totals.hal_ecc_us / n,
+                totals.hal_ecc_us,
+                totals.hal_ecc_us / totals.total_us * 100.0
+            );
+            eprintln!(
+                "║ Fsync check+sync         │ {:>9.2} │ {:>10.0} │ {:>6.1}%   ║",
+                totals.fsync_check_us / n,
+                totals.fsync_check_us,
+                totals.fsync_check_us / totals.total_us * 100.0
+            );
+            eprintln!(
+                "║ Task queue enqueue       │ {:>9.2} │ {:>10.0} │ {:>6.1}%   ║",
+                totals.task_queue_us / n,
+                totals.task_queue_us,
+                totals.task_queue_us / totals.total_us * 100.0
+            );
             eprintln!("╠═══════════════════════════╪═══════════╪══════════════╪══════════╣");
-            eprintln!("║ TOTAL per step           │ {:>9.2} │ {:>10.0} │  100.0%   ║",
-                totals.total_us / n, totals.total_us);
-            eprintln!("║ Min / Max step           │ {:>9.2} / {:<9.2}│            │         ║",
-                min_total, max_total);
+            eprintln!(
+                "║ TOTAL per step           │ {:>9.2} │ {:>10.0} │  100.0%   ║",
+                totals.total_us / n,
+                totals.total_us
+            );
+            eprintln!(
+                "║ Min / Max step           │ {:>9.2} / {:<9.2}│            │         ║",
+                min_total, max_total
+            );
             eprintln!("╚═══════════════════════════╧═══════════╧══════════════╧══════════╝");
 
             engine.shutdown();
@@ -4397,11 +4604,17 @@ mod tests {
             let mut keys = Vec::new();
             for i in 0..10 {
                 let key = engine.start_workflow(
-                    i as u64, 100, 0, 42, 5,
+                    i as u64,
+                    100,
+                    0,
+                    42,
+                    5,
                     Some(format!("input-{}", i).into_bytes()),
                 );
                 for step in 0..5 {
-                    engine.persist_step(key, step, "default").expect("persist_step");
+                    engine
+                        .persist_step(key, step, "default")
+                        .expect("persist_step");
                 }
                 let _ = engine.complete_workflow(key, Some(format!("result-{}", i).into_bytes()));
                 keys.push(key);
@@ -4417,18 +4630,29 @@ mod tests {
 
         // Verify all workflows recovered
         assert_eq!(workflows, 10, "Should recover all 10 workflows");
-        assert!(records >= 10 * 7, "Should have at least 70 records (10 start + 50 step + 10 complete)");
+        assert!(
+            records >= 10 * 7,
+            "Should have at least 70 records (10 start + 50 step + 10 complete)"
+        );
 
         // Verify each workflow's state
         for &key in &keys {
             let exists = engine.workflows.with(key, |c| c.is_some());
             assert!(exists, "Workflow key {} should exist", key);
-            let total = engine.workflows.with(key, |c| c.map(|ctx| ctx.slab.total_steps).unwrap_or(0));
+            let total = engine
+                .workflows
+                .with(key, |c| c.map(|ctx| ctx.slab.total_steps).unwrap_or(0));
             assert_eq!(total, 5, "Workflow {} should have 5 total steps", key);
             // All steps should be completed
             for step in 0..5 {
-                let completed = engine.workflows.with(key, |c| c.map(|ctx| ctx.is_step_completed(step)).unwrap_or(false));
-                assert!(completed, "Step {} should be completed for workflow {}", step, key);
+                let completed = engine.workflows.with(key, |c| {
+                    c.map(|ctx| ctx.is_step_completed(step)).unwrap_or(false)
+                });
+                assert!(
+                    completed,
+                    "Step {} should be completed for workflow {}",
+                    step, key
+                );
             }
         }
 
@@ -4449,13 +4673,20 @@ mod tests {
             let mut keys = Vec::new();
             for i in 0..5 {
                 let key = engine.start_workflow(
-                    i as u64, 200, 1, 99, 3,
+                    i as u64,
+                    200,
+                    1,
+                    99,
+                    3,
                     Some(format!("prod-input-{}", i).into_bytes()),
                 );
                 for step in 0..3 {
-                    engine.persist_step(key, step, "default").expect("persist_step");
+                    engine
+                        .persist_step(key, step, "default")
+                        .expect("persist_step");
                 }
-                let _ = engine.complete_workflow(key, Some(format!("prod-result-{}", i).into_bytes()));
+                let _ =
+                    engine.complete_workflow(key, Some(format!("prod-result-{}", i).into_bytes()));
                 keys.push(key);
             }
             let _ = engine.sync_wal();
@@ -4488,7 +4719,9 @@ mod tests {
         // Create and complete a workflow
         let key = engine.start_workflow(1, 100, 0, 42, 3, None);
         for step in 0..3 {
-            engine.persist_step(key, step, "default").expect("persist_step");
+            engine
+                .persist_step(key, step, "default")
+                .expect("persist_step");
         }
         let _ = engine.complete_workflow(key, Some(vec![42]));
         let _ = engine.sync_wal();

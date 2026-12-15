@@ -16,16 +16,16 @@
 //! client.destroy();
 //! ```
 
+pub mod auto_apply;
 pub mod client;
+pub mod codec;
 pub mod errors;
 pub mod interceptors;
-pub mod testing;
-pub mod retry;
-pub mod codec;
-pub mod update;
-pub mod auto_apply;
-pub mod worker;
 pub mod migrate;
+pub mod retry;
+pub mod testing;
+pub mod update;
+pub mod worker;
 
 #[cfg(feature = "grpc")]
 pub mod client_grpc;
@@ -35,31 +35,29 @@ mod tests;
 
 // ─── Re-exports ──────────────────────────────────────────────────────────────
 
-pub use client::{VelocityClient, WorkflowHandle, WorkflowDescription};
-pub use errors::{VelocityError, ErrorKind};
-pub use interceptors::{
-    WorkflowInterceptor, ActivityInterceptor,
-    LoggingInterceptor, MetricsInterceptor, InterceptorChain,
-};
-pub use testing::{TestWorkflowEnvironment, MockClient};
-pub use retry::{RetryPolicy, RetryPolicyBuilder, execute_with_retry, execute_with_retry_if};
-pub use codec::{PayloadCodec, JsonCodec, BinaryCodec, NullCodec, CodecChain, CodecError};
-pub use update::{UpdateClient, UpdateRequest, UpdateResult, UpdateStatus, UpdateWaitPolicy};
 pub use auto_apply::{
-    WorkflowHandler, WorkflowHandlerInstance, WorkflowHandlerContext,
-    ActivityHandler, ActivityHandlerContext,
-    register_workflow, register_activity,
-    registered_workflow_types, registered_activity_names,
-    create_workflow, get_activity, clear_registries,
-    workflow_count, activity_count,
+    activity_count, clear_registries, create_workflow, get_activity, register_activity,
+    register_workflow, registered_activity_names, registered_workflow_types, workflow_count,
+    ActivityHandler, ActivityHandlerContext, WorkflowHandler, WorkflowHandlerContext,
+    WorkflowHandlerInstance,
 };
+pub use client::{VelocityClient, WorkflowDescription, WorkflowHandle};
+pub use codec::{BinaryCodec, CodecChain, CodecError, JsonCodec, NullCodec, PayloadCodec};
+pub use errors::{ErrorKind, VelocityError};
+pub use interceptors::{
+    ActivityInterceptor, InterceptorChain, LoggingInterceptor, MetricsInterceptor,
+    WorkflowInterceptor,
+};
+pub use migrate::{detect_framework, migrate_file, scan_rust_files, DetectionResult, FileResult};
+pub use retry::{execute_with_retry, execute_with_retry_if, RetryPolicy, RetryPolicyBuilder};
+pub use testing::{MockClient, TestWorkflowEnvironment};
+pub use update::{UpdateClient, UpdateRequest, UpdateResult, UpdateStatus, UpdateWaitPolicy};
 pub use worker::{Worker, WorkerOptions, WorkerStats, WorkerStatsSnapshot};
-pub use migrate::{migrate_file, detect_framework, scan_rust_files, DetectionResult, FileResult};
 
 #[cfg(feature = "grpc")]
 pub use client_grpc::{
-    GrpcClient, GrpcWorker, GrpcWorkflowHandle, GrpcWorkflowTask, GrpcActivityTask,
-    StartWorkflowOptions, WorkflowDecision, WorkflowFn, ActivityFn, task_queue_hash,
+    task_queue_hash, ActivityFn, GrpcActivityTask, GrpcClient, GrpcWorker, GrpcWorkflowHandle,
+    GrpcWorkflowTask, StartWorkflowOptions, WorkflowDecision, WorkflowFn,
 };
 
 /// Re-export the engine's WorkflowStatus so consumers don't need a direct dep.

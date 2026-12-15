@@ -22,8 +22,8 @@ use deadpool_postgres::{Config, ManagerConfig, Pool, RecyclingMethod, Runtime};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use tokio::sync::{mpsc, oneshot};
-use tokio_postgres::NoTls;
 use tokio_postgres::config::Host;
+use tokio_postgres::NoTls;
 
 // ─── Postgres Config ─────────────────────────────────────────────────────────
 
@@ -360,11 +360,12 @@ impl PostgresAdapter {
                             let pool_clone = pool.clone();
                             Box::pin(f(pool_clone))
                         });
-                        tx.blocking_send((op, reply_tx))
-                            .map_err(|_| StorageError::Connection("DB thread unavailable".into()))?;
-                        reply_rx
-                            .blocking_recv()
-                            .map_err(|_| StorageError::Connection("DB thread dropped reply".into()))?
+                        tx.blocking_send((op, reply_tx)).map_err(|_| {
+                            StorageError::Connection("DB thread unavailable".into())
+                        })?;
+                        reply_rx.blocking_recv().map_err(|_| {
+                            StorageError::Connection("DB thread dropped reply".into())
+                        })?
                     })
                     .await
                     .map_err(|_| StorageError::Connection("spawn_blocking task panicked".into()))?
@@ -440,12 +441,15 @@ impl PostgresAdapter {
     /// Dispatch a query that returns an optional single JSON value.
     fn dispatch_query_opt(
         &self,
-        f: impl FnOnce(Pool) -> std::pin::Pin<
-            Box<
-                dyn std::future::Future<Output = Result<Option<serde_json::Value>, StorageError>>
-                    + Send,
-            >,
-        > + Send
+        f: impl FnOnce(
+                Pool,
+            ) -> std::pin::Pin<
+                Box<
+                    dyn std::future::Future<
+                            Output = Result<Option<serde_json::Value>, StorageError>,
+                        > + Send,
+                >,
+            > + Send
             + 'static,
     ) -> Result<Option<serde_json::Value>, StorageError> {
         let result_cell = Arc::new(std::sync::Mutex::new(
@@ -474,11 +478,7 @@ impl PostgresAdapter {
             .join()
             .map_err(|_| StorageError::Connection("dispatch thread panicked".into()))??;
 
-        let result = result_cell
-            .lock()
-            .unwrap()
-            .take()
-            .unwrap_or(Ok(None));
+        let result = result_cell.lock().unwrap().take().unwrap_or(Ok(None));
         result
     }
 
@@ -573,8 +573,7 @@ impl PostgresAdapter {
                         let client = pool.get().await.map_err(|e| {
                             StorageError::Connection(format!("Failed to get connection: {}", e))
                         })?;
-                        let seq =
-                            ent.get("sequence").and_then(|v| v.as_i64()).unwrap_or(0);
+                        let seq = ent.get("sequence").and_then(|v| v.as_i64()).unwrap_or(0);
                         let func_name = ent
                             .get("function_name")
                             .and_then(|v| v.as_str())
@@ -582,8 +581,10 @@ impl PostgresAdapter {
                         let input = ent.get("input").cloned();
                         let output = ent.get("output").cloned();
                         let error = ent.get("error").and_then(|v| v.as_str());
-                        let completed =
-                            ent.get("completed").and_then(|v| v.as_bool()).unwrap_or(false);
+                        let completed = ent
+                            .get("completed")
+                            .and_then(|v| v.as_bool())
+                            .unwrap_or(false);
                         client
                             .execute(
                                 queries::INSERT_JOURNAL,
@@ -617,10 +618,7 @@ impl PostgresAdapter {
                             StorageError::Connection(format!("Failed to get connection: {}", e))
                         })?;
                         client
-                            .execute(
-                                queries::UPSERT_STATE,
-                                &[&wf_id.as_str(), &k.as_str(), &v],
-                            )
+                            .execute(queries::UPSERT_STATE, &[&wf_id.as_str(), &k.as_str(), &v])
                             .await
                             .map_err(|e| {
                                 StorageError::Query(format!("Failed to save state: {}", e))
@@ -645,10 +643,9 @@ impl StorageBackend for PostgresAdapter {
         tracing::info!("init_schema called — starting schema initialization");
 
         self.dispatch(|pool| async move {
-            let client = pool
-                .get()
-                .await
-                .map_err(|e| StorageError::Connection(format!("Failed to get connection: {}", e)))?;
+            let client = pool.get().await.map_err(|e| {
+                StorageError::Connection(format!("Failed to get connection: {}", e))
+            })?;
 
             tracing::info!("Got database connection, executing schema SQL");
 
@@ -695,10 +692,9 @@ impl StorageBackend for PostgresAdapter {
         let out = output.clone();
 
         self.dispatch(move |pool| async move {
-            let client = pool
-                .get()
-                .await
-                .map_err(|e| StorageError::Connection(format!("Failed to get connection: {}", e)))?;
+            let client = pool.get().await.map_err(|e| {
+                StorageError::Connection(format!("Failed to get connection: {}", e))
+            })?;
 
             client
                 .execute(
@@ -719,10 +715,7 @@ impl StorageBackend for PostgresAdapter {
         })
     }
 
-    fn load_workflow(
-        &self,
-        workflow_id: &str,
-    ) -> Result<Option<serde_json::Value>, StorageError> {
+    fn load_workflow(&self, workflow_id: &str) -> Result<Option<serde_json::Value>, StorageError> {
         if workflow_id.is_empty() {
             return Err(StorageError::Query("workflow_id cannot be empty".into()));
         }
@@ -731,10 +724,9 @@ impl StorageBackend for PostgresAdapter {
 
         self.dispatch_query_opt(move |pool| {
             Box::pin(async move {
-                let client = pool
-                    .get()
-                    .await
-                    .map_err(|e| StorageError::Connection(format!("Failed to get connection: {}", e)))?;
+                let client = pool.get().await.map_err(|e| {
+                    StorageError::Connection(format!("Failed to get connection: {}", e))
+                })?;
 
                 let row = client
                     .query_opt(queries::LOAD_WORKFLOW, &[&wf_id.as_str()])
@@ -769,7 +761,10 @@ impl StorageBackend for PostgresAdapter {
         let input = entry.get("input");
         let output = entry.get("output");
         let error = entry.get("error").and_then(|v| v.as_str());
-        let completed = entry.get("completed").and_then(|v| v.as_bool()).unwrap_or(false);
+        let completed = entry
+            .get("completed")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
 
         self.atomic_persist_step(
             workflow_id,
@@ -784,18 +779,14 @@ impl StorageBackend for PostgresAdapter {
         )
     }
 
-    fn load_journal(
-        &self,
-        workflow_id: &str,
-    ) -> Result<Vec<serde_json::Value>, StorageError> {
+    fn load_journal(&self, workflow_id: &str) -> Result<Vec<serde_json::Value>, StorageError> {
         let wf_id = workflow_id.to_string();
 
         self.dispatch_query(move |pool| {
             Box::pin(async move {
-                let client = pool
-                    .get()
-                    .await
-                    .map_err(|e| StorageError::Connection(format!("Failed to get connection: {}", e)))?;
+                let client = pool.get().await.map_err(|e| {
+                    StorageError::Connection(format!("Failed to get connection: {}", e))
+                })?;
 
                 let rows = client
                     .query(queries::LOAD_JOURNAL, &[&wf_id.as_str()])
@@ -842,10 +833,9 @@ impl StorageBackend for PostgresAdapter {
         let v = value.clone();
 
         self.dispatch(move |pool| async move {
-            let client = pool
-                .get()
-                .await
-                .map_err(|e| StorageError::Connection(format!("Failed to get connection: {}", e)))?;
+            let client = pool.get().await.map_err(|e| {
+                StorageError::Connection(format!("Failed to get connection: {}", e))
+            })?;
 
             client
                 .execute(queries::UPSERT_STATE, &[&wf_id.as_str(), &k.as_str(), &v])
@@ -866,10 +856,9 @@ impl StorageBackend for PostgresAdapter {
 
         self.dispatch_query_opt(move |pool| {
             Box::pin(async move {
-                let client = pool
-                    .get()
-                    .await
-                    .map_err(|e| StorageError::Connection(format!("Failed to get connection: {}", e)))?;
+                let client = pool.get().await.map_err(|e| {
+                    StorageError::Connection(format!("Failed to get connection: {}", e))
+                })?;
 
                 let row = client
                     .query_opt(queries::LOAD_STATE, &[&wf_id.as_str(), &k.as_str()])
@@ -887,10 +876,9 @@ impl StorageBackend for PostgresAdapter {
 
         let rows = self.dispatch_query_u64(move |pool| {
             Box::pin(async move {
-                let client = pool
-                    .get()
-                    .await
-                    .map_err(|e| StorageError::Connection(format!("Failed to get connection: {}", e)))?;
+                let client = pool.get().await.map_err(|e| {
+                    StorageError::Connection(format!("Failed to get connection: {}", e))
+                })?;
 
                 client
                     .execute(queries::DELETE_STATE, &[&wf_id.as_str(), &k.as_str()])
@@ -914,15 +902,17 @@ impl StorageBackend for PostgresAdapter {
                 let pool_clone = pool.clone();
                 Box::pin(async move {
                     let result = async {
-                        let client = pool_clone
-                            .get()
-                            .await
-                            .map_err(|e| StorageError::Connection(format!("Failed to get connection: {}", e)))?;
+                        let client = pool_clone.get().await.map_err(|e| {
+                            StorageError::Connection(format!("Failed to get connection: {}", e))
+                        })?;
 
-                        let rows = client
-                            .query(queries::LIST_WORKFLOWS, &[])
-                            .await
-                            .map_err(|e| StorageError::Query(format!("Failed to list workflows: {}", e)))?;
+                        let rows =
+                            client
+                                .query(queries::LIST_WORKFLOWS, &[])
+                                .await
+                                .map_err(|e| {
+                                    StorageError::Query(format!("Failed to list workflows: {}", e))
+                                })?;
 
                         Ok(rows
                             .iter()
@@ -945,11 +935,7 @@ impl StorageBackend for PostgresAdapter {
             .join()
             .map_err(|_| StorageError::Connection("dispatch thread panicked".into()))??;
 
-        let result = result_cell
-            .lock()
-            .unwrap()
-            .take()
-            .unwrap_or(Ok(Vec::new()));
+        let result = result_cell.lock().unwrap().take().unwrap_or(Ok(Vec::new()));
         result
     }
 
@@ -957,10 +943,9 @@ impl StorageBackend for PostgresAdapter {
         let wf_id = workflow_id.to_string();
 
         self.dispatch(move |pool| async move {
-            let client = pool
-                .get()
-                .await
-                .map_err(|e| StorageError::Connection(format!("Failed to get connection: {}", e)))?;
+            let client = pool.get().await.map_err(|e| {
+                StorageError::Connection(format!("Failed to get connection: {}", e))
+            })?;
 
             client
                 .execute(queries::DELETE_WORKFLOW, &[&wf_id.as_str()])
@@ -1023,15 +1008,14 @@ impl PostgresAdapter {
             })?;
 
             // BEGIN + SERIALIZABLE on this single connection
-            client.execute("BEGIN", &[]).await.map_err(|e| {
-                StorageError::Query(format!("BEGIN failed: {}", e))
-            })?;
+            client
+                .execute("BEGIN", &[])
+                .await
+                .map_err(|e| StorageError::Query(format!("BEGIN failed: {}", e)))?;
             client
                 .execute("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE", &[])
                 .await
-                .map_err(|e| {
-                    StorageError::Query(format!("SET TRANSACTION failed: {}", e))
-                })?;
+                .map_err(|e| StorageError::Query(format!("SET TRANSACTION failed: {}", e)))?;
 
             // Journal insert
             let result = async {
@@ -1054,7 +1038,10 @@ impl PostgresAdapter {
                 // Optional state upsert (same connection, same transaction)
                 if let (Some(key), Some(value)) = (&s_key, &s_val) {
                     client
-                        .execute(queries::UPSERT_STATE, &[&wf_id.as_str(), &key.as_str(), value])
+                        .execute(
+                            queries::UPSERT_STATE,
+                            &[&wf_id.as_str(), &key.as_str(), value],
+                        )
                         .await
                         .map_err(|e| StorageError::Query(format!("State upsert failed: {}", e)))?;
                 }
@@ -1065,9 +1052,10 @@ impl PostgresAdapter {
 
             match result {
                 Ok(()) => {
-                    client.execute("COMMIT", &[]).await.map_err(|e| {
-                        StorageError::Query(format!("COMMIT failed: {}", e))
-                    })?;
+                    client
+                        .execute("COMMIT", &[])
+                        .await
+                        .map_err(|e| StorageError::Query(format!("COMMIT failed: {}", e)))?;
                     Ok(())
                 }
                 Err(e) => {
@@ -1093,15 +1081,14 @@ impl PostgresAdapter {
                 StorageError::Connection(format!("Failed to get connection: {}", e))
             })?;
 
-            client.execute("BEGIN", &[]).await.map_err(|e| {
-                StorageError::Query(format!("BEGIN failed: {}", e))
-            })?;
+            client
+                .execute("BEGIN", &[])
+                .await
+                .map_err(|e| StorageError::Query(format!("BEGIN failed: {}", e)))?;
             client
                 .execute("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE", &[])
                 .await
-                .map_err(|e| {
-                    StorageError::Query(format!("SET TRANSACTION failed: {}", e))
-                })?;
+                .map_err(|e| StorageError::Query(format!("SET TRANSACTION failed: {}", e)))?;
 
             let result = client
                 .execute(
@@ -1119,14 +1106,18 @@ impl PostgresAdapter {
 
             match result {
                 Ok(_) => {
-                    client.execute("COMMIT", &[]).await.map_err(|e| {
-                        StorageError::Query(format!("COMMIT failed: {}", e))
-                    })?;
+                    client
+                        .execute("COMMIT", &[])
+                        .await
+                        .map_err(|e| StorageError::Query(format!("COMMIT failed: {}", e)))?;
                     Ok(())
                 }
                 Err(e) => {
                     let _ = client.execute("ROLLBACK", &[]).await;
-                    Err(StorageError::Query(format!("Workflow update failed: {}", e)))
+                    Err(StorageError::Query(format!(
+                        "Workflow update failed: {}",
+                        e
+                    )))
                 }
             }
         })

@@ -229,10 +229,7 @@ impl KeyedJournal {
         fs::create_dir_all(&dir)?;
 
         let path = dir.join(format!("key_{:016x}.journal", key));
-        let file = OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&path)?;
+        let file = OpenOptions::new().create(true).append(true).open(&path)?;
 
         // Determine next sequence by scanning existing entries
         let (next_seq, count) = Self::scan_sequences(&path)?;
@@ -313,9 +310,10 @@ impl KeyedJournal {
         };
         let encoded = entry.encode();
 
-        let mut writer = self.writer.lock().map_err(|_| {
-            std::io::Error::new(std::io::ErrorKind::Other, "journal lock poisoned")
-        })?;
+        let mut writer = self
+            .writer
+            .lock()
+            .map_err(|_| std::io::Error::new(std::io::ErrorKind::Other, "journal lock poisoned"))?;
         writer.write_all(&encoded)?;
 
         match &self.flush_policy {
@@ -376,9 +374,10 @@ impl KeyedJournal {
         };
         let encoded = entry.encode();
 
-        let mut writer = self.writer.lock().map_err(|_| {
-            std::io::Error::new(std::io::ErrorKind::Other, "journal lock poisoned")
-        })?;
+        let mut writer = self
+            .writer
+            .lock()
+            .map_err(|_| std::io::Error::new(std::io::ErrorKind::Other, "journal lock poisoned"))?;
         writer.write_all(&encoded)?;
         // Intentionally no flush/sync — caller is responsible for calling sync()
 
@@ -392,9 +391,10 @@ impl KeyedJournal {
     /// Call this after a batch of `append_no_sync()` calls to make them durable
     /// in a single fsync (batch commit).
     pub fn sync(&self) -> std::io::Result<()> {
-        let mut writer = self.writer.lock().map_err(|_| {
-            std::io::Error::new(std::io::ErrorKind::Other, "journal lock poisoned")
-        })?;
+        let mut writer = self
+            .writer
+            .lock()
+            .map_err(|_| std::io::Error::new(std::io::ErrorKind::Other, "journal lock poisoned"))?;
         writer.flush()?;
         writer.get_ref().sync_all()?;
         self.unflushed_count.store(0, Ordering::Relaxed);
@@ -411,7 +411,10 @@ impl KeyedJournal {
 
     /// Milliseconds elapsed since last fsync.
     pub fn last_sync_elapsed_ms(&self) -> Option<u64> {
-        self.last_sync.lock().ok().map(|t| t.elapsed().as_millis() as u64)
+        self.last_sync
+            .lock()
+            .ok()
+            .map(|t| t.elapsed().as_millis() as u64)
     }
 
     /// Replay all entries from the journal file.
@@ -471,9 +474,10 @@ impl KeyedJournal {
             .write(true)
             .truncate(true)
             .open(&self.path)?;
-        let mut writer = self.writer.lock().map_err(|_| {
-            std::io::Error::new(std::io::ErrorKind::Other, "journal lock poisoned")
-        })?;
+        let mut writer = self
+            .writer
+            .lock()
+            .map_err(|_| std::io::Error::new(std::io::ErrorKind::Other, "journal lock poisoned"))?;
         *writer = BufWriter::new(file);
         self.entry_count.store(0, Ordering::Relaxed);
         self.unflushed_count.store(0, Ordering::Relaxed);
@@ -518,7 +522,8 @@ impl SequenceDedup {
             // Evict oldest entries if cache is full
             if cache.len() >= self.max_entries {
                 // Simple eviction: clear half the cache
-                let keys_to_remove: Vec<_> = cache.keys().take(self.max_entries / 2).cloned().collect();
+                let keys_to_remove: Vec<_> =
+                    cache.keys().take(self.max_entries / 2).cloned().collect();
                 for k in keys_to_remove {
                     cache.remove(&k);
                 }
@@ -827,7 +832,9 @@ impl KeyedJournalManager {
                     // Check if enough time has elapsed since last sync
                     let should_flush = match &self.flush_policy {
                         FlushPolicy::Strict => false, // Strict already fsyncs
-                        FlushPolicy::Batched { max_interval_ms, .. } => {
+                        FlushPolicy::Batched {
+                            max_interval_ms, ..
+                        } => {
                             if *max_interval_ms == 0 {
                                 // No time-based flush configured; flush anyway as safety net
                                 true
@@ -1254,8 +1261,8 @@ mod tests {
                 dir.to_str().unwrap(),
                 64,
                 FlushPolicy::Batched {
-                    max_entries: 1000,      // High count threshold — won't trigger
-                    max_interval_ms: 200,   // 200ms time threshold
+                    max_entries: 1000,    // High count threshold — won't trigger
+                    max_interval_ms: 200, // 200ms time threshold
                 },
             )
             .unwrap(),
@@ -1318,7 +1325,11 @@ mod tests {
             // Replay key 0xAA
             let journal_aa = mgr.get_journal(0xAA).unwrap();
             let entries = journal_aa.replay().unwrap();
-            assert_eq!(entries.len(), 2, "Key 0xAA should have 2 entries after recovery");
+            assert_eq!(
+                entries.len(),
+                2,
+                "Key 0xAA should have 2 entries after recovery"
+            );
             assert_eq!(entries[0].input, b"hello");
             assert_eq!(entries[0].output, b"world");
             assert_eq!(entries[1].input, b"foo");
@@ -1327,7 +1338,11 @@ mod tests {
             // Replay key 0xBB
             let journal_bb = mgr.get_journal(0xBB).unwrap();
             let entries = journal_bb.replay().unwrap();
-            assert_eq!(entries.len(), 1, "Key 0xBB should have 1 entry after recovery");
+            assert_eq!(
+                entries.len(),
+                1,
+                "Key 0xBB should have 1 entry after recovery"
+            );
             assert_eq!(entries[0].input, b"other-key");
         }
 
@@ -1351,8 +1366,8 @@ mod tests {
                     dir.to_str().unwrap(),
                     64,
                     FlushPolicy::Batched {
-                        max_entries: 10_000,     // Very high — won't trigger from count
-                        max_interval_ms: 100,    // 100ms time threshold
+                        max_entries: 10_000,  // Very high — won't trigger from count
+                        max_interval_ms: 100, // 100ms time threshold
                     },
                 )
                 .unwrap(),
@@ -1375,7 +1390,11 @@ mod tests {
             let mgr = KeyedJournalManager::new(dir.to_str().unwrap(), 64).unwrap();
             let journal = mgr.get_journal(0x01).unwrap();
             let entries = journal.replay().unwrap();
-            assert_eq!(entries.len(), 3, "All 3 batched entries should survive after auto-flush");
+            assert_eq!(
+                entries.len(),
+                3,
+                "All 3 batched entries should survive after auto-flush"
+            );
             assert_eq!(entries[0].input, b"a");
             assert_eq!(entries[1].input, b"b");
             assert_eq!(entries[2].input, b"c");
@@ -1401,7 +1420,9 @@ mod tests {
         }
 
         // Find the journal file and corrupt it
-        let journal_path = dir.join("journals").join(format!("key_{:016x}.journal", 0x01));
+        let journal_path = dir
+            .join("journals")
+            .join(format!("key_{:016x}.journal", 0x01));
         let mut data = fs::read(&journal_path).unwrap();
         assert!(!data.is_empty());
 
@@ -1440,12 +1461,15 @@ mod tests {
         {
             let mgr = KeyedJournalManager::new(dir.to_str().unwrap(), 64).unwrap();
             for i in 0..10u64 {
-                mgr.append(0x01, 0, format!("key-{}", i).as_bytes(), b"v").unwrap();
+                mgr.append(0x01, 0, format!("key-{}", i).as_bytes(), b"v")
+                    .unwrap();
             }
         }
 
         // Truncate the journal to ~40% of its size
-        let journal_path = dir.join("journals").join(format!("key_{:016x}.journal", 0x01));
+        let journal_path = dir
+            .join("journals")
+            .join(format!("key_{:016x}.journal", 0x01));
         let data = fs::read(&journal_path).unwrap();
         let truncated_len = data.len() * 2 / 5;
         fs::write(&journal_path, &data[..truncated_len]).unwrap();

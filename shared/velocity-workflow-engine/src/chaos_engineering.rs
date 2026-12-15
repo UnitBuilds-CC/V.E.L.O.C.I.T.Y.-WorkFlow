@@ -238,7 +238,10 @@ impl FaultInjector {
             duration_ms: self.get_fault_duration(&fault),
             status: FaultStatus::Injecting,
         };
-        self.active_faults.write().unwrap_or_else(|e| e.into_inner()).push(active);
+        self.active_faults
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(active);
         self.stats.faults_injected.fetch_add(1, Ordering::Relaxed);
         // Simulate fault lifecycle
         let record = FaultRecord {
@@ -252,7 +255,10 @@ impl FaultInjector {
             recovery_time_ms: Some(self.get_recovery_time(&fault)),
             status: FaultStatus::Completed,
         };
-        self.fault_history.write().unwrap_or_else(|e| e.into_inner()).push_back(record);
+        self.fault_history
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push_back(record);
         self.stats.faults_completed.fetch_add(1, Ordering::Relaxed);
         fault_id
     }
@@ -296,13 +302,22 @@ impl FaultInjector {
     }
 
     pub fn active_count(&self) -> usize {
-        self.active_faults.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.active_faults
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
     pub fn history_count(&self) -> usize {
-        self.fault_history.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.fault_history
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
     pub fn clear_active(&self) {
-        self.active_faults.write().unwrap_or_else(|e| e.into_inner()).clear();
+        self.active_faults
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
     }
 }
 
@@ -371,15 +386,25 @@ impl ResilienceVerifier {
     }
 
     pub fn add_check(&self, check: ResilienceCheck) {
-        self.checks.write().unwrap_or_else(|e| e.into_inner()).push(check);
+        self.checks
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(check);
     }
 
     pub fn run_all_checks(&self) -> Vec<ResilienceCheckResult> {
-        let checks = self.checks.read().unwrap_or_else(|e| e.into_inner()).clone();
+        let checks = self
+            .checks
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
         let mut results = Vec::new();
         for check in &checks {
             let result = self.run_check(check);
-            self.results.write().unwrap_or_else(|e| e.into_inner()).push(result.clone());
+            self.results
+                .write()
+                .unwrap_or_else(|e| e.into_inner())
+                .push(result.clone());
             self.stats.checks_run.fetch_add(1, Ordering::Relaxed);
             if result.passed {
                 self.stats.checks_passed.fetch_add(1, Ordering::Relaxed);
@@ -490,7 +515,10 @@ impl GameDayRunner {
             result: None,
             config: ExperimentConfig::default(),
         };
-        self.experiments.write().unwrap_or_else(|e| e.into_inner()).push(experiment);
+        self.experiments
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(experiment);
         id
     }
 
@@ -623,7 +651,11 @@ impl ReportGenerator {
     }
 
     pub fn generate(&self) -> ResilienceReport {
-        let experiments = self.game_day.experiments.read().unwrap_or_else(|e| e.into_inner());
+        let experiments = self
+            .game_day
+            .experiments
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         let total = experiments.len();
         let passed = experiments
             .iter()

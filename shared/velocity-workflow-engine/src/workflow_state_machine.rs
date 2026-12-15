@@ -316,7 +316,11 @@ impl MutableState {
     }
 
     pub fn get_activity(&self, activity_id: &str) -> Option<ActivityState> {
-        self.activities.read().unwrap_or_else(|e| e.into_inner()).get(activity_id).cloned()
+        self.activities
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(activity_id)
+            .cloned()
     }
 
     pub fn complete_activity(
@@ -482,7 +486,10 @@ impl MutableState {
     }
 
     pub fn start_child_workflow(&self, workflow_id: &str) -> Result<(), StateError> {
-        let mut children = self.child_workflows.write().unwrap_or_else(|e| e.into_inner());
+        let mut children = self
+            .child_workflows
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         let cw = children
             .get_mut(workflow_id)
             .ok_or(StateError::ChildNotFound)?;
@@ -500,7 +507,10 @@ impl MutableState {
         workflow_id: &str,
         failure: Option<String>,
     ) -> Result<(), StateError> {
-        let mut children = self.child_workflows.write().unwrap_or_else(|e| e.into_inner());
+        let mut children = self
+            .child_workflows
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         let cw = children
             .get_mut(workflow_id)
             .ok_or(StateError::ChildNotFound)?;
@@ -517,7 +527,10 @@ impl MutableState {
     }
 
     pub fn cancel_child_workflow(&self, workflow_id: &str) -> Result<(), StateError> {
-        let mut children = self.child_workflows.write().unwrap_or_else(|e| e.into_inner());
+        let mut children = self
+            .child_workflows
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         let cw = children
             .get_mut(workflow_id)
             .ok_or(StateError::ChildNotFound)?;
@@ -537,7 +550,10 @@ impl MutableState {
         workflow_id: &str,
         result: Option<Vec<u8>>,
     ) -> Result<(), StateError> {
-        let mut children = self.child_workflows.write().unwrap_or_else(|e| e.into_inner());
+        let mut children = self
+            .child_workflows
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         let cw = children
             .get_mut(workflow_id)
             .ok_or(StateError::ChildNotFound)?;
@@ -553,17 +569,26 @@ impl MutableState {
 
     // Signal operations
     pub fn buffer_signal(&self, signal: SignalState) {
-        self.buffered_signals.write().unwrap_or_else(|e| e.into_inner()).push_back(signal);
+        self.buffered_signals
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push_back(signal);
         self.has_buffered_events.fetch_add(1, Ordering::Relaxed);
     }
 
     pub fn drain_buffered_signals(&self) -> Vec<SignalState> {
-        let mut signals = self.buffered_signals.write().unwrap_or_else(|e| e.into_inner());
+        let mut signals = self
+            .buffered_signals
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         signals.drain(..).collect()
     }
 
     pub fn buffered_signal_count(&self) -> usize {
-        self.buffered_signals.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.buffered_signals
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     // Query operations
@@ -613,7 +638,10 @@ impl MutableState {
     }
 
     pub fn start_workflow(&self) -> Result<(), StateError> {
-        let mut state = self.execution_state.write().unwrap_or_else(|e| e.into_inner());
+        let mut state = self
+            .execution_state
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         // start_workflow only valid from Created state
         if *state != WorkflowExecutionState::Created {
             return Err(StateError::InvalidTransition);
@@ -625,7 +653,10 @@ impl MutableState {
     }
 
     pub fn complete_workflow(&self) -> Result<(), StateError> {
-        let mut state = self.execution_state.write().unwrap_or_else(|e| e.into_inner());
+        let mut state = self
+            .execution_state
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         Self::validate_transition(*state, WorkflowExecutionState::Completed)?;
         *state = WorkflowExecutionState::Completed;
         *self.close_time.write().unwrap_or_else(|e| e.into_inner()) = Some(
@@ -640,7 +671,10 @@ impl MutableState {
     }
 
     pub fn fail_workflow(&self) -> Result<(), StateError> {
-        let mut state = self.execution_state.write().unwrap_or_else(|e| e.into_inner());
+        let mut state = self
+            .execution_state
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         Self::validate_transition(*state, WorkflowExecutionState::Failed)?;
         *state = WorkflowExecutionState::Failed;
         *self.close_time.write().unwrap_or_else(|e| e.into_inner()) = Some(
@@ -655,7 +689,10 @@ impl MutableState {
     }
 
     pub fn cancel_workflow(&self) -> Result<(), StateError> {
-        let mut state = self.execution_state.write().unwrap_or_else(|e| e.into_inner());
+        let mut state = self
+            .execution_state
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         Self::validate_transition(*state, WorkflowExecutionState::Cancelled)?;
         *state = WorkflowExecutionState::Cancelled;
         *self.close_time.write().unwrap_or_else(|e| e.into_inner()) = Some(
@@ -670,7 +707,10 @@ impl MutableState {
     }
 
     pub fn terminate_workflow(&self) -> Result<(), StateError> {
-        let mut state = self.execution_state.write().unwrap_or_else(|e| e.into_inner());
+        let mut state = self
+            .execution_state
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         Self::validate_transition(*state, WorkflowExecutionState::Terminated)?;
         *state = WorkflowExecutionState::Terminated;
         *self.close_time.write().unwrap_or_else(|e| e.into_inner()) = Some(
@@ -685,7 +725,10 @@ impl MutableState {
     }
 
     pub fn continue_as_new(&self) -> Result<(), StateError> {
-        let mut state = self.execution_state.write().unwrap_or_else(|e| e.into_inner());
+        let mut state = self
+            .execution_state
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         Self::validate_transition(*state, WorkflowExecutionState::ContinuedAsNew)?;
         *state = WorkflowExecutionState::ContinuedAsNew;
         *self.close_time.write().unwrap_or_else(|e| e.into_inner()) = Some(
@@ -701,7 +744,10 @@ impl MutableState {
 
     /// Timeout the workflow (Temporal parity — workflow execution/run timeout).
     pub fn timeout_workflow(&self) -> Result<(), StateError> {
-        let mut state = self.execution_state.write().unwrap_or_else(|e| e.into_inner());
+        let mut state = self
+            .execution_state
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         Self::validate_transition(*state, WorkflowExecutionState::TimedOut)?;
         *state = WorkflowExecutionState::TimedOut;
         *self.close_time.write().unwrap_or_else(|e| e.into_inner()) = Some(
@@ -716,7 +762,10 @@ impl MutableState {
     }
 
     pub fn execution_state(&self) -> WorkflowExecutionState {
-        *self.execution_state.read().unwrap_or_else(|e| e.into_inner())
+        *self
+            .execution_state
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
     }
 
     pub fn is_terminal(&self) -> bool {
@@ -725,11 +774,17 @@ impl MutableState {
 
     // Memo and search attributes
     pub fn upsert_memo(&self, memo: HashMap<String, Vec<u8>>) {
-        self.memo.write().unwrap_or_else(|e| e.into_inner()).extend(memo);
+        self.memo
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .extend(memo);
     }
 
     pub fn upsert_search_attributes(&self, attrs: HashMap<String, Vec<u8>>) {
-        self.search_attributes.write().unwrap_or_else(|e| e.into_inner()).extend(attrs);
+        self.search_attributes
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .extend(attrs);
     }
 
     // Checksum
@@ -750,7 +805,11 @@ impl MutableState {
     }
 
     pub fn verify_checksum(&self) -> bool {
-        let stored = self.checksum.read().unwrap_or_else(|e| e.into_inner()).clone();
+        let stored = self
+            .checksum
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
         if let Some(expected) = stored {
             let computed = self.compute_checksum();
             expected == computed

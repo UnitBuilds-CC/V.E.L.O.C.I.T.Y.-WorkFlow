@@ -21,10 +21,30 @@ struct SagaStep {
 }
 
 const STEPS: &[SagaStep] = &[
-    SagaStep { name: "reserve_inventory", compensate: "release_inventory", signal_id: 100, compensate_id: 200 },
-    SagaStep { name: "charge_payment",    compensate: "refund_payment",    signal_id: 101, compensate_id: 201 },
-    SagaStep { name: "book_shipping",     compensate: "cancel_shipping",   signal_id: 102, compensate_id: 202 },
-    SagaStep { name: "send_confirmation", compensate: "send_cancellation", signal_id: 103, compensate_id: 203 },
+    SagaStep {
+        name: "reserve_inventory",
+        compensate: "release_inventory",
+        signal_id: 100,
+        compensate_id: 200,
+    },
+    SagaStep {
+        name: "charge_payment",
+        compensate: "refund_payment",
+        signal_id: 101,
+        compensate_id: 201,
+    },
+    SagaStep {
+        name: "book_shipping",
+        compensate: "cancel_shipping",
+        signal_id: 102,
+        compensate_id: 202,
+    },
+    SagaStep {
+        name: "send_confirmation",
+        compensate: "send_cancellation",
+        signal_id: 103,
+        compensate_id: 203,
+    },
 ];
 
 /// Run the saga. If `simulate_failure_at` is Some(i), step i will fail.
@@ -38,12 +58,19 @@ fn run_saga(client: &VelocityClient, simulate_failure_at: Option<usize>) -> bool
     for (i, step) in STEPS.iter().enumerate() {
         // Simulate failure
         if simulate_failure_at == Some(i) {
-            println!("\n   ✗ Step '{}' FAILED — triggering compensation", step.name);
+            println!(
+                "\n   ✗ Step '{}' FAILED — triggering compensation",
+                step.name
+            );
             // Compensate in reverse order
             for &prev_idx in completed.iter().rev() {
                 let prev = &STEPS[prev_idx];
                 println!("   Compensating: {}", prev.compensate);
-                client.signal_workflow(key, prev.compensate_id, prev.compensate.as_bytes().to_vec());
+                client.signal_workflow(
+                    key,
+                    prev.compensate_id,
+                    prev.compensate.as_bytes().to_vec(),
+                );
             }
             return false;
         }

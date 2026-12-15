@@ -162,10 +162,12 @@ impl NamespaceQuotaTracker {
         // Create new bucket
         let policy = {
             let overrides = self.overrides.read().unwrap_or_else(|e| e.into_inner());
-            overrides
-                .get(namespace)
-                .cloned()
-                .unwrap_or_else(|| self.default_policy.read().unwrap_or_else(|e| e.into_inner()).clone())
+            overrides.get(namespace).cloned().unwrap_or_else(|| {
+                self.default_policy
+                    .read()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .clone()
+            })
         };
 
         let bucket = Arc::new(QuotaBucket::new(policy));
@@ -204,16 +206,28 @@ impl NamespaceQuotaTracker {
     }
 
     pub fn set_default_quota(&self, rate: f64, burst: u32) {
-        *self.default_policy.write().unwrap_or_else(|e| e.into_inner()) = QuotaPolicy::new("default", rate, burst);
+        *self
+            .default_policy
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = QuotaPolicy::new("default", rate, burst);
     }
 
     pub fn remove_namespace_quota(&self, namespace: &str) {
-        self.overrides.write().unwrap_or_else(|e| e.into_inner()).remove(namespace);
-        self.namespaces.write().unwrap_or_else(|e| e.into_inner()).remove(namespace);
+        self.overrides
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(namespace);
+        self.namespaces
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(namespace);
     }
 
     pub fn tracked_count(&self) -> usize {
-        self.namespaces.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.namespaces
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     pub fn stats(&self) -> &NamespaceQuotaStats {
@@ -241,7 +255,10 @@ impl QuotaCalculator {
     }
 
     pub fn calculate_quota(&self, namespace: &str) -> f64 {
-        let weights = self.namespace_weights.read().unwrap_or_else(|e| e.into_inner());
+        let weights = self
+            .namespace_weights
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         let weight = weights.get(namespace).copied().unwrap_or(1.0);
         let total_weight: f64 = weights.values().sum::<f64>().max(1.0);
         (self.base_rate * weight / total_weight).max(1.0)
@@ -252,13 +269,24 @@ impl QuotaCalculator {
             .write()
             .unwrap_or_else(|e| e.into_inner())
             .insert(namespace.to_string(), weight);
-        let count = self.namespace_weights.read().unwrap_or_else(|e| e.into_inner()).len() as u64;
+        let count = self
+            .namespace_weights
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len() as u64;
         self.total_namespaces.store(count, Ordering::Relaxed);
     }
 
     pub fn remove_namespace_weight(&self, namespace: &str) {
-        self.namespace_weights.write().unwrap_or_else(|e| e.into_inner()).remove(namespace);
-        let count = self.namespace_weights.read().unwrap_or_else(|e| e.into_inner()).len() as u64;
+        self.namespace_weights
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(namespace);
+        let count = self
+            .namespace_weights
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len() as u64;
         self.total_namespaces.store(count, Ordering::Relaxed);
     }
 
@@ -300,7 +328,10 @@ impl OperationQuotaTracker {
     }
 
     pub fn operation_count(&self) -> usize {
-        self.operations.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.operations
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 }
 

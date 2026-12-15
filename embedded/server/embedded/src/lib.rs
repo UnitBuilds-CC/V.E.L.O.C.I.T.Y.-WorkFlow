@@ -31,7 +31,7 @@ pub mod nmcp_websocket;
 
 pub use durable::{DurableContext, TransientContext, WorkflowHandle, WorkflowStatus};
 pub use nmcp_router::{
-    EmbeddedFrameTypes, NmcpFrame, NmcpFrameRouter, NmcpRouterStats, NMCP_MAGIC, NMCP_HEADER_SIZE,
+    EmbeddedFrameTypes, NmcpFrame, NmcpFrameRouter, NmcpRouterStats, NMCP_HEADER_SIZE, NMCP_MAGIC,
 };
 pub use nmcp_shmem::{NmcpShmemClient, NmcpShmemServer, ShmemBuffer, SHMEM_BUFFER_SIZE};
 pub use nmcp_websocket::{NmcpWebSocketClient, NmcpWebSocketServer};
@@ -165,7 +165,10 @@ impl EmbeddedEngine {
     /// Returns the number of workflows recovered.
     pub fn recover(&self) -> Result<usize, EmbeddedError> {
         let ids = {
-            let storage = self.storage.lock().map_err(|_| EmbeddedError::LockPoisoned)?;
+            let storage = self
+                .storage
+                .lock()
+                .map_err(|_| EmbeddedError::LockPoisoned)?;
             storage
                 .list_workflows()
                 .map_err(|e| EmbeddedError::Storage(e.to_string()))?
@@ -184,7 +187,10 @@ impl EmbeddedEngine {
             }
 
             let output = {
-                let storage = self.storage.lock().map_err(|_| EmbeddedError::LockPoisoned)?;
+                let storage = self
+                    .storage
+                    .lock()
+                    .map_err(|_| EmbeddedError::LockPoisoned)?;
                 storage
                     .load_workflow(&id)
                     .map_err(|e| EmbeddedError::Storage(e.to_string()))?
@@ -294,7 +300,10 @@ impl EmbeddedEngine {
         // This ensures the foreign key (velocity_journal → velocity_workflows)
         // is satisfied when durable steps insert journal entries.
         {
-            let storage = self.storage.lock().map_err(|_| EmbeddedError::LockPoisoned)?;
+            let storage = self
+                .storage
+                .lock()
+                .map_err(|_| EmbeddedError::LockPoisoned)?;
             let _ = storage.save_workflow(workflow_id, function_name, &serde_json::Value::Null);
         }
 
@@ -323,10 +332,13 @@ impl EmbeddedEngine {
 
                 // Update storage with completed status and output
                 let storage_result = {
-                    let storage = self.storage.lock().map_err(|_| EmbeddedError::LockPoisoned)?;
+                    let storage = self
+                        .storage
+                        .lock()
+                        .map_err(|_| EmbeddedError::LockPoisoned)?;
                     storage.save_workflow(workflow_id, function_name, &output_value)
                 };
-                
+
                 if let Err(e) = storage_result {
                     return Err(EmbeddedError::Storage(format!(
                         "Failed to persist workflow {}: {}",
@@ -620,10 +632,15 @@ mod tests {
 
         // Workflow A sends a message to workflow B's durable inbox.
         engine
-            .execute("wf-sender", "send_fn", "hi".to_string(), |mut ctx, _| async move {
-                ctx.send("wf-receiver", serde_json::json!({"greeting": "hello"}))?;
-                Ok("sent".to_string())
-            })
+            .execute(
+                "wf-sender",
+                "send_fn",
+                "hi".to_string(),
+                |mut ctx, _| async move {
+                    ctx.send("wf-receiver", serde_json::json!({"greeting": "hello"}))?;
+                    Ok("sent".to_string())
+                },
+            )
             .await
             .unwrap();
 
@@ -692,7 +709,9 @@ mod tests {
         // Persist a workflow without output (started, crashed before completion).
         {
             let storage = engine.storage.lock().unwrap();
-            storage.save_workflow("wf-crashed", "fn", &serde_json::Value::Null).unwrap();
+            storage
+                .save_workflow("wf-crashed", "fn", &serde_json::Value::Null)
+                .unwrap();
         }
 
         // Recovery must not restore it — re-execution replays it instead.

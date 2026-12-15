@@ -101,8 +101,6 @@ pub mod namespace_mgmt;
 pub mod ndc_replication;
 pub mod ndc_replication_deep;
 pub mod network_replication;
-pub mod relay;
-pub mod relay_deep;
 pub mod notification_system;
 pub mod observability;
 pub mod operational_api;
@@ -124,6 +122,8 @@ pub mod quota_management;
 pub mod raft_consensus;
 pub mod rate_limiter;
 pub mod reachability;
+pub mod relay;
+pub mod relay_deep;
 pub mod replay;
 pub mod replay_testing;
 pub mod replication_daemon;
@@ -179,9 +179,9 @@ pub mod workflow_execution;
 pub mod workflow_execution_tracker;
 pub mod workflow_replay;
 pub mod workflow_reset;
+pub mod workflow_slab_pool;
 pub mod workflow_state_machine;
 pub mod workflow_task_handler;
-pub mod workflow_slab_pool;
 pub mod zero_alloc;
 
 // gRPC server module — only compiled when the `grpc` feature is enabled.
@@ -328,7 +328,6 @@ pub use network_replication::{
     TcpReplicationStats, UdpReplicationConfig, UdpReplicationStats, UdpReplicationTransport,
     WireFrame,
 };
-pub use relay::{RelayManager, RelayOperation, RelayOperationState};
 pub use observability::{
     global, init_global, LogLevel, MetricsExporter, ObservabilityConfig, ObservabilityContext,
     SpanId, SpanStatus, SpanTracker, StructuredLogger,
@@ -363,6 +362,7 @@ pub use rate_limiter::{
 pub use reachability::{
     ReachabilityQuery, ReachabilityResult, ReachabilityTracker, ReachabilityType,
 };
+pub use relay::{RelayManager, RelayOperation, RelayOperationState};
 pub use replay::{
     ReplayActivityState, ReplayActivityStatus, ReplayChildState, ReplayChildStatus, ReplayEngine,
     ReplayResult, ReplayTimerState, ReplayTimerStatus,
@@ -406,10 +406,9 @@ pub use validation::{
     QueryRequest, SignalRequest, StartWorkflowRequest, ValidationError, WorkflowValidator,
 };
 pub use vctp_rpc::{
-    VctpMethods, VctpRpcRequest, VctpRpcResponse, VctpRpcServer, VctpRpcStats,
-    VctpSecurityConfig, VctpCircuitState, VctpCircuitConfig,
-    encode_fragment_meta, decode_fragment_meta, fragment_payload, reassemble_fragments,
-    method_to_str, export_prometheus_metrics,
+    decode_fragment_meta, encode_fragment_meta, export_prometheus_metrics, fragment_payload,
+    method_to_str, reassemble_fragments, VctpCircuitConfig, VctpCircuitState, VctpMethods,
+    VctpRpcRequest, VctpRpcResponse, VctpRpcServer, VctpRpcStats, VctpSecurityConfig,
     MAX_VCTP_PAYLOAD,
 };
 pub use vctp_transport::{VctpPeer, VctpTransport, VctpTransportConfig, VctpTransportStats};

@@ -61,7 +61,12 @@ impl Clone for ClusterMember {
             capabilities: self.capabilities.clone(),
             shard_count: self.shard_count,
             joined_at: self.joined_at,
-            last_heartbeat: Mutex::new(*self.last_heartbeat.lock().unwrap_or_else(|e| e.into_inner())),
+            last_heartbeat: Mutex::new(
+                *self
+                    .last_heartbeat
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner()),
+            ),
             metadata: self.metadata.clone(),
         }
     }
@@ -89,11 +94,17 @@ impl ClusterMember {
     }
 
     pub fn record_heartbeat(&self) {
-        *self.last_heartbeat.lock().unwrap_or_else(|e| e.into_inner()) = Instant::now();
+        *self
+            .last_heartbeat
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = Instant::now();
     }
 
     pub fn time_since_heartbeat(&self) -> Duration {
-        self.last_heartbeat.lock().unwrap_or_else(|e| e.into_inner()).elapsed()
+        self.last_heartbeat
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .elapsed()
     }
 
     pub fn is_healthy(&self) -> bool {
@@ -139,14 +150,22 @@ impl MembershipRing {
             ring.insert(hash, host_id);
         }
 
-        self.members.write().unwrap_or_else(|e| e.into_inner()).insert(host_id, member);
+        self.members
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(host_id, member);
         self.total_joins.fetch_add(1, Ordering::Relaxed);
     }
 
     /// Remove a member from the ring.
     pub fn remove_member(&self, host_id: u64) -> bool {
         let mut ring = self.ring.write().unwrap_or_else(|e| e.into_inner());
-        let removed = self.members.write().unwrap_or_else(|e| e.into_inner()).remove(&host_id).is_some();
+        let removed = self
+            .members
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&host_id)
+            .is_some();
 
         if removed {
             // Remove all virtual nodes
@@ -171,7 +190,11 @@ impl MembershipRing {
             .or_else(|| ring.iter().next()) // Wrap around
             .map(|(_, &v)| v)?;
 
-        self.members.read().unwrap_or_else(|e| e.into_inner()).get(&host_id).cloned()
+        self.members
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&host_id)
+            .cloned()
     }
 
     /// Find N distinct owners for a key (for replication).
@@ -204,7 +227,12 @@ impl MembershipRing {
 
     /// Get all members.
     pub fn all_members(&self) -> Vec<ClusterMember> {
-        self.members.read().unwrap_or_else(|e| e.into_inner()).values().cloned().collect()
+        self.members
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .values()
+            .cloned()
+            .collect()
     }
 
     /// Get healthy members.
@@ -327,7 +355,11 @@ impl ClusterHealthChecker {
 
     /// Get the last check result for a member.
     pub fn last_result(&self, host_id: u64) -> Option<HealthCheckResult> {
-        self.results.read().unwrap_or_else(|e| e.into_inner()).get(&host_id).cloned()
+        self.results
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&host_id)
+            .cloned()
     }
 
     /// Get all unhealthy members.
@@ -395,7 +427,11 @@ impl ShardOwnershipManager {
 
     /// Get the owner of a shard.
     pub fn get_owner(&self, shard_id: u32) -> Option<u64> {
-        self.ownership.read().unwrap_or_else(|e| e.into_inner()).get(&shard_id).cloned()
+        self.ownership
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&shard_id)
+            .cloned()
     }
 
     /// Get all shards owned by a host.

@@ -108,7 +108,10 @@ impl SagaOrchestrator {
             status: SagaStatus::Created,
         };
 
-        self.sagas.write().unwrap_or_else(|e| e.into_inner()).insert(saga_id, execution);
+        self.sagas
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(saga_id, execution);
         saga_id
     }
 
@@ -179,7 +182,11 @@ impl SagaOrchestrator {
 
     /// Get saga status.
     pub fn get_saga(&self, saga_id: u64) -> Option<SagaExecution> {
-        self.sagas.read().unwrap_or_else(|e| e.into_inner()).get(&saga_id).cloned()
+        self.sagas
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&saga_id)
+            .cloned()
     }
 
     /// Get the total number of sagas.
@@ -374,7 +381,10 @@ impl EnhancedSagaOrchestrator {
             None,
             format!("workflow_key={}", workflow_key),
         );
-        self.logs.write().unwrap_or_else(|e| e.into_inner()).insert(saga_id, log);
+        self.logs
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(saga_id, log);
         saga_id
     }
 
@@ -452,17 +462,24 @@ impl EnhancedSagaOrchestrator {
         steps: Vec<SagaStepDefinition>,
     ) -> u64 {
         let child_saga_id = self.create_saga(workflow_key, steps);
-        self.nested_refs.write().unwrap_or_else(|e| e.into_inner()).push(NestedSagaRef {
-            parent_saga_id,
-            parent_step_index,
-            child_saga_id,
-        });
+        self.nested_refs
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(NestedSagaRef {
+                parent_saga_id,
+                parent_step_index,
+                child_saga_id,
+            });
         child_saga_id
     }
 
     /// Get the execution log for a saga.
     pub fn get_log(&self, saga_id: u64) -> Option<SagaExecutionLog> {
-        self.logs.read().unwrap_or_else(|e| e.into_inner()).get(&saga_id).cloned()
+        self.logs
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&saga_id)
+            .cloned()
     }
 
     /// Get nested saga IDs for a parent saga.

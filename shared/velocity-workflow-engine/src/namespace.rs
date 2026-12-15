@@ -103,7 +103,10 @@ impl NamespaceRegistry {
         by_id.insert(id, config);
         by_name.insert(name, id);
 
-        let mut counts = self.workflow_counts.write().unwrap_or_else(|e| e.into_inner());
+        let mut counts = self
+            .workflow_counts
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         counts.insert(id, AtomicU64::new(0));
 
         Ok(id)
@@ -146,7 +149,10 @@ impl NamespaceRegistry {
     /// Increment the workflow count for a namespace (called when a workflow starts).
     /// Returns false if the concurrency limit would be exceeded.
     pub fn increment_workflow_count(&self, namespace_id: u64) -> bool {
-        let counts = self.workflow_counts.read().unwrap_or_else(|e| e.into_inner());
+        let counts = self
+            .workflow_counts
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         if let Some(counter) = counts.get(&namespace_id) {
             let by_id = self.by_id.read().unwrap_or_else(|e| e.into_inner());
             if let Some(ns) = by_id.get(&namespace_id) {
@@ -166,7 +172,10 @@ impl NamespaceRegistry {
 
     /// Decrement the workflow count for a namespace (called when a workflow completes).
     pub fn decrement_workflow_count(&self, namespace_id: u64) {
-        let counts = self.workflow_counts.read().unwrap_or_else(|e| e.into_inner());
+        let counts = self
+            .workflow_counts
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         if let Some(counter) = counts.get(&namespace_id) {
             counter.fetch_sub(1, Ordering::Relaxed);
         }
@@ -174,7 +183,10 @@ impl NamespaceRegistry {
 
     /// Get the current workflow count for a namespace.
     pub fn workflow_count(&self, namespace_id: u64) -> u64 {
-        let counts = self.workflow_counts.read().unwrap_or_else(|e| e.into_inner());
+        let counts = self
+            .workflow_counts
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         counts
             .get(&namespace_id)
             .map_or(0, |c| c.load(Ordering::Relaxed))
@@ -214,7 +226,10 @@ impl NamespaceRegistry {
         let mut by_name = self.by_name.write().unwrap_or_else(|e| e.into_inner());
         by_name.remove(&ns.name);
 
-        let mut counts = self.workflow_counts.write().unwrap_or_else(|e| e.into_inner());
+        let mut counts = self
+            .workflow_counts
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         counts.remove(&id);
 
         Ok(())

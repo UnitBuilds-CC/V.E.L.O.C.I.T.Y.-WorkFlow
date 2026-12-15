@@ -40,7 +40,9 @@ pub mod nmcp_shmem;
 pub mod nmcp_websocket;
 
 // Re-export key NMCP types
-pub use nmcp_router::{ClassicFrameTypes, NmcpFrame, NmcpFrameRouter, NmcpRouterStats, NMCP_MAGIC, NMCP_HEADER_SIZE};
+pub use nmcp_router::{
+    ClassicFrameTypes, NmcpFrame, NmcpFrameRouter, NmcpRouterStats, NMCP_HEADER_SIZE, NMCP_MAGIC,
+};
 pub use nmcp_shmem::{NmcpShmemClient, NmcpShmemServer, ShmemBuffer, SHMEM_BUFFER_SIZE};
 pub use nmcp_websocket::{NmcpWebSocketClient, NmcpWebSocketServer};
 

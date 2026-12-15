@@ -219,7 +219,10 @@ impl ReplayEngine {
     /// Store a captured execution for later replay.
     pub fn store_execution(&self, execution: CapturedExecution) {
         let key = format!("{}/{}", execution.workflow_id, execution.run_id);
-        self.executions.write().unwrap_or_else(|e| e.into_inner()).insert(key, execution);
+        self.executions
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(key, execution);
     }
 
     /// Replay a stored execution.
@@ -227,7 +230,8 @@ impl ReplayEngine {
         let key = format!("{}/{}", workflow_id, run_id);
         let execution = self
             .executions
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .get(&key)
             .cloned()
             .ok_or_else(|| format!("Execution {} not found", key))?;
@@ -341,13 +345,22 @@ impl ReplayEngine {
             );
         }
 
-        self.results.write().unwrap_or_else(|e| e.into_inner()).push(result.clone());
+        self.results
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(result.clone());
         Ok(result)
     }
 
     /// Replay all stored executions.
     pub fn replay_all(&self) -> Vec<ReplayResult> {
-        let keys: Vec<String> = self.executions.read().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect();
+        let keys: Vec<String> = self
+            .executions
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .cloned()
+            .collect();
         let mut results = Vec::new();
         for key in keys {
             let parts: Vec<&str> = key.splitn(2, '/').collect();
@@ -362,7 +375,10 @@ impl ReplayEngine {
 
     /// Get all replay results.
     pub fn get_results(&self) -> Vec<ReplayResult> {
-        self.results.read().unwrap_or_else(|e| e.into_inner()).clone()
+        self.results
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     /// Get replay statistics.
@@ -372,19 +388,32 @@ impl ReplayEngine {
             replays_passed: self.stats.replays_passed.load(Ordering::Relaxed),
             replays_failed: self.stats.replays_failed.load(Ordering::Relaxed),
             violations_found: self.stats.violations_found.load(Ordering::Relaxed),
-            stored_executions: self.executions.read().unwrap_or_else(|e| e.into_inner()).len(),
+            stored_executions: self
+                .executions
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .len(),
         }
     }
 
     /// Get a stored execution.
     pub fn get_execution(&self, workflow_id: &str, run_id: &str) -> Option<CapturedExecution> {
         let key = format!("{}/{}", workflow_id, run_id);
-        self.executions.read().unwrap_or_else(|e| e.into_inner()).get(&key).cloned()
+        self.executions
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&key)
+            .cloned()
     }
 
     /// List all stored execution keys.
     pub fn list_executions(&self) -> Vec<String> {
-        self.executions.read().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect()
+        self.executions
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .cloned()
+            .collect()
     }
 }
 

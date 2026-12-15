@@ -434,22 +434,29 @@ impl ScheduleManager {
         let now = SystemTime::now();
         let next_fire = parsed.next_fire_time(now);
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
-        self.schedules.lock().unwrap_or_else(|e| e.into_inner()).insert(
-            id,
-            ScheduleState {
-                schedule,
-                parsed_cron: parsed,
-                last_fire: None,
-                next_fire,
-                fire_count: 0,
-            },
-        );
+        self.schedules
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(
+                id,
+                ScheduleState {
+                    schedule,
+                    parsed_cron: parsed,
+                    last_fire: None,
+                    next_fire,
+                    fire_count: 0,
+                },
+            );
         Ok(id)
     }
 
     /// Unregister a schedule. Returns true if it existed.
     pub fn unregister_schedule(&self, id: ScheduleId) -> bool {
-        self.schedules.lock().unwrap_or_else(|e| e.into_inner()).remove(&id).is_some()
+        self.schedules
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&id)
+            .is_some()
     }
 
     /// Pause a schedule so it stops firing.
@@ -563,7 +570,10 @@ impl ScheduleManager {
 
     /// Number of registered schedules.
     pub fn count(&self) -> usize {
-        self.schedules.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.schedules
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 }
 
@@ -663,22 +673,36 @@ impl StickyScheduler {
 
     /// Assign a preferred worker for a workflow key.
     pub fn assign_worker(&self, workflow_key: u64, worker_id: WorkerId) {
-        self.sticky.lock().unwrap_or_else(|e| e.into_inner()).insert(workflow_key, worker_id);
+        self.sticky
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(workflow_key, worker_id);
     }
 
     /// Get the preferred worker for a workflow key.
     pub fn get_preferred_worker(&self, workflow_key: u64) -> Option<WorkerId> {
-        self.sticky.lock().unwrap_or_else(|e| e.into_inner()).get(&workflow_key).copied()
+        self.sticky
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&workflow_key)
+            .copied()
     }
 
     /// Dispatch: returns the sticky worker if set, else None.
     pub fn dispatch(&self, workflow_key: u64) -> Option<WorkerId> {
-        self.sticky.lock().unwrap_or_else(|e| e.into_inner()).get(&workflow_key).copied()
+        self.sticky
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&workflow_key)
+            .copied()
     }
 
     /// Clear the sticky assignment for a workflow key.
     pub fn clear_sticky(&self, workflow_key: u64) {
-        self.sticky.lock().unwrap_or_else(|e| e.into_inner()).remove(&workflow_key);
+        self.sticky
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&workflow_key);
     }
 
     /// Number of active sticky assignments.
@@ -741,7 +765,11 @@ impl WorkerVersioningV2 {
 
     /// Get the current version for a task queue.
     pub fn get_current_version(&self, task_queue: &str) -> Option<String> {
-        self.current.lock().unwrap_or_else(|e| e.into_inner()).get(task_queue).cloned()
+        self.current
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(task_queue)
+            .cloned()
     }
 
     /// Check whether dispatching to a specific build ID is valid (it is registered).
@@ -753,7 +781,10 @@ impl WorkerVersioningV2 {
 
     /// Number of task queues tracked.
     pub fn task_queue_count(&self) -> usize {
-        self.versions.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.versions
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 }
 

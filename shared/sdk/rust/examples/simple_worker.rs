@@ -10,10 +10,10 @@
 //!   cd VELOCITY-WorkFlow/sdk/rust
 //!   cargo run --example simple_worker
 
-use velocity_sdk::VelocityClient;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use velocity_sdk::VelocityClient;
 
 // ── Configuration ────────────────────────────────────────────────────────
 
@@ -76,7 +76,8 @@ fn main() {
                                 "[worker] Task '{}' completed successfully",
                                 task.workflow_type
                             );
-                            let _ = client.complete_workflow_task(task.workflow_key, result.into_bytes());
+                            let _ = client
+                                .complete_workflow_task(task.workflow_key, result.into_bytes());
                         }
                         Err(e) => {
                             eprintln!("[worker] Task execution error: {}", e);

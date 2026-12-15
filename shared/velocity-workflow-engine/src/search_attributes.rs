@@ -329,7 +329,8 @@ impl SearchAttributeDefinition {
             return Err(SearchAttributeError::NotFound(target.to_string()));
         }
         self.aliases
-            .write().unwrap_or_else(|e| e.into_inner())
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
             .insert(alias.to_string(), target.to_string());
         Ok(())
     }
@@ -377,12 +378,18 @@ impl SearchAttributeDefinition {
     }
 
     pub fn list_fields(&self) -> Vec<SearchAttributeField> {
-        self.fields.read().unwrap_or_else(|e| e.into_inner()).values().cloned().collect()
+        self.fields
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .values()
+            .cloned()
+            .collect()
     }
 
     pub fn list_system_fields(&self) -> Vec<SearchAttributeField> {
         self.fields
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .values()
             .filter(|f| f.is_system)
             .cloned()
@@ -391,7 +398,8 @@ impl SearchAttributeDefinition {
 
     pub fn list_custom_fields(&self) -> Vec<SearchAttributeField> {
         self.fields
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .values()
             .filter(|f| !f.is_system)
             .cloned()
@@ -430,23 +438,27 @@ impl SearchAttributeMapper {
 
     pub fn add_mapping(&self, field_name: &str, db_column: &str) {
         self.field_to_db_column
-            .write().unwrap_or_else(|e| e.into_inner())
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
             .insert(field_name.to_string(), db_column.to_string());
         self.db_column_to_field
-            .write().unwrap_or_else(|e| e.into_inner())
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
             .insert(db_column.to_string(), field_name.to_string());
     }
 
     pub fn field_to_column(&self, field_name: &str) -> Option<String> {
         self.field_to_db_column
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .get(field_name)
             .cloned()
     }
 
     pub fn column_to_field(&self, db_column: &str) -> Option<String> {
         self.db_column_to_field
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .get(db_column)
             .cloned()
     }
@@ -455,7 +467,10 @@ impl SearchAttributeMapper {
         &self,
         attrs: &HashMap<String, SearchAttributeValue>,
     ) -> HashMap<String, SearchAttributeValue> {
-        let mapping = self.field_to_db_column.read().unwrap_or_else(|e| e.into_inner());
+        let mapping = self
+            .field_to_db_column
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         attrs
             .iter()
             .map(|(k, v)| {
@@ -469,7 +484,10 @@ impl SearchAttributeMapper {
         &self,
         columns: &HashMap<String, SearchAttributeValue>,
     ) -> HashMap<String, SearchAttributeValue> {
-        let mapping = self.db_column_to_field.read().unwrap_or_else(|e| e.into_inner());
+        let mapping = self
+            .db_column_to_field
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         columns
             .iter()
             .map(|(k, v)| {

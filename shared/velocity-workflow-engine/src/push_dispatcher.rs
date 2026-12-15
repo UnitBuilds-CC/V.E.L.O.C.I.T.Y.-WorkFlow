@@ -465,7 +465,9 @@ impl PushDispatcher {
             .saturating_sub(1);
 
         // Now mutate the dispatch
-        let dispatch = self.dispatches.get_mut(&dispatch_id)
+        let dispatch = self
+            .dispatches
+            .get_mut(&dispatch_id)
             .ok_or(DispatchError::MaxAttemptsExceeded(dispatch_id))?;
 
         // Retry if under max attempts

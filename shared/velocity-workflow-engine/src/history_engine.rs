@@ -888,7 +888,10 @@ impl HistoryEngine {
             started_at: None,
             timeout_at: None,
         };
-        self.workflow_tasks.write().unwrap_or_else(|e| e.into_inner()).push_back(task);
+        self.workflow_tasks
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push_back(task);
         self.stats
             .workflow_tasks_scheduled
             .fetch_add(1, Ordering::Relaxed);
@@ -915,7 +918,10 @@ impl HistoryEngine {
             next_event_id: 1,
             version: 0,
         };
-        self.replication_tasks.write().unwrap_or_else(|e| e.into_inner()).push_back(task);
+        self.replication_tasks
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push_back(task);
         self.stats
             .replication_tasks_generated
             .fetch_add(1, Ordering::Relaxed);
@@ -942,26 +948,41 @@ impl HistoryEngine {
             event_id: 1,
             version: 0,
         };
-        self.transfer_tasks.write().unwrap_or_else(|e| e.into_inner()).push_back(task);
+        self.transfer_tasks
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push_back(task);
         self.stats
             .transfer_tasks_generated
             .fetch_add(1, Ordering::Relaxed);
     }
 
     pub fn pending_workflow_tasks(&self) -> usize {
-        self.workflow_tasks.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.workflow_tasks
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     pub fn pending_replication_tasks(&self) -> usize {
-        self.replication_tasks.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.replication_tasks
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     pub fn pending_transfer_tasks(&self) -> usize {
-        self.transfer_tasks.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.transfer_tasks
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     pub fn workflow_count(&self) -> usize {
-        self.workflows.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.workflows
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     pub fn stats(&self) -> &HistoryEngineStats {

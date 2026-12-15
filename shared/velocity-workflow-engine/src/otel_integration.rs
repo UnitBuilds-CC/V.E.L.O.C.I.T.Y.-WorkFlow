@@ -165,7 +165,10 @@ impl Tracer {
 
     pub fn end_span(&self, span: &mut TraceContext) {
         span.end_time = Some(now_millis());
-        self.spans.write().unwrap_or_else(|e| e.into_inner()).push(span.clone());
+        self.spans
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(span.clone());
         self.stats.spans_ended.fetch_add(1, Ordering::Relaxed);
         self.stats.spans_active.fetch_sub(1, Ordering::Relaxed);
     }
@@ -277,7 +280,10 @@ impl MetricsRecorder {
     }
 
     pub fn gauge_set(&self, name: &str, value: f64) {
-        self.gauges.write().unwrap_or_else(|e| e.into_inner()).insert(name.to_string(), value);
+        self.gauges
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(name.to_string(), value);
         self.stats.records_made.fetch_add(1, Ordering::Relaxed);
     }
 
@@ -333,15 +339,26 @@ impl MetricsRecorder {
     }
 
     pub fn get_all_counters(&self) -> HashMap<String, u64> {
-        self.counters.read().unwrap_or_else(|e| e.into_inner()).clone()
+        self.counters
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     pub fn get_all_gauges(&self) -> HashMap<String, f64> {
-        self.gauges.read().unwrap_or_else(|e| e.into_inner()).clone()
+        self.gauges
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     pub fn get_all_histogram_names(&self) -> Vec<String> {
-        self.histograms.read().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect()
+        self.histograms
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .cloned()
+            .collect()
     }
 
     /// Export metrics in Prometheus text format.
@@ -349,7 +366,12 @@ impl MetricsRecorder {
         let mut output = String::new();
 
         // Counters
-        for (name, value) in self.counters.read().unwrap_or_else(|e| e.into_inner()).iter() {
+        for (name, value) in self
+            .counters
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+        {
             let prom_name = name.replace(['.', '-'], "_");
             output.push_str(&format!("# TYPE {} counter\n", prom_name));
             output.push_str(&format!("{} {}\n", prom_name, value));
@@ -363,7 +385,12 @@ impl MetricsRecorder {
         }
 
         // Histograms
-        for (name, values) in self.histograms.read().unwrap_or_else(|e| e.into_inner()).iter() {
+        for (name, values) in self
+            .histograms
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+        {
             let prom_name = name.replace(['.', '-'], "_");
             output.push_str(&format!("# TYPE {} summary\n", prom_name));
             output.push_str(&format!("{}_count {}\n", prom_name, values.len()));

@@ -26,16 +26,16 @@ type defaultLogger struct {
 }
 
 func (d *defaultLogger) Debug(msg string, keyvals ...interface{}) {
-	d.l.Printf("DEBUG "+msg+formatKV(keyvals))
+	d.l.Printf("DEBUG %s%s", msg, formatKV(keyvals))
 }
 func (d *defaultLogger) Info(msg string, keyvals ...interface{}) {
-	d.l.Printf("INFO  "+msg+formatKV(keyvals))
+	d.l.Printf("INFO  %s%s", msg, formatKV(keyvals))
 }
 func (d *defaultLogger) Warn(msg string, keyvals ...interface{}) {
-	d.l.Printf("WARN  "+msg+formatKV(keyvals))
+	d.l.Printf("WARN  %s%s", msg, formatKV(keyvals))
 }
 func (d *defaultLogger) Error(msg string, keyvals ...interface{}) {
-	d.l.Printf("ERROR "+msg+formatKV(keyvals))
+	d.l.Printf("ERROR %s%s", msg, formatKV(keyvals))
 }
 func (d *defaultLogger) With(keyvals ...interface{}) Logger {
 	return &defaultLogger{l: d.l}

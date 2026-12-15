@@ -89,16 +89,19 @@ impl RelayManager {
 
     /// Register a Relay endpoint with metadata.
     pub fn register_service(&self, name: &str, endpoint: &str) {
-        self.endpoints.lock().unwrap_or_else(|e| e.into_inner()).insert(
-            name.to_string(),
-            RelayEndpoint {
-                name: name.to_string(),
-                url: endpoint.to_string(),
-                description: None,
-                max_concurrent: 100,
-                active_operations: 0,
-            },
-        );
+        self.endpoints
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(
+                name.to_string(),
+                RelayEndpoint {
+                    name: name.to_string(),
+                    url: endpoint.to_string(),
+                    description: None,
+                    max_concurrent: 100,
+                    active_operations: 0,
+                },
+            );
     }
 
     /// Register an endpoint with full configuration.
@@ -109,16 +112,19 @@ impl RelayManager {
         description: &str,
         max_concurrent: u32,
     ) -> bool {
-        self.endpoints.lock().unwrap_or_else(|e| e.into_inner()).insert(
-            name.to_string(),
-            RelayEndpoint {
-                name: name.to_string(),
-                url: url.to_string(),
-                description: Some(description.to_string()),
-                max_concurrent,
-                active_operations: 0,
-            },
-        );
+        self.endpoints
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(
+                name.to_string(),
+                RelayEndpoint {
+                    name: name.to_string(),
+                    url: url.to_string(),
+                    description: Some(description.to_string()),
+                    max_concurrent,
+                    active_operations: 0,
+                },
+            );
         true
     }
 
@@ -174,26 +180,29 @@ impl RelayManager {
         let token_id = self.next_token.fetch_add(1, Ordering::Relaxed);
         let token = format!("relay-token-{}", token_id);
 
-        self.operations.lock().unwrap_or_else(|e| e.into_inner()).insert(
-            id,
-            RelayOperation {
-                operation_id: id,
-                service_name: service.to_string(),
-                operation_name: operation.to_string(),
-                workflow_key,
-                state: RelayOperationState::Scheduled,
-                input,
-                result: None,
-                callback_url: callback,
-                operation_token: Some(token),
-                attempt: 1,
-                max_attempts,
-                timeout_ms,
-                started_at_ms: 0,
-                routing_key: None,
-                error_message: None,
-            },
-        );
+        self.operations
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(
+                id,
+                RelayOperation {
+                    operation_id: id,
+                    service_name: service.to_string(),
+                    operation_name: operation.to_string(),
+                    workflow_key,
+                    state: RelayOperationState::Scheduled,
+                    input,
+                    result: None,
+                    callback_url: callback,
+                    operation_token: Some(token),
+                    attempt: 1,
+                    max_attempts,
+                    timeout_ms,
+                    started_at_ms: 0,
+                    routing_key: None,
+                    error_message: None,
+                },
+            );
         Some(id)
     }
 
@@ -349,12 +358,18 @@ impl RelayManager {
 
     /// Queue a callback for later delivery (async callback path).
     pub fn queue_callback(&self, result: CallbackResult) {
-        self.pending_callbacks.lock().unwrap_or_else(|e| e.into_inner()).push(result);
+        self.pending_callbacks
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(result);
     }
 
     /// Drain pending callbacks for processing.
     pub fn drain_callbacks(&self) -> Vec<CallbackResult> {
-        let mut cbs = self.pending_callbacks.lock().unwrap_or_else(|e| e.into_inner());
+        let mut cbs = self
+            .pending_callbacks
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         std::mem::take(&mut *cbs)
     }
 
@@ -387,14 +402,24 @@ impl RelayManager {
     }
 
     pub fn get_operation(&self, op_id: u64) -> Option<RelayOperation> {
-        self.operations.lock().unwrap_or_else(|e| e.into_inner()).get(&op_id).cloned()
+        self.operations
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&op_id)
+            .cloned()
     }
 
     pub fn operation_count(&self) -> usize {
-        self.operations.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.operations
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
     pub fn service_count(&self) -> usize {
-        self.endpoints.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.endpoints
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     /// Count operations in a specific state.
@@ -409,17 +434,31 @@ impl RelayManager {
 
     /// List all operation IDs.
     pub fn list_operation_ids(&self) -> Vec<u64> {
-        self.operations.lock().unwrap_or_else(|e| e.into_inner()).keys().copied().collect()
+        self.operations
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .copied()
+            .collect()
     }
 
     /// Get endpoint info.
     pub fn get_endpoint(&self, name: &str) -> Option<RelayEndpoint> {
-        self.endpoints.lock().unwrap_or_else(|e| e.into_inner()).get(name).cloned()
+        self.endpoints
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(name)
+            .cloned()
     }
 
     /// List all endpoint names.
     pub fn list_endpoints(&self) -> Vec<String> {
-        self.endpoints.lock().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect()
+        self.endpoints
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .cloned()
+            .collect()
     }
 
     fn decrement_active(&self, service: &str) {

@@ -104,7 +104,10 @@ impl NamespaceCache {
     }
 
     fn invalidate(&self, id: &str) {
-        self.entries.write().unwrap_or_else(|e| e.into_inner()).remove(id);
+        self.entries
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(id);
     }
 }
 
@@ -253,7 +256,10 @@ impl NamespaceRegistry {
         let entry = namespaces
             .remove(id)
             .ok_or_else(|| RegistryError::NotFound(id.to_string()))?;
-        self.by_name.write().unwrap_or_else(|e| e.into_inner()).remove(&entry.name);
+        self.by_name
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&entry.name);
         self.cache.invalidate(id);
         self.stats.deletions.fetch_add(1, Ordering::Relaxed);
 
@@ -300,11 +306,17 @@ impl NamespaceRegistry {
     }
 
     pub fn register_watcher(&self, watcher: Arc<dyn NamespaceWatcher>) {
-        self.watchers.write().unwrap_or_else(|e| e.into_inner()).push(watcher);
+        self.watchers
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(watcher);
     }
 
     pub fn total_namespaces(&self) -> usize {
-        self.namespaces.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.namespaces
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     pub fn stats(&self) -> &RegistryStats {
@@ -390,7 +402,12 @@ impl NamespaceReplicationQueue {
     }
 
     pub fn get_ack(&self, cluster: &str) -> i64 {
-        *self.ack_levels.read().unwrap_or_else(|e| e.into_inner()).get(cluster).unwrap_or(&0)
+        *self
+            .ack_levels
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(cluster)
+            .unwrap_or(&0)
     }
 
     pub fn purge_before(&self, message_id: i64) -> i64 {
@@ -401,7 +418,10 @@ impl NamespaceReplicationQueue {
     }
 
     pub fn size(&self) -> usize {
-        self.messages.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.messages
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
     pub fn stats(&self) -> &ReplicationQueueStats {
         &self.stats
@@ -494,7 +514,11 @@ impl FailoverManager {
     }
 
     pub fn get_failover(&self, failover_id: &str) -> Option<FailoverRecord> {
-        self.failovers.read().unwrap_or_else(|e| e.into_inner()).get(failover_id).cloned()
+        self.failovers
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(failover_id)
+            .cloned()
     }
 
     pub fn stats(&self) -> &FailoverStats {
@@ -661,7 +685,10 @@ mod tests {
         }
         impl NamespaceWatcher for TestWatcher {
             fn on_namespace_change(&self, event: NamespaceChangeEvent) {
-                self.events.lock().unwrap_or_else(|e| e.into_inner()).push(event);
+                self.events
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .push(event);
             }
         }
 

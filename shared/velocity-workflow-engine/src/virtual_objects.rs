@@ -524,10 +524,9 @@ impl VirtualObjectRuntime {
     ///
     /// Returns `(keys_recovered, entries_replayed)`.
     pub fn recover_from_journal(&mut self) -> Result<(usize, usize), VirtualObjectError> {
-        let jm = self
-            .journal_manager
-            .as_ref()
-            .ok_or_else(|| VirtualObjectError::JournalError("no journal manager attached".into()))?;
+        let jm = self.journal_manager.as_ref().ok_or_else(|| {
+            VirtualObjectError::JournalError("no journal manager attached".into())
+        })?;
 
         let mut keys_recovered = 0usize;
         let mut entries_replayed = 0usize;

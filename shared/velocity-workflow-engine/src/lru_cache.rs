@@ -131,7 +131,10 @@ impl<K: Clone + Eq + std::hash::Hash + Ord, V: Clone> LruCache<K, V> {
         };
 
         entries.insert(key.clone(), node);
-        self.order.write().unwrap_or_else(|e| e.into_inner()).insert(0, key);
+        self.order
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(0, key);
         self.stats.insertions.fetch_add(1, Ordering::Relaxed);
     }
 
@@ -164,7 +167,10 @@ impl<K: Clone + Eq + std::hash::Hash + Ord, V: Clone> LruCache<K, V> {
         }
 
         entries.insert(key.clone(), node);
-        self.order.write().unwrap_or_else(|e| e.into_inner()).insert(0, key);
+        self.order
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(0, key);
         self.stats.insertions.fetch_add(1, Ordering::Relaxed);
     }
 
@@ -230,7 +236,10 @@ impl<K: Clone + Eq + std::hash::Hash + Ord, V: Clone> LruCache<K, V> {
     }
 
     pub fn contains(&self, key: &K) -> bool {
-        self.entries.read().unwrap_or_else(|e| e.into_inner()).contains_key(key)
+        self.entries
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains_key(key)
     }
 
     pub fn len(&self) -> usize {
@@ -238,7 +247,10 @@ impl<K: Clone + Eq + std::hash::Hash + Ord, V: Clone> LruCache<K, V> {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.entries.read().unwrap_or_else(|e| e.into_inner()).is_empty()
+        self.entries
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_empty()
     }
 
     pub fn capacity(&self) -> usize {
@@ -246,8 +258,14 @@ impl<K: Clone + Eq + std::hash::Hash + Ord, V: Clone> LruCache<K, V> {
     }
 
     pub fn clear(&self) {
-        self.entries.write().unwrap_or_else(|e| e.into_inner()).clear();
-        self.order.write().unwrap_or_else(|e| e.into_inner()).clear();
+        self.entries
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
+        self.order
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
     }
 
     pub fn keys(&self) -> Vec<K> {

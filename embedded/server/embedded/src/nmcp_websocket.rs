@@ -4,4 +4,4 @@
 //! the shared WebSocket types for use by Embedded server and clients.
 
 // Re-export shared WebSocket types from the protocol crate.
-pub use velocity_nmcp_protocol::ws::{NmcpWebSocketServer, NmcpWebSocketClient};
+pub use velocity_nmcp_protocol::ws::{NmcpWebSocketClient, NmcpWebSocketServer};

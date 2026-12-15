@@ -65,7 +65,10 @@ fn test_list_workflows_includes_started() {
     let client = VelocityClient::new();
     let key = client.start_workflow(50, 1, 1, 2);
     let keys = client.list_workflows();
-    assert!(keys.contains(&key), "list_workflows should contain the started key");
+    assert!(
+        keys.contains(&key),
+        "list_workflows should contain the started key"
+    );
     client.destroy();
 }
 
@@ -110,7 +113,9 @@ fn test_env_assert_workflow_completed() {
 fn test_env_assert_signal_received() {
     let mut env = TestWorkflowEnvironment::new();
     let key = env.start_workflow(1, 1, 1, 2);
-    env.client.signal_workflow(key, 42, b"payload".to_vec()).unwrap();
+    env.client
+        .signal_workflow(key, 42, b"payload".to_vec())
+        .unwrap();
     assert!(env.assert_signal_received(key, 42).is_ok());
     assert!(env.assert_signal_received(key, 99).is_err());
 }

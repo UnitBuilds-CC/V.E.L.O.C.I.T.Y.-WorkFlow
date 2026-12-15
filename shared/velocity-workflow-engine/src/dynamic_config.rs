@@ -288,7 +288,8 @@ impl Default for MemoryConfigClient {
 impl ConfigClient for MemoryConfigClient {
     fn get_value(&self, key: &str) -> Vec<ConstrainedValue> {
         self.values
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .get(&key.to_lowercase())
             .cloned()
             .unwrap_or_default()
@@ -313,7 +314,8 @@ impl ConfigClient for MemoryConfigClient {
         self.update_count.fetch_add(1, Ordering::Relaxed);
         let vals = self
             .values
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .get(&key_lower)
             .cloned()
             .unwrap_or_default();
@@ -322,7 +324,12 @@ impl ConfigClient for MemoryConfigClient {
     }
 
     fn list_keys(&self) -> Vec<String> {
-        self.values.read().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect()
+        self.values
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .cloned()
+            .collect()
     }
 }
 
@@ -416,7 +423,10 @@ impl ConfigCollection {
         };
 
         // Cache the result
-        self.cache.lock().unwrap_or_else(|e| e.into_inner()).insert(cache_key, result.clone());
+        self.cache
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(cache_key, result.clone());
         result
     }
 
@@ -475,7 +485,8 @@ impl ConfigCollection {
     /// Register a callback for when a key changes.
     pub fn on_change(&self, key: &str, callback: Box<dyn Fn(&ConfigValue) + Send + Sync>) {
         self.callbacks
-            .lock().unwrap_or_else(|e| e.into_inner())
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
             .push((key.to_string(), callback));
     }
 
@@ -759,13 +770,25 @@ impl DynamicConfig {
         }
     }
     pub fn set(&self, key: &str, value: ConfigValue) {
-        self.values.write().unwrap_or_else(|e| e.into_inner()).insert(key.to_string(), value);
+        self.values
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(key.to_string(), value);
     }
     pub fn get(&self, key: &str) -> Option<ConfigValue> {
-        if let Some(v) = self.values.read().unwrap_or_else(|e| e.into_inner()).get(key) {
+        if let Some(v) = self
+            .values
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(key)
+        {
             return Some(v.clone());
         }
-        self.defaults.read().unwrap_or_else(|e| e.into_inner()).get(key).cloned()
+        self.defaults
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(key)
+            .cloned()
     }
     pub fn get_int(&self, key: &str) -> i64 {
         match self.get(key) {
@@ -789,15 +812,26 @@ impl DynamicConfig {
         }
     }
     pub fn key_count(&self) -> usize {
-        self.values.read().unwrap_or_else(|e| e.into_inner()).len() + self.defaults.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.values.read().unwrap_or_else(|e| e.into_inner()).len()
+            + self
+                .defaults
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .len()
     }
 
     pub fn list_keys(&self) -> Vec<String> {
         let mut keys: Vec<String> = self
             .values
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .keys()
-            .chain(self.defaults.read().unwrap_or_else(|e| e.into_inner()).keys())
+            .chain(
+                self.defaults
+                    .read()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .keys(),
+            )
             .cloned()
             .collect();
         keys.sort();

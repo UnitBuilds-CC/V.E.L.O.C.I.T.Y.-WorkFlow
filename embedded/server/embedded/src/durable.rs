@@ -148,12 +148,26 @@ impl DurableContext {
                 .into_iter()
                 .filter_map(|v| {
                     let sequence = v.get("sequence").and_then(|v| v.as_u64()).unwrap_or(0);
-                    let function_name = v.get("function_name").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                    let function_name = v
+                        .get("function_name")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string();
                     let input = v.get("input").cloned();
                     let output = v.get("output").cloned();
                     let error = v.get("error").and_then(|v| v.as_str()).map(String::from);
-                    let completed = v.get("completed").and_then(|v| v.as_bool()).unwrap_or(false);
-                    Some(JournalEntry { sequence, function_name, input, output, error, completed })
+                    let completed = v
+                        .get("completed")
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false);
+                    Some(JournalEntry {
+                        sequence,
+                        function_name,
+                        input,
+                        output,
+                        error,
+                        completed,
+                    })
                 })
                 .collect::<Vec<_>>()
         };
@@ -337,7 +351,11 @@ impl DurableContext {
                 "message": value,
             }));
             storage
-                .save_state(target_workflow_id, INBOX_STATE_KEY, &serde_json::Value::Array(inbox))
+                .save_state(
+                    target_workflow_id,
+                    INBOX_STATE_KEY,
+                    &serde_json::Value::Array(inbox),
+                )
                 .map_err(|e| EmbeddedError::Storage(e.to_string()))?;
         }
 

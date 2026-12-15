@@ -272,11 +272,18 @@ impl ErrorCounter {
     }
 
     pub fn total(&self) -> u64 {
-        self.counts.read().unwrap_or_else(|e| e.into_inner()).values().sum()
+        self.counts
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .values()
+            .sum()
     }
 
     pub fn reset(&self) {
-        self.counts.write().unwrap_or_else(|e| e.into_inner()).clear();
+        self.counts
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
     }
 }
 

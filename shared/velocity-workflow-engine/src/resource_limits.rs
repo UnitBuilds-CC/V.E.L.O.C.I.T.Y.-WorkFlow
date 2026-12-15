@@ -208,7 +208,10 @@ impl ResourceTracker {
             });
         }
 
-        let counts = self.namespace_counts.read().unwrap_or_else(|e| e.into_inner());
+        let counts = self
+            .namespace_counts
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         let ns_count = counts
             .get(&namespace_id)
             .map(|c| c.load(Ordering::Acquire))
@@ -281,13 +284,19 @@ impl ResourceTracker {
         self.active_workflows.fetch_add(1, Ordering::AcqRel);
         self.update_peak();
 
-        let counts = self.namespace_counts.read().unwrap_or_else(|e| e.into_inner());
+        let counts = self
+            .namespace_counts
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         if let Some(counter) = counts.get(&namespace_id) {
             counter.fetch_add(1, Ordering::AcqRel);
         } else {
             // Need write lock to insert new namespace counter
             drop(counts);
-            let mut counts = self.namespace_counts.write().unwrap_or_else(|e| e.into_inner());
+            let mut counts = self
+                .namespace_counts
+                .write()
+                .unwrap_or_else(|e| e.into_inner());
             counts
                 .entry(namespace_id)
                 .or_insert_with(|| AtomicUsize::new(0))
@@ -299,7 +308,10 @@ impl ResourceTracker {
     pub fn track_workflow_completed(&self, namespace_id: u64) {
         self.active_workflows.fetch_sub(1, Ordering::AcqRel);
 
-        let counts = self.namespace_counts.read().unwrap_or_else(|e| e.into_inner());
+        let counts = self
+            .namespace_counts
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         if let Some(counter) = counts.get(&namespace_id) {
             counter.fetch_sub(1, Ordering::AcqRel);
         }
@@ -343,13 +355,22 @@ impl ResourceTracker {
 
     /// Clean up all tracking state for a completed workflow (signals, children).
     pub fn cleanup_workflow(&self, workflow_key: u64) {
-        self.signal_counts.lock().unwrap_or_else(|e| e.into_inner()).remove(&workflow_key);
-        self.child_counts.lock().unwrap_or_else(|e| e.into_inner()).remove(&workflow_key);
+        self.signal_counts
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&workflow_key);
+        self.child_counts
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&workflow_key);
     }
 
     /// Get a snapshot of current resource usage.
     pub fn current_counts(&self) -> ResourceUsage {
-        let counts = self.namespace_counts.read().unwrap_or_else(|e| e.into_inner());
+        let counts = self
+            .namespace_counts
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         let per_ns: HashMap<u64, usize> = counts
             .iter()
             .map(|(&ns, counter)| (ns, counter.load(Ordering::Acquire)))

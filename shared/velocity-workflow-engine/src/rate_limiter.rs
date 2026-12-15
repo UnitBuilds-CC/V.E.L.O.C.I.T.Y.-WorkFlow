@@ -511,15 +511,22 @@ impl RoutingRateLimiter {
 
     /// Set rate limit for a specific API operation.
     pub fn set_api_limit(&self, api: &str, rate: f64, burst: u64) {
-        self.per_api.lock().unwrap_or_else(|e| e.into_inner()).insert(
-            api.to_string(),
-            Arc::new(ClockedRateLimiter::new(rate, burst)),
-        );
+        self.per_api
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(
+                api.to_string(),
+                Arc::new(ClockedRateLimiter::new(rate, burst)),
+            );
     }
 
     /// Remove API-specific limit (falls back to default).
     pub fn remove_api_limit(&self, api: &str) -> bool {
-        self.per_api.lock().unwrap_or_else(|e| e.into_inner()).remove(api).is_some()
+        self.per_api
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(api)
+            .is_some()
     }
 
     /// Allow a request based on its API name.
@@ -548,7 +555,12 @@ impl RoutingRateLimiter {
 
     /// List all configured API names.
     pub fn configured_apis(&self) -> Vec<String> {
-        self.per_api.lock().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect()
+        self.per_api
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .cloned()
+            .collect()
     }
 }
 
@@ -685,10 +697,13 @@ impl NamespaceRateLimiter {
 
     /// Set a specific rate limit for a namespace.
     pub fn set_namespace_limit(&self, namespace: &str, rate: f64, burst: u64) {
-        self.namespace_limiters.lock().unwrap_or_else(|e| e.into_inner()).insert(
-            namespace.to_string(),
-            Arc::new(ClockedRateLimiter::new(rate, burst)),
-        );
+        self.namespace_limiters
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(
+                namespace.to_string(),
+                Arc::new(ClockedRateLimiter::new(rate, burst)),
+            );
     }
 
     /// Remove a namespace-specific limit.
@@ -705,7 +720,10 @@ impl NamespaceRateLimiter {
         let now = Instant::now();
 
         // Check namespace limit
-        let ns_limiters = self.namespace_limiters.lock().unwrap_or_else(|e| e.into_inner());
+        let ns_limiters = self
+            .namespace_limiters
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let ns_limiter = ns_limiters.get(namespace);
         let ns_ok = match ns_limiter {
             Some(l) => l.allow_n(now, tokens),
@@ -724,7 +742,10 @@ impl NamespaceRateLimiter {
     /// Reserve for a namespace request.
     pub fn reserve(&self, namespace: &str, tokens: u32) -> MultiReservation {
         let now = Instant::now();
-        let ns_limiters = self.namespace_limiters.lock().unwrap_or_else(|e| e.into_inner());
+        let ns_limiters = self
+            .namespace_limiters
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let ns_res = match ns_limiters.get(namespace) {
             Some(l) => l.reserve_n(now, tokens),
             None => Reservation::ok(true, Duration::ZERO),
@@ -758,7 +779,10 @@ impl NamespaceRateLimiter {
 
     /// Number of namespace-specific limits configured.
     pub fn namespace_count(&self) -> usize {
-        self.namespace_limiters.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.namespace_limiters
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     /// Recycle a token to the global limiter.
@@ -798,7 +822,10 @@ impl RateLimiter {
         if !self.global_bucket.try_acquire(count) {
             return false;
         }
-        let buckets = self.namespace_buckets.lock().unwrap_or_else(|e| e.into_inner());
+        let buckets = self
+            .namespace_buckets
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         if let Some(bucket) = buckets.get(&namespace_id) {
             bucket.try_acquire(count)
         } else {
@@ -806,7 +833,10 @@ impl RateLimiter {
         }
     }
     pub fn namespace_count(&self) -> usize {
-        self.namespace_buckets.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.namespace_buckets
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 }
 
@@ -891,11 +921,21 @@ impl QuotaTracker {
     }
 
     pub fn tracked_namespaces(&self) -> Vec<String> {
-        self.per_namespace.lock().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect()
+        self.per_namespace
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .cloned()
+            .collect()
     }
 
     pub fn tracked_apis(&self) -> Vec<String> {
-        self.per_api.lock().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect()
+        self.per_api
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .cloned()
+            .collect()
     }
 }
 

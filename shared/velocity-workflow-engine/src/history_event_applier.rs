@@ -483,7 +483,11 @@ impl EventApplier {
         for event in events {
             self.apply_event(event)?;
         }
-        Ok(self.state.read().unwrap_or_else(|e| e.into_inner()).event_count)
+        Ok(self
+            .state
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .event_count)
     }
 
     pub fn is_workflow_complete(&self) -> bool {

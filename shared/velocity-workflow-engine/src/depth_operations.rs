@@ -271,7 +271,8 @@ impl ExtendedHistoryStore {
             version: 0,
         };
         self.histories
-            .write().unwrap_or_else(|e| e.into_inner())
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
             .entry(workflow_key)
             .or_default()
             .push(event);
@@ -286,7 +287,8 @@ impl ExtendedHistoryStore {
         max_count: usize,
     ) -> Vec<ExtendedHistoryEvent> {
         self.histories
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .get(&workflow_key)
             .map(|events| {
                 events
@@ -308,7 +310,8 @@ impl ExtendedHistoryStore {
         max_count: usize,
     ) -> Vec<ExtendedHistoryEvent> {
         self.histories
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .get(&workflow_key)
             .map(|events| {
                 events
@@ -325,7 +328,8 @@ impl ExtendedHistoryStore {
     /// Get the full history for a workflow.
     pub fn get_full_history(&self, workflow_key: u64) -> Vec<ExtendedHistoryEvent> {
         self.histories
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .get(&workflow_key)
             .cloned()
             .unwrap_or_default()
@@ -334,7 +338,8 @@ impl ExtendedHistoryStore {
     /// Get event count for a workflow.
     pub fn event_count(&self, workflow_key: u64) -> usize {
         self.histories
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .get(&workflow_key)
             .map(|e| e.len())
             .unwrap_or(0)
@@ -357,7 +362,8 @@ impl ExtendedHistoryStore {
         drop(histories);
 
         self.branches
-            .write().unwrap_or_else(|e| e.into_inner())
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
             .entry(workflow_key)
             .or_default()
             .insert(branch_id, branch_events);
@@ -372,7 +378,8 @@ impl ExtendedHistoryStore {
         branch_id: u64,
     ) -> Vec<ExtendedHistoryEvent> {
         self.branches
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .get(&workflow_key)
             .and_then(|branches| branches.get(&branch_id))
             .cloned()
@@ -382,7 +389,8 @@ impl ExtendedHistoryStore {
     /// List all branch IDs for a workflow.
     pub fn list_branches(&self, workflow_key: u64) -> Vec<u64> {
         self.branches
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .get(&workflow_key)
             .map(|b| b.keys().copied().collect())
             .unwrap_or_default()
@@ -395,7 +403,8 @@ impl ExtendedHistoryStore {
         event_type: ExtendedEventType,
     ) -> Vec<ExtendedHistoryEvent> {
         self.histories
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .get(&workflow_key)
             .map(|events| {
                 events
@@ -410,7 +419,8 @@ impl ExtendedHistoryStore {
     /// Get the last event in a workflow's history.
     pub fn last_event(&self, workflow_key: u64) -> Option<ExtendedHistoryEvent> {
         self.histories
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .get(&workflow_key)
             .and_then(|events| events.last().cloned())
     }
@@ -419,22 +429,30 @@ impl ExtendedHistoryStore {
     pub fn remove(&self, workflow_key: u64) -> bool {
         let removed = self
             .histories
-            .write().unwrap_or_else(|e| e.into_inner())
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
             .remove(&workflow_key)
             .is_some();
-        self.branches.write().unwrap_or_else(|e| e.into_inner()).remove(&workflow_key);
+        self.branches
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&workflow_key);
         removed
     }
 
     /// Count of tracked workflows.
     pub fn workflow_count(&self) -> usize {
-        self.histories.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.histories
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     /// Total event count across all workflows.
     pub fn total_event_count(&self) -> usize {
         self.histories
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .values()
             .map(|e| e.len())
             .sum()
@@ -493,7 +511,8 @@ impl EngineStatistics {
         stats.currently_running += 1;
         *self
             .status_counts
-            .lock().unwrap_or_else(|e| e.into_inner())
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
             .entry("running".into())
             .or_insert(0) += 1;
     }
@@ -544,47 +563,74 @@ impl EngineStatistics {
 
     /// Record a signal received.
     pub fn record_signal(&self) {
-        self.stats.lock().unwrap_or_else(|e| e.into_inner()).total_signals_received += 1;
+        self.stats
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .total_signals_received += 1;
     }
 
     /// Record a query received.
     pub fn record_query(&self) {
-        self.stats.lock().unwrap_or_else(|e| e.into_inner()).total_queries_received += 1;
+        self.stats
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .total_queries_received += 1;
     }
 
     /// Record an update received.
     pub fn record_update(&self) {
-        self.stats.lock().unwrap_or_else(|e| e.into_inner()).total_updates_received += 1;
+        self.stats
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .total_updates_received += 1;
     }
 
     /// Record an activity scheduled.
     pub fn record_activity_scheduled(&self) {
-        self.stats.lock().unwrap_or_else(|e| e.into_inner()).total_activities_scheduled += 1;
+        self.stats
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .total_activities_scheduled += 1;
     }
 
     /// Record an activity completed.
     pub fn record_activity_completed(&self) {
-        self.stats.lock().unwrap_or_else(|e| e.into_inner()).total_activities_completed += 1;
+        self.stats
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .total_activities_completed += 1;
     }
 
     /// Record a timer started.
     pub fn record_timer_started(&self) {
-        self.stats.lock().unwrap_or_else(|e| e.into_inner()).total_timers_started += 1;
+        self.stats
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .total_timers_started += 1;
     }
 
     /// Record a timer fired.
     pub fn record_timer_fired(&self) {
-        self.stats.lock().unwrap_or_else(|e| e.into_inner()).total_timers_fired += 1;
+        self.stats
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .total_timers_fired += 1;
     }
 
     /// Record a child workflow started.
     pub fn record_child_started(&self) {
-        self.stats.lock().unwrap_or_else(|e| e.into_inner()).total_child_workflows_started += 1;
+        self.stats
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .total_child_workflows_started += 1;
     }
 
     /// Record a child workflow completed.
     pub fn record_child_completed(&self) {
-        self.stats.lock().unwrap_or_else(|e| e.into_inner()).total_child_workflows_completed += 1;
+        self.stats
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .total_child_workflows_completed += 1;
     }
 
     /// Get a snapshot of the current statistics.
@@ -594,12 +640,18 @@ impl EngineStatistics {
 
     /// Get status counts.
     pub fn status_counts(&self) -> HashMap<String, u64> {
-        self.status_counts.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.status_counts
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     /// Get latency percentile (p50, p95, p99).
     pub fn latency_percentiles(&self) -> (u64, u64, u64) {
-        let buckets = self.latency_buckets.lock().unwrap_or_else(|e| e.into_inner());
+        let buckets = self
+            .latency_buckets
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         if buckets.is_empty() {
             return (0, 0, 0);
         }
@@ -613,7 +665,10 @@ impl EngineStatistics {
     }
 
     fn record_latency_locked(&self, duration_ms: u64) {
-        let mut buckets = self.latency_buckets.lock().unwrap_or_else(|e| e.into_inner());
+        let mut buckets = self
+            .latency_buckets
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         buckets.push_back(duration_ms);
         while buckets.len() > self.max_latency_samples {
             buckets.pop_front();
@@ -623,8 +678,14 @@ impl EngineStatistics {
     /// Reset all statistics.
     pub fn reset(&self) {
         *self.stats.lock().unwrap_or_else(|e| e.into_inner()) = EngineStats::default();
-        self.status_counts.lock().unwrap_or_else(|e| e.into_inner()).clear();
-        self.latency_buckets.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        self.status_counts
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
+        self.latency_buckets
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
     }
 }
 
@@ -842,15 +903,18 @@ impl PollContextManager {
 
     /// Register an outstanding poll.
     pub fn register(&self, poller_id: String, namespace: String, task_queue: String) {
-        self.outstanding_polls.lock().unwrap_or_else(|e| e.into_inner()).insert(
-            poller_id.clone(),
-            PollContext {
-                poller_id,
-                namespace,
-                task_queue,
-                registered_at: Instant::now(),
-            },
-        );
+        self.outstanding_polls
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(
+                poller_id.clone(),
+                PollContext {
+                    poller_id,
+                    namespace,
+                    task_queue,
+                    registered_at: Instant::now(),
+                },
+            );
         self.total_registered.fetch_add(1, Ordering::Relaxed);
     }
 
@@ -858,7 +922,8 @@ impl PollContextManager {
     pub fn cancel(&self, poller_id: &str) -> bool {
         let removed = self
             .outstanding_polls
-            .lock().unwrap_or_else(|e| e.into_inner())
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
             .remove(poller_id)
             .is_some();
         if removed {
@@ -869,7 +934,10 @@ impl PollContextManager {
 
     /// Cancel all outstanding polls for a namespace. Returns count canceled.
     pub fn cancel_for_namespace(&self, namespace: &str) -> usize {
-        let mut polls = self.outstanding_polls.lock().unwrap_or_else(|e| e.into_inner());
+        let mut polls = self
+            .outstanding_polls
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let to_remove: Vec<String> = polls
             .iter()
             .filter(|(_, ctx)| ctx.namespace == namespace)
@@ -886,7 +954,10 @@ impl PollContextManager {
 
     /// Cancel all outstanding polls for a task queue. Returns count canceled.
     pub fn cancel_for_task_queue(&self, task_queue: &str) -> usize {
-        let mut polls = self.outstanding_polls.lock().unwrap_or_else(|e| e.into_inner());
+        let mut polls = self
+            .outstanding_polls
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let to_remove: Vec<String> = polls
             .iter()
             .filter(|(_, ctx)| ctx.task_queue == task_queue)
@@ -903,13 +974,17 @@ impl PollContextManager {
 
     /// Get count of outstanding polls.
     pub fn outstanding_count(&self) -> usize {
-        self.outstanding_polls.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.outstanding_polls
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     /// Get outstanding polls for a namespace.
     pub fn outstanding_for_namespace(&self, namespace: &str) -> Vec<PollContext> {
         self.outstanding_polls
-            .lock().unwrap_or_else(|e| e.into_inner())
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
             .values()
             .filter(|ctx| ctx.namespace == namespace)
             .cloned()
@@ -965,24 +1040,35 @@ impl NamespaceRetentionManager {
 
     /// Set retention policy for a namespace.
     pub fn set_policy(&self, namespace: String, policy: RetentionPolicy) {
-        self.policies.write().unwrap_or_else(|e| e.into_inner()).insert(namespace, policy);
+        self.policies
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(namespace, policy);
     }
 
     /// Get retention policy for a namespace.
     pub fn get_policy(&self, namespace: &str) -> Option<RetentionPolicy> {
-        self.policies.read().unwrap_or_else(|e| e.into_inner()).get(namespace).cloned()
+        self.policies
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(namespace)
+            .cloned()
     }
 
     /// Record a workflow completion for TTL tracking.
     pub fn record_completion(&self, workflow_key: u64) {
         self.completion_times
-            .lock().unwrap_or_else(|e| e.into_inner())
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
             .insert(workflow_key, Instant::now());
     }
 
     /// Remove a workflow from TTL tracking.
     pub fn remove_tracking(&self, workflow_key: u64) {
-        self.completion_times.lock().unwrap_or_else(|e| e.into_inner()).remove(&workflow_key);
+        self.completion_times
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&workflow_key);
     }
 
     /// Find workflows that have exceeded their retention period.
@@ -997,7 +1083,8 @@ impl NamespaceRetentionManager {
         let now = Instant::now();
 
         self.completion_times
-            .lock().unwrap_or_else(|e| e.into_inner())
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
             .iter()
             .filter(|(_, completed_at)| now.duration_since(**completed_at) > retention)
             .map(|(key, _)| *key)
@@ -1008,7 +1095,10 @@ impl NamespaceRetentionManager {
     pub fn cleanup_expired(&self, namespace: &str) -> usize {
         let expired = self.find_expired(namespace);
         let count = expired.len();
-        let mut times = self.completion_times.lock().unwrap_or_else(|e| e.into_inner());
+        let mut times = self
+            .completion_times
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         for key in &expired {
             times.remove(key);
         }
@@ -1019,7 +1109,10 @@ impl NamespaceRetentionManager {
 
     /// Get count of tracked completions.
     pub fn tracked_count(&self) -> usize {
-        self.completion_times.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.completion_times
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     /// Get total cleaned count.
@@ -1029,7 +1122,12 @@ impl NamespaceRetentionManager {
 
     /// List all namespaces with retention policies.
     pub fn namespaces_with_policies(&self) -> Vec<String> {
-        self.policies.read().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect()
+        self.policies
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .cloned()
+            .collect()
     }
 }
 
@@ -1075,7 +1173,10 @@ impl WorkflowTaskTracker {
             schedule_to_start_timeout: Duration::from_millis(schedule_to_start_ms),
             start_to_close_timeout: Duration::from_millis(start_to_close_ms),
         };
-        self.tasks.lock().unwrap_or_else(|e| e.into_inner()).insert(workflow_key, state);
+        self.tasks
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(workflow_key, state);
         self.total_scheduled.fetch_add(1, Ordering::Relaxed);
     }
 
@@ -1093,7 +1194,12 @@ impl WorkflowTaskTracker {
 
     /// Mark a workflow task as completed.
     pub fn mark_completed(&self, workflow_key: u64) -> bool {
-        let removed = self.tasks.lock().unwrap_or_else(|e| e.into_inner()).remove(&workflow_key).is_some();
+        let removed = self
+            .tasks
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&workflow_key)
+            .is_some();
         if removed {
             self.total_completed.fetch_add(1, Ordering::Relaxed);
         }
@@ -1151,7 +1257,8 @@ impl WorkflowTaskTracker {
     /// Get the current attempt number for a workflow task.
     pub fn get_attempt(&self, workflow_key: u64) -> Option<u32> {
         self.tasks
-            .lock().unwrap_or_else(|e| e.into_inner())
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
             .get(&workflow_key)
             .map(|s| s.attempt)
     }

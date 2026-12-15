@@ -19,9 +19,9 @@ mod uring_impl {
     use std::sync::{Arc, RwLock};
     use std::time::Instant;
 
-    use io_uring::{IoUring, opcode, types};
+    use io_uring::{opcode, types, IoUring};
     use velocity_workflow_core::vctp::{
-        AimdController, Aes256GcmCipher, EncryptionMode, VctpAck, VctpCipher, VctpPacket,
+        Aes256GcmCipher, AimdController, EncryptionMode, VctpAck, VctpCipher, VctpPacket,
         VctpPacketHeader, VctpRetransmitTracker,
     };
 
@@ -118,12 +118,17 @@ mod uring_impl {
             } else {
                 match config.encryption_mode {
                     EncryptionMode::XorStream => (
-                        Some(VctpCipher::from_passphrase(&config.encryption_passphrase, 0)),
+                        Some(VctpCipher::from_passphrase(
+                            &config.encryption_passphrase,
+                            0,
+                        )),
                         None,
                     ),
                     EncryptionMode::Aes256Gcm => (
                         None,
-                        Some(Aes256GcmCipher::from_passphrase(&config.encryption_passphrase)),
+                        Some(Aes256GcmCipher::from_passphrase(
+                            &config.encryption_passphrase,
+                        )),
                     ),
                 }
             };
@@ -177,7 +182,9 @@ mod uring_impl {
             }
 
             if submitted > 0 {
-                self.ring.submit().map_err(|e| format!("io_uring submit failed: {}", e))?;
+                self.ring
+                    .submit()
+                    .map_err(|e| format!("io_uring submit failed: {}", e))?;
             }
 
             let mut stats = self.stats.write().unwrap_or_else(|e| e.into_inner());
@@ -192,7 +199,8 @@ mod uring_impl {
             let mut received = Vec::new();
             let fd = self.socket.as_raw_fd();
             let mut buf = vec![0u8; MAX_PACKET_SIZE];
-            let mut src_addr: std::net::SocketAddr = "0.0.0.0:0".parse().expect("literal address is valid");
+            let mut src_addr: std::net::SocketAddr =
+                "0.0.0.0:0".parse().expect("literal address is valid");
 
             // Non-blocking reap of completion queue
             loop {
@@ -218,18 +226,27 @@ mod uring_impl {
                                 match self.encryption_mode {
                                     EncryptionMode::XorStream => {
                                         if let Some(ref cipher) = self.xor_cipher {
-                                            cipher.apply(&mut packet.payload, packet.header.sequence_number);
+                                            cipher.apply(
+                                                &mut packet.payload,
+                                                packet.header.sequence_number,
+                                            );
                                         }
                                     }
                                     EncryptionMode::Aes256Gcm => {
                                         if let Some(ref cipher) = self.aes_cipher {
-                                            let _ = cipher.decrypt_packet(&mut packet, packet.header.sequence_number);
+                                            let _ = cipher.decrypt_packet(
+                                                &mut packet,
+                                                packet.header.sequence_number,
+                                            );
                                         }
                                     }
                                 }
 
                                 // Send ACK via standard UDP (small packet, not worth io_uring)
-                                let ack = VctpAck::new(packet.header.sequence_number, packet.header.workflow_id);
+                                let ack = VctpAck::new(
+                                    packet.header.sequence_number,
+                                    packet.header.workflow_id,
+                                );
                                 let _ = self.socket.send_to(&ack.to_bytes(), src_addr);
 
                                 stats.packets_received += 1;
@@ -280,11 +297,16 @@ mod uring_impl {
             // For io_uring send, we'd use opcode::Send with a pinned buffer.
             // For now, fall back to standard send_to for correctness.
             // The io_uring path is activated via submit_send_batch/reap_send_batch.
-            let sent = self.socket.send_to(&bytes, addr)
+            let sent = self
+                .socket
+                .send_to(&bytes, addr)
                 .map_err(|e| format!("VCTP send failed: {}", e))?;
 
             // Track for retransmission
-            self.retransmit.write().unwrap_or_else(|e| e.into_inner()).track_send(seq, bytes, self.now_ms());
+            self.retransmit
+                .write()
+                .unwrap_or_else(|e| e.into_inner())
+                .track_send(seq, bytes, self.now_ms());
 
             let mut stats = self.stats.write().unwrap_or_else(|e| e.into_inner());
             stats.packets_sent += 1;
@@ -304,7 +326,9 @@ mod uring_impl {
 
         /// Get the local socket address.
         pub fn local_addr(&self) -> Result<SocketAddr, String> {
-            self.socket.local_addr().map_err(|e| format!("Failed to get local addr: {}", e))
+            self.socket
+                .local_addr()
+                .map_err(|e| format!("Failed to get local addr: {}", e))
         }
 
         /// Shut down the transport.
@@ -348,7 +372,9 @@ mod uring_impl {
             let t2 = VctpUringTransport::new(config2).unwrap();
             let t2_addr = t2.local_addr().unwrap();
 
-            let seq = t1.send_packet_uring(t2_addr, 42, 0, vec![1, 2, 3, 4]).unwrap();
+            let seq = t1
+                .send_packet_uring(t2_addr, 42, 0, vec![1, 2, 3, 4])
+                .unwrap();
             assert!(seq > 0);
             assert_eq!(t1.stats().packets_sent, 1);
         }
@@ -386,8 +412,8 @@ mod uring_impl {
 pub use super::vctp_transport::VctpTransport as VctpUringTransport;
 
 #[cfg(all(target_os = "linux", feature = "io-uring"))]
-pub use uring_impl::VctpUringTransport;
-#[cfg(all(target_os = "linux", feature = "io-uring"))]
 pub use uring_impl::VctpUringConfig;
 #[cfg(all(target_os = "linux", feature = "io-uring"))]
 pub use uring_impl::VctpUringStats;
+#[cfg(all(target_os = "linux", feature = "io-uring"))]
+pub use uring_impl::VctpUringTransport;

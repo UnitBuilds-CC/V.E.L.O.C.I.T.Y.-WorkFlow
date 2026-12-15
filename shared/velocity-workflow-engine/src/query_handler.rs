@@ -253,9 +253,18 @@ impl QueryRegistry {
             error: None,
         };
 
-        self.records.lock().unwrap_or_else(|e| e.into_inner()).insert(query_id, record);
-        self.stats.lock().unwrap_or_else(|e| e.into_inner()).total_queries += 1;
-        self.stats.lock().unwrap_or_else(|e| e.into_inner()).currently_pending += 1;
+        self.records
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(query_id, record);
+        self.stats
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .total_queries += 1;
+        self.stats
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .currently_pending += 1;
 
         // Check if we need to buffer this query
         let should_buffer = {
@@ -296,9 +305,18 @@ impl QueryRegistry {
                 .or_default()
                 .push_back(buffered);
 
-            self.stats.lock().unwrap_or_else(|e| e.into_inner()).total_buffered += 1;
-            self.stats.lock().unwrap_or_else(|e| e.into_inner()).currently_buffered += 1;
-            self.stats.lock().unwrap_or_else(|e| e.into_inner()).currently_pending -= 1;
+            self.stats
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .total_buffered += 1;
+            self.stats
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .currently_buffered += 1;
+            self.stats
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .currently_pending -= 1;
         }
 
         query_id
@@ -484,7 +502,11 @@ impl QueryRegistry {
 
     /// Get a query record by ID.
     pub fn get_record(&self, query_id: u64) -> Option<QueryRecord> {
-        self.records.lock().unwrap_or_else(|e| e.into_inner()).get(&query_id).cloned()
+        self.records
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&query_id)
+            .cloned()
     }
 
     /// Check if a handler is registered.
@@ -530,9 +552,18 @@ impl QueryRegistry {
     /// Unregister all handlers and definitions for a workflow.
     /// Also rejects any pending queries for that workflow.
     pub fn unregister_workflow(&self, workflow_key: u64) {
-        self.handlers.lock().unwrap_or_else(|e| e.into_inner()).remove(&workflow_key);
-        self.definitions.lock().unwrap_or_else(|e| e.into_inner()).remove(&workflow_key);
-        self.buffered.lock().unwrap_or_else(|e| e.into_inner()).remove(&workflow_key);
+        self.handlers
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&workflow_key);
+        self.definitions
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&workflow_key);
+        self.buffered
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&workflow_key);
 
         // Reject all pending queries for this workflow
         let mut records = self.records.lock().unwrap_or_else(|e| e.into_inner());
@@ -567,7 +598,10 @@ impl QueryRegistry {
 
     /// Get the total number of workflows with registered handlers.
     pub fn workflow_count(&self) -> usize {
-        self.handlers.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.handlers
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     /// Get the total number of active (pending/dispatched) queries.

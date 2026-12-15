@@ -8,7 +8,7 @@
 //! zero-deserialization NDA binary format for tool arguments/results.
 
 use std::sync::Arc;
-use velocity_nmcp_protocol::{NmcpShmemServer, NmcpDispatch, NmcpFrame};
+use velocity_nmcp_protocol::{NmcpDispatch, NmcpFrame, NmcpShmemServer};
 use velocity_workflow_engine::WorkflowEngine;
 
 // Frame types
@@ -54,7 +54,8 @@ impl NdaToolRegistry {
         if payload.len() < 8 {
             return Self::tool_error("Invalid payload");
         }
-        let query_len = u32::from_le_bytes([payload[0], payload[1], payload[2], payload[3]]) as usize;
+        let query_len =
+            u32::from_le_bytes([payload[0], payload[1], payload[2], payload[3]]) as usize;
         if payload.len() < 4 + query_len + 4 {
             return Self::tool_error("Invalid payload length");
         }
@@ -123,9 +124,8 @@ impl NmcpDispatch for NdaMcpRouter {
                     return self.error_response(frame);
                 }
 
-                let req: NdaToolRequest = unsafe {
-                    std::ptr::read(frame.payload.as_ptr() as *const NdaToolRequest)
-                };
+                let req: NdaToolRequest =
+                    unsafe { std::ptr::read(frame.payload.as_ptr() as *const NdaToolRequest) };
 
                 let payload_start = req.payload_offset as usize;
                 let payload_end = payload_start + req.payload_len as usize;
@@ -136,7 +136,9 @@ impl NmcpDispatch for NdaMcpRouter {
                 };
 
                 // === DURABLE EXECUTION ===
-                let wf_id = self.workflow_counter.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let wf_id = self
+                    .workflow_counter
+                    .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 let workflow_type_id = 200u64;
                 let namespace_id = 1u64;
                 let task_queue_hash = 42u64;
@@ -145,8 +147,12 @@ impl NmcpDispatch for NdaMcpRouter {
 
                 // Step 0: Start workflow (WAL fsync)
                 let key = engine.start_workflow(
-                    wf_id, workflow_type_id, namespace_id, task_queue_hash,
-                    2, Some(tool_payload.to_vec()),
+                    wf_id,
+                    workflow_type_id,
+                    namespace_id,
+                    task_queue_hash,
+                    2,
+                    Some(tool_payload.to_vec()),
                 );
                 let _ = engine.sync_wal();
 
@@ -169,7 +175,8 @@ impl NmcpDispatch for NdaMcpRouter {
                     result_len: result.len() as u32,
                 };
 
-                let mut response_bytes = Vec::with_capacity(std::mem::size_of::<NdaToolResponse>() + result.len());
+                let mut response_bytes =
+                    Vec::with_capacity(std::mem::size_of::<NdaToolResponse>() + result.len());
                 let resp_bytes = unsafe {
                     std::slice::from_raw_parts(
                         &resp as *const NdaToolResponse as *const u8,
@@ -198,7 +205,8 @@ impl NdaMcpRouter {
                 &error_resp as *const NdaToolResponse as *const u8,
                 std::mem::size_of::<NdaToolResponse>(),
             )
-        }.to_vec();
+        }
+        .to_vec();
         NmcpFrame::new(frame.frame_type, frame.sequence_id, error_bytes)
     }
 }
@@ -212,8 +220,8 @@ fn main() {
     let wal_path = "/dev/shm/nda-mcp-durable.wal";
 
     println!("Initializing Velocity workflow engine with WAL...");
-    let engine = WorkflowEngine::with_wal(wal_path, 64 * 1024 * 1024)
-        .expect("Failed to initialize WAL");
+    let engine =
+        WorkflowEngine::with_wal(wal_path, 64 * 1024 * 1024).expect("Failed to initialize WAL");
     let engine = Arc::new(std::sync::Mutex::new(engine));
     let counter = Arc::new(std::sync::atomic::AtomicU64::new(1));
 

@@ -486,12 +486,19 @@ impl CodecRegistry {
     /// Register a codec.
     pub fn register(&self, codec: Arc<dyn PayloadCodec>) {
         let name = codec.name().to_string();
-        self.codecs.lock().unwrap_or_else(|e| e.into_inner()).insert(name, codec);
+        self.codecs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(name, codec);
     }
 
     /// Look up a codec by name.
     pub fn get(&self, name: &str) -> Option<Arc<dyn PayloadCodec>> {
-        self.codecs.lock().unwrap_or_else(|e| e.into_inner()).get(name).cloned()
+        self.codecs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(name)
+            .cloned()
     }
 
     /// Build a codec chain from a list of codec names.
@@ -508,7 +515,12 @@ impl CodecRegistry {
 
     /// List all registered codec names.
     pub fn list_codecs(&self) -> Vec<String> {
-        self.codecs.lock().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect()
+        self.codecs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .cloned()
+            .collect()
     }
 
     /// Number of registered codecs.

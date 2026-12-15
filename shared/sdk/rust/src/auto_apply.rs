@@ -51,7 +51,14 @@ pub trait WorkflowHandler: Send + Sync + 'static {
 /// Trait for activity implementations.
 ///
 /// Activities are plain functions that perform non-deterministic work.
-pub type ActivityHandler = Arc<dyn Fn(&ActivityHandlerContext, &[u8]) -> Result<Vec<u8>, Box<dyn std::error::Error + Send + Sync>> + Send + Sync>;
+pub type ActivityHandler = Arc<
+    dyn Fn(
+            &ActivityHandlerContext,
+            &[u8],
+        ) -> Result<Vec<u8>, Box<dyn std::error::Error + Send + Sync>>
+        + Send
+        + Sync,
+>;
 
 // ─── Context Types ───────────────────────────────────────────────────────────
 
@@ -122,13 +129,24 @@ fn registry() -> &'static Mutex<Registry> {
 /// Call this at startup (e.g., in `main()`) or use the `inventory` crate
 /// for link-time auto-registration.
 pub fn register_workflow<T: WorkflowHandler + Default>() {
-    let factory: WorkflowFactory = Arc::new(|| Box::new(T::default()) as Box<dyn WorkflowHandlerInstance>);
+    let factory: WorkflowFactory =
+        Arc::new(|| Box::new(T::default()) as Box<dyn WorkflowHandlerInstance>);
     let mut reg = registry().lock().unwrap();
-    reg.workflows.insert(T::workflow_type().to_string(), factory);
+    reg.workflows
+        .insert(T::workflow_type().to_string(), factory);
 }
 
 /// Register an activity function in the global registry.
-pub fn register_activity(name: &str, handler: impl Fn(&ActivityHandlerContext, &[u8]) -> Result<Vec<u8>, Box<dyn std::error::Error + Send + Sync>> + Send + Sync + 'static) {
+pub fn register_activity(
+    name: &str,
+    handler: impl Fn(
+            &ActivityHandlerContext,
+            &[u8],
+        ) -> Result<Vec<u8>, Box<dyn std::error::Error + Send + Sync>>
+        + Send
+        + Sync
+        + 'static,
+) {
     let mut reg = registry().lock().unwrap();
     reg.activities.insert(name.to_string(), Arc::new(handler));
 }

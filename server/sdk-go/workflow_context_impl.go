@@ -28,7 +28,7 @@ type workflowContextImpl struct {
 	localActOpts   *LocalActivityOptions
 	childOpts      *ChildWorkflowOptions
 	signals        map[string]*compatChannel
-	signalsMu      sync.Mutex
+	signalsMu      *sync.Mutex
 	logger         *compatLogger
 	info           *WorkflowInfo
 	execInfo       *WorkflowExecutionInfo
@@ -48,6 +48,7 @@ func newWorkflowContextImpl(w *workerNode, workflowID, runID, taskQueue string) 
 		cancelCtx:      ctx,
 		cancelFn:       cancel,
 		signals:        make(map[string]*compatChannel),
+		signalsMu:      &sync.Mutex{},
 		logger:         &compatLogger{workflowID: workflowID},
 		info: &WorkflowInfo{
 			WorkflowExecution: WorkflowExecution{WorkflowID: workflowID, RunID: runID},
@@ -91,6 +92,7 @@ func (c *workflowContextImpl) Go(fn func(ctx Context)) {
 			cancelCtx:      c.cancelCtx,
 			cancelFn:       c.cancelFn,
 			signals:        c.signals,
+			signalsMu:      c.signalsMu,
 			logger:         c.logger,
 			info:           c.info,
 			execInfo:       c.execInfo,
@@ -325,8 +327,10 @@ func (c *workflowContextImpl) Sleep(d time.Duration) error {
 }
 
 func (c *workflowContextImpl) GetSignalChannel(name string) Channel {
-	c.signalsMu.Lock()
-	defer c.signalsMu.Unlock()
+	if c.signalsMu != nil {
+		c.signalsMu.Lock()
+		defer c.signalsMu.Unlock()
+	}
 	if ch, ok := c.signals[name]; ok {
 		return ch
 	}

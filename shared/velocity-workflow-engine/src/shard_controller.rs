@@ -189,7 +189,10 @@ impl ShardContext {
         *self.state.read().unwrap_or_else(|e| e.into_inner())
     }
     pub fn owner(&self) -> String {
-        self.owner_host.read().unwrap_or_else(|e| e.into_inner()).clone()
+        self.owner_host
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     pub fn update_transfer_ack(&self, level: i64) {
@@ -213,7 +216,10 @@ impl ShardContext {
     }
 
     pub fn get_engine(&self) -> Option<Arc<ShardEngine>> {
-        self.engine.read().unwrap_or_else(|e| e.into_inner()).clone()
+        self.engine
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 }
 
@@ -358,7 +364,10 @@ impl HandoverTracker {
         from_host: &str,
         to_host: &str,
     ) -> Result<(), String> {
-        let mut handovers = self.active_handovers.write().unwrap_or_else(|e| e.into_inner());
+        let mut handovers = self
+            .active_handovers
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         if handovers.contains_key(&shard_id) {
             return Err("Handover already in progress".into());
         }
@@ -388,7 +397,10 @@ impl HandoverTracker {
         replication: i64,
         visibility: i64,
     ) -> Result<(), String> {
-        let mut handovers = self.active_handovers.write().unwrap_or_else(|e| e.into_inner());
+        let mut handovers = self
+            .active_handovers
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         let info = handovers.get_mut(&shard_id).ok_or("No handover")?;
         info.transfer_ack = transfer;
         info.timer_ack = timer;
@@ -398,7 +410,10 @@ impl HandoverTracker {
     }
 
     pub fn complete_handover(&self, shard_id: u32) -> Result<HandoverInfo, String> {
-        let mut handovers = self.active_handovers.write().unwrap_or_else(|e| e.into_inner());
+        let mut handovers = self
+            .active_handovers
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         let mut info = handovers.remove(&shard_id).ok_or("No handover")?;
         info.completed = true;
         let duration = (now_millis() - info.started_at) as u64;
@@ -408,12 +423,18 @@ impl HandoverTracker {
         self.stats
             .handovers_completed
             .fetch_add(1, Ordering::Relaxed);
-        self.completed_handovers.write().unwrap_or_else(|e| e.into_inner()).push(info.clone());
+        self.completed_handovers
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(info.clone());
         Ok(info)
     }
 
     pub fn fail_handover(&self, shard_id: u32) -> Result<(), String> {
-        let mut handovers = self.active_handovers.write().unwrap_or_else(|e| e.into_inner());
+        let mut handovers = self
+            .active_handovers
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         handovers.remove(&shard_id).ok_or("No handover")?;
         self.stats.handovers_failed.fetch_add(1, Ordering::Relaxed);
         Ok(())
@@ -428,7 +449,10 @@ impl HandoverTracker {
     }
 
     pub fn active_count(&self) -> usize {
-        self.active_handovers.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.active_handovers
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 }
 
@@ -505,7 +529,10 @@ impl ShardController {
         ctx.set_owned()?;
         let engine = ctx.create_engine();
         engine.start();
-        let mut contexts = self.shard_contexts.write().unwrap_or_else(|e| e.into_inner());
+        let mut contexts = self
+            .shard_contexts
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         contexts.insert(shard_id, ctx.clone());
         self.shard_owners
             .write()
@@ -516,7 +543,10 @@ impl ShardController {
     }
 
     pub fn release_shard(&self, shard_id: u32) -> Result<(), ShardError> {
-        let contexts = self.shard_contexts.read().unwrap_or_else(|e| e.into_inner());
+        let contexts = self
+            .shard_contexts
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         let ctx = contexts
             .get(&shard_id)
             .ok_or(ShardError::NotFound(shard_id))?;
@@ -529,11 +559,19 @@ impl ShardController {
     }
 
     pub fn get_shard_context(&self, shard_id: u32) -> Option<Arc<ShardContext>> {
-        self.shard_contexts.read().unwrap_or_else(|e| e.into_inner()).get(&shard_id).cloned()
+        self.shard_contexts
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&shard_id)
+            .cloned()
     }
 
     pub fn get_shard_owner(&self, shard_id: u32) -> Option<String> {
-        self.shard_owners.read().unwrap_or_else(|e| e.into_inner()).get(&shard_id).cloned()
+        self.shard_owners
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&shard_id)
+            .cloned()
     }
 
     pub fn shard_for_workflow(&self, workflow_id: &str) -> u32 {
@@ -552,11 +590,17 @@ impl ShardController {
     }
 
     pub fn shard_count(&self) -> usize {
-        self.shard_contexts.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.shard_contexts
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     pub fn initiate_handover(&self, shard_id: u32, target_host: &str) -> Result<(), ShardError> {
-        let contexts = self.shard_contexts.read().unwrap_or_else(|e| e.into_inner());
+        let contexts = self
+            .shard_contexts
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         let ctx = contexts
             .get(&shard_id)
             .ok_or(ShardError::NotFound(shard_id))?;
@@ -568,7 +612,10 @@ impl ShardController {
     }
 
     pub fn complete_handover(&self, shard_id: u32) -> Result<(), ShardError> {
-        let contexts = self.shard_contexts.read().unwrap_or_else(|e| e.into_inner());
+        let contexts = self
+            .shard_contexts
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         let ctx = contexts
             .get(&shard_id)
             .ok_or(ShardError::NotFound(shard_id))?;
@@ -576,12 +623,18 @@ impl ShardController {
         self.handover_tracker
             .complete_handover(shard_id)
             .map_err(ShardError::HandoverError)?;
-        self.shard_owners.write().unwrap_or_else(|e| e.into_inner()).remove(&shard_id);
+        self.shard_owners
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&shard_id);
         Ok(())
     }
 
     pub fn health_report(&self) -> ShardHealthReport {
-        let contexts = self.shard_contexts.read().unwrap_or_else(|e| e.into_inner());
+        let contexts = self
+            .shard_contexts
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         let _total = contexts.len();
         let owned = contexts.values().filter(|c| c.is_owned()).count();
         let handing_over = contexts
@@ -697,12 +750,22 @@ impl ShardDistribution {
             s2h.insert(shard_id, host.clone());
             h2s.entry(host).or_default().push(shard_id);
         }
-        *self.shard_to_host.write().unwrap_or_else(|e| e.into_inner()) = s2h;
-        *self.host_to_shards.write().unwrap_or_else(|e| e.into_inner()) = h2s;
+        *self
+            .shard_to_host
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = s2h;
+        *self
+            .host_to_shards
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = h2s;
     }
 
     pub fn get_host_for_shard(&self, shard_id: u32) -> Option<String> {
-        self.shard_to_host.read().unwrap_or_else(|e| e.into_inner()).get(&shard_id).cloned()
+        self.shard_to_host
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&shard_id)
+            .cloned()
     }
 
     pub fn get_shards_for_host(&self, host: &str) -> Vec<u32> {
@@ -715,12 +778,18 @@ impl ShardDistribution {
     }
 
     pub fn add_host(&self, host: &str) {
-        self.hosts.write().unwrap_or_else(|e| e.into_inner()).push(host.to_string());
+        self.hosts
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(host.to_string());
         self.compute_distribution();
     }
 
     pub fn remove_host(&self, host: &str) {
-        self.hosts.write().unwrap_or_else(|e| e.into_inner()).retain(|h| h != host);
+        self.hosts
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .retain(|h| h != host);
         self.compute_distribution();
     }
 

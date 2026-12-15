@@ -299,7 +299,10 @@ impl LogicalTaskQueue {
         }
 
         // Try child partitions
-        let children = self.child_partitions.read().unwrap_or_else(|e| e.into_inner());
+        let children = self
+            .child_partitions
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         for (_, child) in children.iter() {
             if let Some(poller) = child.try_sync_match(&task) {
                 return DispatchResult::SyncMatched(poller.identity);
@@ -321,7 +324,10 @@ impl LogicalTaskQueue {
         }
 
         // Try child partitions
-        let children = self.child_partitions.read().unwrap_or_else(|e| e.into_inner());
+        let children = self
+            .child_partitions
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         for (_, child) in children.iter() {
             if let Some(task) = child.poll_task() {
                 return Some(task);
@@ -336,17 +342,26 @@ impl LogicalTaskQueue {
             TaskQueuePartition::child(&self.name, self.task_type, &self.namespace_id, partition_id);
         let queue = Arc::new(PhysicalTaskQueue::new(partition, self.config.clone()));
         self.child_partitions
-            .write().unwrap_or_else(|e| e.into_inner())
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
             .insert(partition_id, queue);
     }
 
     pub fn remove_partition(&self, partition_id: i32) {
-        self.child_partitions.write().unwrap_or_else(|e| e.into_inner()).remove(&partition_id);
+        self.child_partitions
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&partition_id);
     }
 
     pub fn total_backlog(&self) -> u64 {
         let mut total = self.root_partition.backlog_count();
-        for (_, child) in self.child_partitions.read().unwrap_or_else(|e| e.into_inner()).iter() {
+        for (_, child) in self
+            .child_partitions
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+        {
             total += child.backlog_count();
         }
         total
@@ -354,7 +369,12 @@ impl LogicalTaskQueue {
 
     pub fn total_pollers(&self) -> usize {
         let mut total = self.root_partition.poller_count();
-        for (_, child) in self.child_partitions.read().unwrap_or_else(|e| e.into_inner()).iter() {
+        for (_, child) in self
+            .child_partitions
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+        {
             total += child.poller_count();
         }
         total
@@ -543,7 +563,11 @@ impl TaskForwarder {
     }
 
     pub fn forward_up(&self, queue: &LogicalTaskQueue, task: &InternalTask) -> bool {
-        let current_level = queue.child_partitions.read().unwrap_or_else(|e| e.into_inner()).len() as i32;
+        let current_level = queue
+            .child_partitions
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len() as i32;
         if current_level >= self.max_forward_levels {
             return false;
         }
@@ -568,7 +592,10 @@ impl TaskForwarder {
         task: &InternalTask,
         target_partition: i32,
     ) -> bool {
-        let children = queue.child_partitions.read().unwrap_or_else(|e| e.into_inner());
+        let children = queue
+            .child_partitions
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         if let Some(child) = children.get(&target_partition) {
             if child.add_task(task.clone()) {
                 self.forward_stats
@@ -616,7 +643,10 @@ impl MatchingLoadBalancer {
     }
 
     pub fn update_load(&self, queue: &LogicalTaskQueue) {
-        let mut loads = self.partition_loads.write().unwrap_or_else(|e| e.into_inner());
+        let mut loads = self
+            .partition_loads
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
 
         // Update root
         let root_load = PartitionLoad {
@@ -629,7 +659,12 @@ impl MatchingLoadBalancer {
         loads.insert(format!("{}:0", queue.name), root_load);
 
         // Update children
-        for (id, child) in queue.child_partitions.read().unwrap_or_else(|e| e.into_inner()).iter() {
+        for (id, child) in queue
+            .child_partitions
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+        {
             let load = PartitionLoad {
                 partition_id: *id,
                 backlog_size: child.backlog_count(),
@@ -642,7 +677,10 @@ impl MatchingLoadBalancer {
     }
 
     pub fn get_least_loaded_partition(&self, queue_name: &str) -> Option<i32> {
-        let loads = self.partition_loads.read().unwrap_or_else(|e| e.into_inner());
+        let loads = self
+            .partition_loads
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         let mut min_load = u64::MAX;
         let mut best_partition = None;
 
@@ -662,7 +700,10 @@ impl MatchingLoadBalancer {
     }
 
     pub fn should_add_partition(&self, queue_name: &str, threshold: u64) -> bool {
-        let loads = self.partition_loads.read().unwrap_or_else(|e| e.into_inner());
+        let loads = self
+            .partition_loads
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         let root_load = loads.get(&format!("{}:0", queue_name));
         root_load
             .map(|l| l.backlog_size > threshold)
@@ -856,14 +897,35 @@ mod tests {
             "ns1",
             TaskQueueConfig::default(),
         );
-        assert_eq!(queue.child_partitions.read().unwrap_or_else(|e| e.into_inner()).len(), 0);
+        assert_eq!(
+            queue
+                .child_partitions
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .len(),
+            0
+        );
 
         queue.add_partition(1);
         queue.add_partition(2);
-        assert_eq!(queue.child_partitions.read().unwrap_or_else(|e| e.into_inner()).len(), 2);
+        assert_eq!(
+            queue
+                .child_partitions
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .len(),
+            2
+        );
 
         queue.remove_partition(1);
-        assert_eq!(queue.child_partitions.read().unwrap_or_else(|e| e.into_inner()).len(), 1);
+        assert_eq!(
+            queue
+                .child_partitions
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .len(),
+            1
+        );
     }
 
     #[test]
@@ -911,7 +973,10 @@ mod tests {
         // Then register poller (on child partition, not root, so it doesn't sync match)
         let _child_partition =
             TaskQueuePartition::child("test-queue", TaskType::Workflow, "ns1", 1);
-        let children = queue.child_partitions.read().unwrap_or_else(|e| e.into_inner());
+        let children = queue
+            .child_partitions
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         if let Some(child) = children.get(&1) {
             child.register_poller(make_poller("w1", ""));
         }

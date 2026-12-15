@@ -179,7 +179,9 @@ impl RaftNode {
         // Use a randomized timeout to prevent split votes (Raft paper §5.2).
         // Deterministic timeouts based on node_id cause simultaneous elections
         // when two nodes compute the same value.
-        let range = self.config.election_timeout_max_ms
+        let range = self
+            .config
+            .election_timeout_max_ms
             .saturating_sub(self.config.election_timeout_min_ms)
             + 1;
         let jitter = {
@@ -190,9 +192,7 @@ impl RaftNode {
             Instant::now().elapsed().as_nanos().hash(&mut h);
             (h.finish() as u128 % range as u128) as u64
         };
-        let timeout = Duration::from_millis(
-            self.config.election_timeout_min_ms + jitter,
-        );
+        let timeout = Duration::from_millis(self.config.election_timeout_min_ms + jitter);
         self.election_deadline = Instant::now() + timeout;
 
         self.stats.elections_won += 1;
@@ -323,7 +323,9 @@ impl RaftNode {
 
     /// Reset the election timer (on heartbeat from leader).
     pub fn reset_election_timer(&mut self) {
-        let range = self.config.election_timeout_max_ms
+        let range = self
+            .config
+            .election_timeout_max_ms
             .saturating_sub(self.config.election_timeout_min_ms)
             + 1;
         let jitter = {
@@ -334,9 +336,7 @@ impl RaftNode {
             Instant::now().elapsed().as_nanos().hash(&mut h);
             (h.finish() as u128 % range as u128) as u64
         };
-        let timeout = Duration::from_millis(
-            self.config.election_timeout_min_ms + jitter,
-        );
+        let timeout = Duration::from_millis(self.config.election_timeout_min_ms + jitter);
         self.election_deadline = Instant::now() + timeout;
     }
 

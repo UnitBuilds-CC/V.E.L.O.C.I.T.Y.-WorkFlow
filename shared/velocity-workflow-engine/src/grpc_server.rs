@@ -449,7 +449,9 @@ impl WorkflowServiceImpl {
             .with(child_key, |c| c.and_then(|ctx| ctx.parent_key));
         if let Some(parent) = parent_key {
             if self.engine.get_status(parent) == WorkflowStatus::Running {
-                self.engine.history_store().record_event(parent, event, payload);
+                self.engine
+                    .history_store()
+                    .record_event(parent, event, payload);
                 self.redrive_workflow(parent);
             }
         }
@@ -583,9 +585,10 @@ impl WorkflowService for WorkflowServiceImpl {
             }
         }
 
-        let run_id = self.engine.workflows_write().with(key, |c| {
-            c.map(|ctx| ctx.run_id).unwrap_or(0)
-        });
+        let run_id = self
+            .engine
+            .workflows_write()
+            .with(key, |c| c.map(|ctx| ctx.run_id).unwrap_or(0));
 
         // Schedule initial workflow task in the matching engine for worker dispatch
         let tq_name = req
@@ -605,7 +608,10 @@ impl WorkflowService for WorkflowServiceImpl {
                 MeMatchTask {
                     task_id: now_millis(),
                     namespace_id: "default".to_string(),
-                    workflow_id: self.ids.name_of(workflow_id).unwrap_or_else(|| workflow_id.to_string()),
+                    workflow_id: self
+                        .ids
+                        .name_of(workflow_id)
+                        .unwrap_or_else(|| workflow_id.to_string()),
                     run_id: run_id.to_string(),
                     task_type: TaskQueueType::Workflow,
                     scheduled_time: now_millis(),
@@ -621,7 +627,10 @@ impl WorkflowService for WorkflowServiceImpl {
 
         Ok(Response::new(StartWorkflowExecutionResponse {
             workflow_execution: Some(velocity_proto::WorkflowExecution {
-                workflow_id: self.ids.name_of(workflow_id).unwrap_or_else(|| workflow_id.to_string()),
+                workflow_id: self
+                    .ids
+                    .name_of(workflow_id)
+                    .unwrap_or_else(|| workflow_id.to_string()),
                 run_id: run_id.to_string(),
             }),
             workflow_key: key,
@@ -697,13 +706,17 @@ impl WorkflowService for WorkflowServiceImpl {
             payload,
         );
 
-        let run_id = self.engine.workflows_write().with(key, |c| {
-            c.map(|ctx| ctx.run_id).unwrap_or(0)
-        });
+        let run_id = self
+            .engine
+            .workflows_write()
+            .with(key, |c| c.map(|ctx| ctx.run_id).unwrap_or(0));
 
         Ok(Response::new(SignalWithStartWorkflowExecutionResponse {
             workflow_execution: Some(velocity_proto::WorkflowExecution {
-                workflow_id: self.ids.name_of(workflow_id).unwrap_or_else(|| workflow_id.to_string()),
+                workflow_id: self
+                    .ids
+                    .name_of(workflow_id)
+                    .unwrap_or_else(|| workflow_id.to_string()),
                 run_id: run_id.to_string(),
             }),
             workflow_key: key,
@@ -1085,11 +1098,10 @@ impl WorkflowService for WorkflowServiceImpl {
         match task {
             Some(task) if task.kind == TaskKind::WorkflowTask => {
                 let workflow_id = task.workflow_key & 0xFFFFFFFF;
-                let (run_id, workflow_type_id) = self
-                    .engine
-                    .workflows_write()
-                    .with(task.workflow_key, |c| {
-                        c.map(|ctx| (ctx.run_id, ctx.workflow_type_id)).unwrap_or((0, 0))
+                let (run_id, workflow_type_id) =
+                    self.engine.workflows_write().with(task.workflow_key, |c| {
+                        c.map(|ctx| (ctx.run_id, ctx.workflow_type_id))
+                            .unwrap_or((0, 0))
                     });
 
                 // Store task_token → workflow_key mapping for command processing
@@ -1134,7 +1146,10 @@ impl WorkflowService for WorkflowServiceImpl {
                 Ok(Response::new(PollWorkflowTaskQueueResponse {
                     task_token: task.task_id,
                     workflow_execution: Some(velocity_proto::WorkflowExecution {
-                        workflow_id: self.ids.name_of(workflow_id).unwrap_or_else(|| workflow_id.to_string()),
+                        workflow_id: self
+                            .ids
+                            .name_of(workflow_id)
+                            .unwrap_or_else(|| workflow_id.to_string()),
                         run_id: run_id.to_string(),
                     }),
                     workflow_type: Some(velocity_proto::WorkflowType {
@@ -1201,9 +1216,10 @@ impl WorkflowService for WorkflowServiceImpl {
         match task {
             Some(task) if task.kind == TaskKind::ActivityTask => {
                 let workflow_id = task.workflow_key & 0xFFFFFFFF;
-                let run_id = self.engine.workflows_write().with(task.workflow_key, |c| {
-                    c.map(|ctx| ctx.run_id).unwrap_or(0)
-                });
+                let run_id = self
+                    .engine
+                    .workflows_write()
+                    .with(task.workflow_key, |c| c.map(|ctx| ctx.run_id).unwrap_or(0));
 
                 let now = now_millis();
                 let scheduled_ts = prost_types::Timestamp {
@@ -1235,7 +1251,10 @@ impl WorkflowService for WorkflowServiceImpl {
                 Ok(Response::new(PollActivityTaskQueueResponse {
                     task_token: task.task_id,
                     workflow_execution: Some(velocity_proto::WorkflowExecution {
-                        workflow_id: self.ids.name_of(workflow_id).unwrap_or_else(|| workflow_id.to_string()),
+                        workflow_id: self
+                            .ids
+                            .name_of(workflow_id)
+                            .unwrap_or_else(|| workflow_id.to_string()),
                         run_id: run_id.to_string(),
                     }),
                     activity_type: Some(velocity_proto::ActivityType {
@@ -1936,7 +1955,8 @@ impl WorkflowService for WorkflowServiceImpl {
             .as_bytes()
             .iter()
             .fold(0u64, |acc, &b| acc.wrapping_mul(31).wrapping_add(b as u64));
-        self.engine.update_workflow(workflow_key, update_name_id, args.clone());
+        self.engine
+            .update_workflow(workflow_key, update_name_id, args.clone());
         self.engine.history_store().record_event(
             workflow_key,
             crate::event_history::HistoryEventType::UpdateReceived,
@@ -2996,9 +3016,10 @@ impl HistoryService for HistoryServiceImpl {
             req.signal_name_id,
             req.signal_input.map(|p| p.data).unwrap_or_default(),
         );
-        let run_id = self.engine.workflows_write().with(key, |c| {
-            c.map(|c| c.run_id).unwrap_or(0)
-        });
+        let run_id = self
+            .engine
+            .workflows_write()
+            .with(key, |c| c.map(|c| c.run_id).unwrap_or(0));
         Ok(Response::new(SignalWithStartWorkflowExecutionResponse {
             workflow_execution: Some(WorkflowExecution {
                 workflow_id: wf_id.to_string(),
@@ -3128,9 +3149,10 @@ impl HistoryService for HistoryServiceImpl {
             return Err(Status::not_found(format!("workflow {} not found", wf_id)));
         }
         // Schedule a workflow task in the matching engine
-        let run_id = self.engine.workflows_write().with(key, |c| {
-            c.map(|c| c.run_id).unwrap_or(0)
-        });
+        let run_id = self
+            .engine
+            .workflows_write()
+            .with(key, |c| c.map(|c| c.run_id).unwrap_or(0));
         let tq_id = TaskQueueId::new(
             "default",
             "__workflow_tasks",
@@ -3380,8 +3402,9 @@ impl HistoryService for HistoryServiceImpl {
                 .as_ref()
                 .map(|p| p.data.clone())
                 .unwrap_or_default();
-            let _ = self.engine
-                .signal_workflow(key, event.event_type.len() as u64, payload.clone());
+            let _ =
+                self.engine
+                    .signal_workflow(key, event.event_type.len() as u64, payload.clone());
             self.engine.history_store().record_event(
                 key,
                 crate::event_history::HistoryEventType::SignalReceived,
@@ -4646,7 +4669,8 @@ impl WorkerService for WorkerServiceImpl {
                 .as_ref()
                 .map(|p| p.data.clone())
                 .unwrap_or_default();
-            let _ = self.engine
+            let _ = self
+                .engine
                 .signal_workflow(key, signal_name.len() as u64, payload.clone());
             self.engine.history_store().record_event(
                 key,
@@ -5181,7 +5205,7 @@ pub async fn run_server_with_security(
         let keys = security.api_keys.len();
         let jwt = !security.jwt_secret.is_empty();
         println!(
-            "  Security: auth enforced ({} API key(s), JWT {})" ,
+            "  Security: auth enforced ({} API key(s), JWT {})",
             keys,
             if jwt { "HS256" } else { "disabled" }
         );

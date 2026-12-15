@@ -146,7 +146,10 @@ impl HistoryBuilder {
 
     fn add_event(&self, event: HBHistoryEvent) -> u64 {
         let eid = event.event_id;
-        self.events.lock().unwrap_or_else(|e| e.into_inner()).push(event);
+        self.events
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(event);
         self.total_events.fetch_add(1, Ordering::Relaxed);
         eid
     }
@@ -733,7 +736,10 @@ impl HistoryBuilder {
 
     /// Get all events.
     pub fn events(&self) -> Vec<HBHistoryEvent> {
-        self.events.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.events
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     /// Get events in a range.
@@ -847,7 +853,11 @@ impl HistoryBranchManager {
 
     /// Get a branch by ID.
     pub fn get_branch(&self, branch_id: u64) -> Option<HistoryBranch> {
-        self.branches.read().unwrap_or_else(|e| e.into_inner()).get(&branch_id).cloned()
+        self.branches
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&branch_id)
+            .cloned()
     }
 
     /// Get all branches for a tree.
@@ -1069,7 +1079,8 @@ impl HistorySerializer {
             if pos + 4 > data.len() {
                 break;
             }
-            let len = u32::from_le_bytes(data[pos..pos + 4].try_into().ok().unwrap_or_default()) as usize;
+            let len =
+                u32::from_le_bytes(data[pos..pos + 4].try_into().ok().unwrap_or_default()) as usize;
             pos += 4;
             if pos + len > data.len() {
                 break;

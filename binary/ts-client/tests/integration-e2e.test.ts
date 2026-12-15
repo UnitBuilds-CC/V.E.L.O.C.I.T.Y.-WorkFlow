@@ -15,7 +15,7 @@ import {
   Workflow, Activity, Worker, Client, WorkflowStatus,
   FileJournalBackend, VelocityServer,
 } from '../src/index';
-import { migrate, parseClassic } from '../../velocity-migration-toolkit/src/index';
+import { migrate } from '../../../infra/migration-toolkit/src/index';
 
 // ─── Test Workflow Definitions ───────────────────────────────────────────────
 
@@ -309,7 +309,7 @@ class ChargeActivity extends Activity {
   }
 }
 `;
-      const runtimeCode = migrate(classicSource, { source: 'classic', target: 'runtime' });
+      const runtimeCode = migrate(classicSource, { source: 'server', target: 'binary' });
       expect(runtimeCode).toContain('VirtualObject');
       expect(runtimeCode).toContain('ctx.invoke');
       expect(runtimeCode).toContain('OrderWorkflow');
@@ -328,7 +328,7 @@ class PaymentWorkflow extends Workflow {
   }
 }
 `;
-      const embeddedCode = migrate(classicSource, { source: 'classic', target: 'embedded' });
+      const embeddedCode = migrate(classicSource, { source: 'server', target: 'embedded' });
       expect(embeddedCode).toContain('@Durable()');
       expect(embeddedCode).toContain('class PaymentWorkflow');
       expect(embeddedCode).toContain('ctx.invoke');
@@ -345,7 +345,7 @@ class NotifyWorkflow extends Workflow {
   }
 }
 `;
-      const pythonCode = migrate(classicSource, { source: 'classic', target: 'python-runtime' });
+      const pythonCode = migrate(classicSource, { source: 'server', target: 'python-runtime' });
       expect(pythonCode).toContain('class NotifyWorkflow');
       expect(pythonCode).toContain('async def');
       expect(pythonCode).toContain('ctx.invoke');
@@ -358,8 +358,8 @@ class UniqueEntityName extends Workflow {
   async execute(): Promise<any> { return 42; }
 }
 `;
-      for (const target of ['runtime', 'embedded', 'python-runtime'] as const) {
-        const result = migrate(source, { source: 'classic', target });
+      for (const target of ['binary', 'embedded', 'python-runtime'] as const) {
+        const result = migrate(source, { source: 'server', target });
         expect(result).toContain('UniqueEntityName');
       }
     });

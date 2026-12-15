@@ -195,7 +195,10 @@ impl VersionHistoryStore {
 
     /// Count workflows tracked in version history.
     pub fn workflow_count(&self) -> usize {
-        self.histories.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.histories
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     /// Remove version history for a workflow (after deletion/cleanup).
@@ -263,13 +266,20 @@ impl ClusterManager {
     }
 
     pub fn get_cluster(&self, cluster_id: u64) -> Option<ClusterInfo> {
-        self.clusters.lock().unwrap_or_else(|e| e.into_inner()).get(&cluster_id).cloned()
+        self.clusters
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&cluster_id)
+            .cloned()
     }
     pub fn local_cluster_id(&self) -> u64 {
         self.local_cluster_id
     }
     pub fn cluster_count(&self) -> usize {
-        self.clusters.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.clusters
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     pub fn enqueue_replication(
@@ -309,7 +319,10 @@ impl ClusterManager {
         target: u64,
         tasks: Vec<(u64, u32, Vec<u8>, ReplicationTaskType)>,
     ) -> Vec<u64> {
-        let mut queue = self.replication_queue.lock().unwrap_or_else(|e| e.into_inner());
+        let mut queue = self
+            .replication_queue
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let mut ids = Vec::with_capacity(tasks.len());
         for (workflow_key, event_type, payload, task_type) in tasks {
             let task_id = self.next_task_id.fetch_add(1, Ordering::Relaxed);
@@ -333,10 +346,16 @@ impl ClusterManager {
     }
 
     pub fn pending_replication_count(&self) -> usize {
-        self.replication_queue.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.replication_queue
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
     pub fn drain_replication_tasks(&self) -> Vec<ReplicationTask> {
-        let mut q = self.replication_queue.lock().unwrap_or_else(|e| e.into_inner());
+        let mut q = self
+            .replication_queue
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         std::mem::take(&mut *q)
     }
 
@@ -386,9 +405,16 @@ impl ClusterManager {
             .values()
             .filter(|c| c.is_active && c.replication_enabled)
             .count();
-        let applied = self.applied_tasks.lock().unwrap_or_else(|e| e.into_inner()).len();
+        let applied = self
+            .applied_tasks
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len();
         (
-            self.replication_queue.lock().unwrap_or_else(|e| e.into_inner()).len(),
+            self.replication_queue
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .len(),
             clusters.len(),
             active,
             applied,

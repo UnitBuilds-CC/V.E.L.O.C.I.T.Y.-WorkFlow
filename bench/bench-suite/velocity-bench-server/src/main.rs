@@ -166,23 +166,35 @@ impl TaskQueueManager {
 
     async fn enqueue_workflow_task(&self, task_queue: &str, task: PendingWorkflowTask) {
         // Map task_token -> workflow_id
-        self.token_to_workflow.lock().await.insert(task.task_token, task.workflow_id.clone());
+        self.token_to_workflow
+            .lock()
+            .await
+            .insert(task.task_token, task.workflow_id.clone());
         let mut queues = self.workflow_tasks.lock().await;
-        queues.entry(task_queue.to_string())
+        queues
+            .entry(task_queue.to_string())
             .or_insert_with(VecDeque::new)
             .push_back(task);
         self.wf_notify.notify_one();
     }
 
     async fn resolve_task(&self, task_token: u64) -> Option<String> {
-        self.token_to_workflow.lock().await.get(&task_token).cloned()
+        self.token_to_workflow
+            .lock()
+            .await
+            .get(&task_token)
+            .cloned()
     }
 
     async fn remove_task_mapping(&self, task_token: u64) {
         self.token_to_workflow.lock().await.remove(&task_token);
     }
 
-    async fn poll_workflow_task(&self, task_queue: &str, timeout: std::time::Duration) -> Option<PendingWorkflowTask> {
+    async fn poll_workflow_task(
+        &self,
+        task_queue: &str,
+        timeout: std::time::Duration,
+    ) -> Option<PendingWorkflowTask> {
         let deadline = tokio::time::Instant::now() + timeout;
         loop {
             {
@@ -207,13 +219,18 @@ impl TaskQueueManager {
 
     async fn enqueue_activity_task(&self, task_queue: &str, task: PendingActivityTask) {
         let mut queues = self.activity_tasks.lock().await;
-        queues.entry(task_queue.to_string())
+        queues
+            .entry(task_queue.to_string())
             .or_insert_with(VecDeque::new)
             .push_back(task);
         self.act_notify.notify_one();
     }
 
-    async fn poll_activity_task(&self, task_queue: &str, timeout: std::time::Duration) -> Option<PendingActivityTask> {
+    async fn poll_activity_task(
+        &self,
+        task_queue: &str,
+        timeout: std::time::Duration,
+    ) -> Option<PendingActivityTask> {
         let deadline = tokio::time::Instant::now() + timeout;
         loop {
             {
@@ -352,7 +369,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/bench/payload", post(handle_payload))
         .route("/bench/durable_promise", post(handle_durable_promise))
         .route("/bench/concurrent", post(handle_concurrent))
-        .route("/bench/activity_scheduling", post(handle_activity_scheduling))
+        .route(
+            "/bench/activity_scheduling",
+            post(handle_activity_scheduling),
+        )
         .route("/bench/long_running", post(handle_long_running))
         // Lightweight handler for basic throughput measurement (no heavy WAL work)
         .route("/bench/invoke", post(handle_invoke))
@@ -369,32 +389,74 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/workflows", post(handle_api_start_workflow))
         .route("/api/workflows", get(handle_api_list_workflows))
         .route("/api/workflows/:id", get(handle_api_get_workflow))
-        .route("/api/workflows/:id/signal", post(handle_api_signal_workflow))
+        .route(
+            "/api/workflows/:id/signal",
+            post(handle_api_signal_workflow),
+        )
         .route("/api/workflows/:id/query", post(handle_api_query_workflow))
         // /api/v1/* routes — Velocity SDK compatible API
         .route("/api/v1/workflows", post(handle_api_start_workflow))
         .route("/api/v1/workflows", get(handle_api_list_workflows))
         .route("/api/v1/workflows/:id", get(handle_api_get_workflow))
-        .route("/api/v1/workflows/:id/signal", post(handle_api_signal_workflow))
-        .route("/api/v1/workflows/:id/query", post(handle_api_query_workflow))
-        .route("/api/v1/workflows/:id/update", post(handle_api_update_workflow))
-        .route("/api/v1/workflows/:id/terminate", post(handle_api_terminate_workflow))
-        .route("/api/v1/workflows/:id/cancel", post(handle_api_cancel_workflow))
-        .route("/api/v1/workflows/continue-as-new", post(handle_api_continue_as_new))
-        .route("/api/v1/workflows/signal-with-start", post(handle_api_signal_with_start))
+        .route(
+            "/api/v1/workflows/:id/signal",
+            post(handle_api_signal_workflow),
+        )
+        .route(
+            "/api/v1/workflows/:id/query",
+            post(handle_api_query_workflow),
+        )
+        .route(
+            "/api/v1/workflows/:id/update",
+            post(handle_api_update_workflow),
+        )
+        .route(
+            "/api/v1/workflows/:id/terminate",
+            post(handle_api_terminate_workflow),
+        )
+        .route(
+            "/api/v1/workflows/:id/cancel",
+            post(handle_api_cancel_workflow),
+        )
+        .route(
+            "/api/v1/workflows/continue-as-new",
+            post(handle_api_continue_as_new),
+        )
+        .route(
+            "/api/v1/workflows/signal-with-start",
+            post(handle_api_signal_with_start),
+        )
         .route("/api/v1/workflows/count", get(handle_count_workflows))
         .route("/api/v1/workflows/search", post(handle_search_workflows))
         // Worker poll endpoints (for OMES worker compatibility)
         .route("/api/workers/poll-workflow", post(handle_poll_workflow))
         .route("/api/workers/poll-activity", post(handle_poll_activity))
-        .route("/api/workers/respond-workflow", post(handle_respond_workflow))
-        .route("/api/workers/respond-activity", post(handle_respond_activity))
-        .route("/api/workers/respond-activity-failed", post(handle_respond_activity_failed))
-        .route("/api/workers/complete-workflow", post(handle_respond_workflow))
-        .route("/api/workers/complete-activity", post(handle_respond_activity))
+        .route(
+            "/api/workers/respond-workflow",
+            post(handle_respond_workflow),
+        )
+        .route(
+            "/api/workers/respond-activity",
+            post(handle_respond_activity),
+        )
+        .route(
+            "/api/workers/respond-activity-failed",
+            post(handle_respond_activity_failed),
+        )
+        .route(
+            "/api/workers/complete-workflow",
+            post(handle_respond_workflow),
+        )
+        .route(
+            "/api/workers/complete-activity",
+            post(handle_respond_activity),
+        )
         // Namespace endpoints
         .route("/api/namespaces/:name", get(handle_describe_namespace))
-        .route("/api/v1/namespaces/:name/search-attributes", post(handle_add_search_attributes))
+        .route(
+            "/api/v1/namespaces/:name/search-attributes",
+            post(handle_add_search_attributes),
+        )
         .with_state(state);
 
     let listener = tokio::net::TcpListener::bind(&cli.bind).await?;
@@ -433,18 +495,30 @@ async fn handle_simple_workflow(State(state): State<AppState>) -> Json<BenchResp
         10, // total_steps
         None,
     );
-    if let Err(e) = state.engine.sync_wal() { tracing::error!("sync_wal failed: {}", e); } // Per-step durability: fsync workflow start event
+    if let Err(e) = state.engine.sync_wal() {
+        tracing::error!("sync_wal failed: {}", e);
+    } // Per-step durability: fsync workflow start event
     let _ = state.engine.persist_workflow_by_key(key, "default"); // PG: persist workflow start
 
     // Execute 10 durable steps — each writes to WAL + PG
     for step in 0..10 {
         let _result = format!("step_{}_done", step).into_bytes();
-        state.engine.persist_step_strict(key, step, "default").unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
+        state
+            .engine
+            .persist_step_strict(key, step, "default")
+            .unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
     }
 
     // Complete workflow — writes completion to WAL
-    if let Err(e) = state.engine.complete_workflow(key, Some(b"completed".to_vec())) { tracing::error!("complete_workflow failed: {}", e); }
-    if let Err(e) = state.engine.sync_wal() { tracing::error!("sync_wal failed: {}", e); } // Per-operation durability: fsync workflow completion event
+    if let Err(e) = state
+        .engine
+        .complete_workflow(key, Some(b"completed".to_vec()))
+    {
+        tracing::error!("complete_workflow failed: {}", e);
+    }
+    if let Err(e) = state.engine.sync_wal() {
+        tracing::error!("sync_wal failed: {}", e);
+    } // Per-operation durability: fsync workflow completion event
     let _ = state.engine.persist_workflow_by_key(key, "default"); // PG: persist workflow completion
     state.engine.purge_workflow(key);
 
@@ -473,15 +547,27 @@ async fn handle_multi_step(
         num_steps,
         None,
     );
-    if let Err(e) = state.engine.sync_wal() { tracing::error!("sync_wal failed: {}", e); } // Per-operation durability: fsync workflow start event
+    if let Err(e) = state.engine.sync_wal() {
+        tracing::error!("sync_wal failed: {}", e);
+    } // Per-operation durability: fsync workflow start event
 
     for step in 0..num_steps {
         let _result = step.to_le_bytes().to_vec();
-        state.engine.persist_step_strict(key, step, "default").unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
+        state
+            .engine
+            .persist_step_strict(key, step, "default")
+            .unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
     }
 
-    if let Err(e) = state.engine.complete_workflow(key, Some(b"completed".to_vec())) { tracing::error!("complete_workflow failed: {}", e); }
-    if let Err(e) = state.engine.sync_wal() { tracing::error!("sync_wal failed: {}", e); } // Per-operation durability: fsync workflow completion event
+    if let Err(e) = state
+        .engine
+        .complete_workflow(key, Some(b"completed".to_vec()))
+    {
+        tracing::error!("complete_workflow failed: {}", e);
+    }
+    if let Err(e) = state.engine.sync_wal() {
+        tracing::error!("sync_wal failed: {}", e);
+    } // Per-operation durability: fsync workflow completion event
     let _ = state.engine.persist_workflow_by_key(key, "default"); // PG: persist workflow completion
     state.engine.purge_workflow(key);
     Json(BenchResponse {
@@ -509,7 +595,9 @@ async fn handle_signal_storm(
         num_signals,
         None,
     );
-    if let Err(e) = state.engine.sync_wal() { tracing::error!("sync_wal failed: {}", e); } // Per-operation durability: fsync workflow start event
+    if let Err(e) = state.engine.sync_wal() {
+        tracing::error!("sync_wal failed: {}", e);
+    } // Per-operation durability: fsync workflow start event
 
     // Send N signals — each persisted to WAL
     for i in 0..num_signals {
@@ -520,11 +608,21 @@ async fn handle_signal_storm(
 
     // Complete all steps
     for step in 0..num_signals {
-        state.engine.persist_step_strict(key, step, "default").unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
+        state
+            .engine
+            .persist_step_strict(key, step, "default")
+            .unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
     }
 
-    if let Err(e) = state.engine.complete_workflow(key, Some(b"completed".to_vec())) { tracing::error!("complete_workflow failed: {}", e); }
-    if let Err(e) = state.engine.sync_wal() { tracing::error!("sync_wal failed: {}", e); } // Per-operation durability: fsync workflow completion event
+    if let Err(e) = state
+        .engine
+        .complete_workflow(key, Some(b"completed".to_vec()))
+    {
+        tracing::error!("complete_workflow failed: {}", e);
+    }
+    if let Err(e) = state.engine.sync_wal() {
+        tracing::error!("sync_wal failed: {}", e);
+    } // Per-operation durability: fsync workflow completion event
     let _ = state.engine.persist_workflow_by_key(key, "default"); // PG: persist workflow completion
     state.engine.purge_workflow(key);
     Json(BenchResponse {
@@ -548,11 +646,23 @@ async fn handle_cold_start(State(state): State<AppState>) -> Json<BenchResponse>
         1,
         None,
     );
-    if let Err(e) = state.engine.sync_wal() { tracing::error!("sync_wal failed: {}", e); } // Per-operation durability: fsync workflow start event
+    if let Err(e) = state.engine.sync_wal() {
+        tracing::error!("sync_wal failed: {}", e);
+    } // Per-operation durability: fsync workflow start event
 
-    state.engine.persist_step_strict(key, 0, "default").unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
-    if let Err(e) = state.engine.complete_workflow(key, Some(b"completed".to_vec())) { tracing::error!("complete_workflow failed: {}", e); }
-    if let Err(e) = state.engine.sync_wal() { tracing::error!("sync_wal failed: {}", e); } // Per-operation durability: fsync workflow completion event
+    state
+        .engine
+        .persist_step_strict(key, 0, "default")
+        .unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
+    if let Err(e) = state
+        .engine
+        .complete_workflow(key, Some(b"completed".to_vec()))
+    {
+        tracing::error!("complete_workflow failed: {}", e);
+    }
+    if let Err(e) = state.engine.sync_wal() {
+        tracing::error!("sync_wal failed: {}", e);
+    } // Per-operation durability: fsync workflow completion event
     let _ = state.engine.persist_workflow_by_key(key, "default"); // PG: persist workflow completion
     state.engine.purge_workflow(key);
     Json(BenchResponse {
@@ -576,15 +686,30 @@ async fn handle_stateful(State(state): State<AppState>) -> Json<BenchResponse> {
         2, // read + write = 2 steps
         None,
     );
-    if let Err(e) = state.engine.sync_wal() { tracing::error!("sync_wal failed: {}", e); } // Per-operation durability: fsync workflow start event
+    if let Err(e) = state.engine.sync_wal() {
+        tracing::error!("sync_wal failed: {}", e);
+    } // Per-operation durability: fsync workflow start event
 
     // Step 0: "read" state
-    state.engine.persist_step_strict(key, 0, "default").unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
+    state
+        .engine
+        .persist_step_strict(key, 0, "default")
+        .unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
     // Step 1: "write" state
-    state.engine.persist_step_strict(key, 1, "default").unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
+    state
+        .engine
+        .persist_step_strict(key, 1, "default")
+        .unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
 
-    if let Err(e) = state.engine.complete_workflow(key, Some(b"completed".to_vec())) { tracing::error!("complete_workflow failed: {}", e); }
-    if let Err(e) = state.engine.sync_wal() { tracing::error!("sync_wal failed: {}", e); } // Per-operation durability: fsync workflow completion event
+    if let Err(e) = state
+        .engine
+        .complete_workflow(key, Some(b"completed".to_vec()))
+    {
+        tracing::error!("complete_workflow failed: {}", e);
+    }
+    if let Err(e) = state.engine.sync_wal() {
+        tracing::error!("sync_wal failed: {}", e);
+    } // Per-operation durability: fsync workflow completion event
     let _ = state.engine.persist_workflow_by_key(key, "default"); // PG: persist workflow completion
     state.engine.purge_workflow(key);
     Json(BenchResponse {
@@ -596,10 +721,7 @@ async fn handle_stateful(State(state): State<AppState>) -> Json<BenchResponse> {
 }
 
 /// Echo workflow: return input as-is (minimal persistence).
-async fn handle_echo(
-    State(state): State<AppState>,
-    body: String,
-) -> Json<BenchResponse> {
+async fn handle_echo(State(state): State<AppState>, body: String) -> Json<BenchResponse> {
     let wf_id = state.workflow_counter.fetch_add(1, Ordering::Relaxed);
     let workflow_type_id = 6u64;
 
@@ -611,11 +733,23 @@ async fn handle_echo(
         1,
         Some(body.into_bytes()),
     );
-    if let Err(e) = state.engine.sync_wal() { tracing::error!("sync_wal failed: {}", e); } // Per-operation durability: fsync workflow start event
+    if let Err(e) = state.engine.sync_wal() {
+        tracing::error!("sync_wal failed: {}", e);
+    } // Per-operation durability: fsync workflow start event
 
-    state.engine.persist_step_strict(key, 0, "default").unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
-    if let Err(e) = state.engine.complete_workflow(key, Some(b"completed".to_vec())) { tracing::error!("complete_workflow failed: {}", e); }
-    if let Err(e) = state.engine.sync_wal() { tracing::error!("sync_wal failed: {}", e); } // Per-operation durability: fsync workflow completion event
+    state
+        .engine
+        .persist_step_strict(key, 0, "default")
+        .unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
+    if let Err(e) = state
+        .engine
+        .complete_workflow(key, Some(b"completed".to_vec()))
+    {
+        tracing::error!("complete_workflow failed: {}", e);
+    }
+    if let Err(e) = state.engine.sync_wal() {
+        tracing::error!("sync_wal failed: {}", e);
+    } // Per-operation durability: fsync workflow completion event
     let _ = state.engine.persist_workflow_by_key(key, "default"); // PG: persist workflow completion
     state.engine.purge_workflow(key);
     Json(BenchResponse {
@@ -627,10 +761,7 @@ async fn handle_echo(
 }
 
 /// Payload roundtrip: process payload through durable step.
-async fn handle_payload(
-    State(state): State<AppState>,
-    body: String,
-) -> Json<BenchResponse> {
+async fn handle_payload(State(state): State<AppState>, body: String) -> Json<BenchResponse> {
     let _size = body.len() as u32;
     let wf_id = state.workflow_counter.fetch_add(1, Ordering::Relaxed);
     let workflow_type_id = 7u64;
@@ -643,11 +774,23 @@ async fn handle_payload(
         1,
         Some(body.into_bytes()),
     );
-    if let Err(e) = state.engine.sync_wal() { tracing::error!("sync_wal failed: {}", e); } // Per-operation durability: fsync workflow start event
+    if let Err(e) = state.engine.sync_wal() {
+        tracing::error!("sync_wal failed: {}", e);
+    } // Per-operation durability: fsync workflow start event
 
-    state.engine.persist_step_strict(key, 0, "default").unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
-    if let Err(e) = state.engine.complete_workflow(key, Some(b"completed".to_vec())) { tracing::error!("complete_workflow failed: {}", e); }
-    if let Err(e) = state.engine.sync_wal() { tracing::error!("sync_wal failed: {}", e); } // Per-operation durability: fsync workflow completion event
+    state
+        .engine
+        .persist_step_strict(key, 0, "default")
+        .unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
+    if let Err(e) = state
+        .engine
+        .complete_workflow(key, Some(b"completed".to_vec()))
+    {
+        tracing::error!("complete_workflow failed: {}", e);
+    }
+    if let Err(e) = state.engine.sync_wal() {
+        tracing::error!("sync_wal failed: {}", e);
+    } // Per-operation durability: fsync workflow completion event
     let _ = state.engine.persist_workflow_by_key(key, "default"); // PG: persist workflow completion
     state.engine.purge_workflow(key);
     Json(BenchResponse {
@@ -671,15 +814,30 @@ async fn handle_durable_promise(State(state): State<AppState>) -> Json<BenchResp
         2, // set + get = 2 steps
         None,
     );
-    if let Err(e) = state.engine.sync_wal() { tracing::error!("sync_wal failed: {}", e); } // Per-operation durability: fsync workflow start event
+    if let Err(e) = state.engine.sync_wal() {
+        tracing::error!("sync_wal failed: {}", e);
+    } // Per-operation durability: fsync workflow start event
 
     // Step 0: "set" promise value
-    state.engine.persist_step_strict(key, 0, "default").unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
+    state
+        .engine
+        .persist_step_strict(key, 0, "default")
+        .unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
     // Step 1: "get" promise value
-    state.engine.persist_step_strict(key, 1, "default").unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
+    state
+        .engine
+        .persist_step_strict(key, 1, "default")
+        .unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
 
-    if let Err(e) = state.engine.complete_workflow(key, Some(b"completed".to_vec())) { tracing::error!("complete_workflow failed: {}", e); }
-    if let Err(e) = state.engine.sync_wal() { tracing::error!("sync_wal failed: {}", e); } // Per-operation durability: fsync workflow completion event
+    if let Err(e) = state
+        .engine
+        .complete_workflow(key, Some(b"completed".to_vec()))
+    {
+        tracing::error!("complete_workflow failed: {}", e);
+    }
+    if let Err(e) = state.engine.sync_wal() {
+        tracing::error!("sync_wal failed: {}", e);
+    } // Per-operation durability: fsync workflow completion event
     let _ = state.engine.persist_workflow_by_key(key, "default"); // PG: persist workflow completion
     state.engine.purge_workflow(key);
     Json(BenchResponse {
@@ -703,13 +861,25 @@ async fn handle_concurrent(State(state): State<AppState>) -> Json<BenchResponse>
         10, // 10 steps — matches Temporal's ConcurrentWorkflow (10 concurrent activities)
         None,
     );
-    if let Err(e) = state.engine.sync_wal() { tracing::error!("sync_wal failed: {}", e); } // Per-operation durability: fsync workflow start event
+    if let Err(e) = state.engine.sync_wal() {
+        tracing::error!("sync_wal failed: {}", e);
+    } // Per-operation durability: fsync workflow start event
 
     for step in 0..10 {
-        state.engine.persist_step_strict(key, step, "default").unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
+        state
+            .engine
+            .persist_step_strict(key, step, "default")
+            .unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
     }
-    if let Err(e) = state.engine.complete_workflow(key, Some(b"completed".to_vec())) { tracing::error!("complete_workflow failed: {}", e); }
-    if let Err(e) = state.engine.sync_wal() { tracing::error!("sync_wal failed: {}", e); } // Per-operation durability: fsync workflow completion event
+    if let Err(e) = state
+        .engine
+        .complete_workflow(key, Some(b"completed".to_vec()))
+    {
+        tracing::error!("complete_workflow failed: {}", e);
+    }
+    if let Err(e) = state.engine.sync_wal() {
+        tracing::error!("sync_wal failed: {}", e);
+    } // Per-operation durability: fsync workflow completion event
     let _ = state.engine.persist_workflow_by_key(key, "default"); // PG: persist workflow completion
     state.engine.purge_workflow(key);
     Json(BenchResponse {
@@ -733,15 +903,27 @@ async fn handle_activity_scheduling(State(state): State<AppState>) -> Json<Bench
         100, // 100 "activity" steps — matches Temporal's ActivitySchedulingWorkflow
         None,
     );
-    if let Err(e) = state.engine.sync_wal() { tracing::error!("sync_wal failed: {}", e); } // Per-operation durability: fsync workflow start event
+    if let Err(e) = state.engine.sync_wal() {
+        tracing::error!("sync_wal failed: {}", e);
+    } // Per-operation durability: fsync workflow start event
 
     for step in 0..100 {
         let _result = format!("activity_{}", step).into_bytes();
-        state.engine.persist_step_strict(key, step, "default").unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
+        state
+            .engine
+            .persist_step_strict(key, step, "default")
+            .unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
     }
 
-    if let Err(e) = state.engine.complete_workflow(key, Some(b"completed".to_vec())) { tracing::error!("complete_workflow failed: {}", e); }
-    if let Err(e) = state.engine.sync_wal() { tracing::error!("sync_wal failed: {}", e); } // Per-operation durability: fsync workflow completion event
+    if let Err(e) = state
+        .engine
+        .complete_workflow(key, Some(b"completed".to_vec()))
+    {
+        tracing::error!("complete_workflow failed: {}", e);
+    }
+    if let Err(e) = state.engine.sync_wal() {
+        tracing::error!("sync_wal failed: {}", e);
+    } // Per-operation durability: fsync workflow completion event
     let _ = state.engine.persist_workflow_by_key(key, "default"); // PG: persist workflow completion
     state.engine.purge_workflow(key);
     Json(BenchResponse {
@@ -765,15 +947,27 @@ async fn handle_long_running(State(state): State<AppState>) -> Json<BenchRespons
         50,
         None,
     );
-    if let Err(e) = state.engine.sync_wal() { tracing::error!("sync_wal failed: {}", e); } // Per-operation durability: fsync workflow start event
+    if let Err(e) = state.engine.sync_wal() {
+        tracing::error!("sync_wal failed: {}", e);
+    } // Per-operation durability: fsync workflow start event
 
     for step in 0..50 {
         let _result = format!("long_step_{}", step).into_bytes();
-        state.engine.persist_step_strict(key, step, "default").unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
+        state
+            .engine
+            .persist_step_strict(key, step, "default")
+            .unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
     }
 
-    if let Err(e) = state.engine.complete_workflow(key, Some(b"completed".to_vec())) { tracing::error!("complete_workflow failed: {}", e); }
-    if let Err(e) = state.engine.sync_wal() { tracing::error!("sync_wal failed: {}", e); } // Per-operation durability: fsync workflow completion event
+    if let Err(e) = state
+        .engine
+        .complete_workflow(key, Some(b"completed".to_vec()))
+    {
+        tracing::error!("complete_workflow failed: {}", e);
+    }
+    if let Err(e) = state.engine.sync_wal() {
+        tracing::error!("sync_wal failed: {}", e);
+    } // Per-operation durability: fsync workflow completion event
     let _ = state.engine.persist_workflow_by_key(key, "default"); // PG: persist workflow completion
     state.engine.purge_workflow(key);
     Json(BenchResponse {
@@ -799,9 +993,19 @@ async fn handle_invoke(State(state): State<AppState>) -> Json<BenchResponse> {
         None,
     );
 
-    state.engine.persist_step_strict(key, 0, "default").unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
-    if let Err(e) = state.engine.complete_workflow(key, Some(b"completed".to_vec())) { tracing::error!("complete_workflow failed: {}", e); }
-    if let Err(e) = state.engine.sync_wal() { tracing::error!("sync_wal failed: {}", e); } // Per-operation durability: fsync workflow completion event
+    state
+        .engine
+        .persist_step_strict(key, 0, "default")
+        .unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
+    if let Err(e) = state
+        .engine
+        .complete_workflow(key, Some(b"completed".to_vec()))
+    {
+        tracing::error!("complete_workflow failed: {}", e);
+    }
+    if let Err(e) = state.engine.sync_wal() {
+        tracing::error!("sync_wal failed: {}", e);
+    } // Per-operation durability: fsync workflow completion event
     let _ = state.engine.persist_workflow_by_key(key, "default"); // PG: persist workflow completion
     state.engine.purge_workflow(key);
 
@@ -832,12 +1036,25 @@ async fn handle_keyed_stateful(
     );
 
     // Step 0: read state
-    state.engine.persist_step_strict(key, 0, "default").unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
+    state
+        .engine
+        .persist_step_strict(key, 0, "default")
+        .unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
     // Step 1: write state
-    state.engine.persist_step_strict(key, 1, "default").unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
+    state
+        .engine
+        .persist_step_strict(key, 1, "default")
+        .unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
 
-    if let Err(e) = state.engine.complete_workflow(key, Some(b"completed".to_vec())) { tracing::error!("complete_workflow failed: {}", e); }
-    if let Err(e) = state.engine.sync_wal() { tracing::error!("sync_wal failed: {}", e); } // Per-operation durability: fsync workflow completion event
+    if let Err(e) = state
+        .engine
+        .complete_workflow(key, Some(b"completed".to_vec()))
+    {
+        tracing::error!("complete_workflow failed: {}", e);
+    }
+    if let Err(e) = state.engine.sync_wal() {
+        tracing::error!("sync_wal failed: {}", e);
+    } // Per-operation durability: fsync workflow completion event
     let _ = state.engine.persist_workflow_by_key(key, "default"); // PG: persist workflow completion
     state.engine.purge_workflow(key);
     Json(serde_json::json!({
@@ -865,9 +1082,19 @@ async fn handle_keyed_invoke(
         None,
     );
 
-    state.engine.persist_step_strict(key, 0, "default").unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
-    if let Err(e) = state.engine.complete_workflow(key, Some(b"completed".to_vec())) { tracing::error!("complete_workflow failed: {}", e); }
-    if let Err(e) = state.engine.sync_wal() { tracing::error!("sync_wal failed: {}", e); } // Per-operation durability: fsync workflow completion event
+    state
+        .engine
+        .persist_step_strict(key, 0, "default")
+        .unwrap_or_else(|e| tracing::error!("persist_step failed: {}", e));
+    if let Err(e) = state
+        .engine
+        .complete_workflow(key, Some(b"completed".to_vec()))
+    {
+        tracing::error!("complete_workflow failed: {}", e);
+    }
+    if let Err(e) = state.engine.sync_wal() {
+        tracing::error!("sync_wal failed: {}", e);
+    } // Per-operation durability: fsync workflow completion event
     let _ = state.engine.persist_workflow_by_key(key, "default"); // PG: persist workflow completion
     state.engine.purge_workflow(key);
     Json(serde_json::json!({
@@ -939,15 +1166,18 @@ async fn handle_api_health() -> Json<serde_json::Value> {
 
 async fn handle_api_list_workflows(State(state): State<AppState>) -> Json<serde_json::Value> {
     let workflows = state.api_workflows.lock().await;
-    let list: Vec<_> = workflows.values().map(|w| {
-        serde_json::json!({
-            "workflowId": w.workflow_id,
-            "runId": w.run_id,
-            "workflowType": w.workflow_type,
-            "status": w.status,
-            "taskQueue": w.task_queue,
+    let list: Vec<_> = workflows
+        .values()
+        .map(|w| {
+            serde_json::json!({
+                "workflowId": w.workflow_id,
+                "runId": w.run_id,
+                "workflowType": w.workflow_type,
+                "status": w.status,
+                "taskQueue": w.task_queue,
+            })
         })
-    }).collect();
+        .collect();
     Json(serde_json::json!({ "workflows": list }))
 }
 
@@ -962,11 +1192,18 @@ async fn handle_api_start_workflow(
     let input = body.input.clone();
 
     let workflow_id = body.workflow_id.unwrap_or_else(|| {
-        format!("wf-{}", state.workflow_counter.fetch_add(1, Ordering::Relaxed))
+        format!(
+            "wf-{}",
+            state.workflow_counter.fetch_add(1, Ordering::Relaxed)
+        )
     });
     let workflow_type = body.workflow_type.unwrap_or_else(|| "unknown".to_string());
     let task_queue = body.task_queue.unwrap_or_else(|| "default".to_string());
-    let run_id = format!("run-{}-{}", workflow_id, state.workflow_counter.fetch_add(1, Ordering::Relaxed));
+    let run_id = format!(
+        "run-{}-{}",
+        workflow_id,
+        state.workflow_counter.fetch_add(1, Ordering::Relaxed)
+    );
 
     // Check if workflow already exists (USE_EXISTING policy)
     {
@@ -991,19 +1228,32 @@ async fn handle_api_start_workflow(
         input: input.clone(),
         search_attributes: search_attrs,
     };
-    state.api_workflows.lock().await.insert(workflow_id.clone(), info);
+    state
+        .api_workflows
+        .lock()
+        .await
+        .insert(workflow_id.clone(), info);
 
     // Enqueue workflow task for worker polling
-    let task_token = state.task_queue.next_task_token.fetch_add(1, Ordering::Relaxed);
-    state.task_queue.enqueue_workflow_task(&task_queue, PendingWorkflowTask {
-        task_token,
-        workflow_key: task_token,
-        workflow_type: workflow_type.clone(),
-        workflow_id: workflow_id.clone(),
-        step_index: 0,
-        attempt: 1,
-        input: input.clone(),
-    }).await;
+    let task_token = state
+        .task_queue
+        .next_task_token
+        .fetch_add(1, Ordering::Relaxed);
+    state
+        .task_queue
+        .enqueue_workflow_task(
+            &task_queue,
+            PendingWorkflowTask {
+                task_token,
+                workflow_key: task_token,
+                workflow_type: workflow_type.clone(),
+                workflow_id: workflow_id.clone(),
+                step_index: 0,
+                attempt: 1,
+                input: input.clone(),
+            },
+        )
+        .await;
 
     tracing::info!(workflow_id = %workflow_id, workflow_type = %workflow_type, task_queue = %task_queue, "Queued workflow task");
 
@@ -1042,7 +1292,10 @@ async fn handle_api_signal_workflow(
     Path(id): Path<String>,
     Json(body): Json<serde_json::Value>,
 ) -> Json<serde_json::Value> {
-    let signal_name = body.get("signalName").and_then(|v| v.as_str()).unwrap_or("");
+    let signal_name = body
+        .get("signalName")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
     let input = body.get("input").cloned();
 
     // Try to forward to worker's internal signal endpoint
@@ -1125,7 +1378,11 @@ async fn handle_api_update_workflow(
     State(state): State<AppState>,
     Json(body): Json<serde_json::Value>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
-    let update_name = body.get("updateName").or(body.get("name")).and_then(|v| v.as_str()).unwrap_or("");
+    let update_name = body
+        .get("updateName")
+        .or(body.get("name"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
     let args = body.get("args").or(body.get("input")).cloned();
 
     // Try to forward to worker's internal update endpoint with retries
@@ -1211,17 +1468,27 @@ async fn handle_poll_workflow(
     State(state): State<AppState>,
     Json(body): Json<serde_json::Value>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
-    let task_queue = body.get("taskQueue").and_then(|v| v.as_str()).unwrap_or("default");
+    let task_queue = body
+        .get("taskQueue")
+        .and_then(|v| v.as_str())
+        .unwrap_or("default");
     let worker_port = body.get("workerPort").and_then(|v| v.as_u64()).unwrap_or(0) as u16;
 
     // Long-poll: wait up to 5 seconds for a task
-    let task = state.task_queue.poll_workflow_task(task_queue, std::time::Duration::from_secs(5)).await;
+    let task = state
+        .task_queue
+        .poll_workflow_task(task_queue, std::time::Duration::from_secs(5))
+        .await;
 
     match task {
         Some(t) => {
             // Register worker port for signal/query/update forwarding
             if worker_port > 0 {
-                state.worker_ports.lock().await.insert(t.workflow_id.clone(), worker_port);
+                state
+                    .worker_ports
+                    .lock()
+                    .await
+                    .insert(t.workflow_id.clone(), worker_port);
             }
             tracing::debug!(workflow_id = %t.workflow_id, task_token = t.task_token, "Dispatched workflow task");
             Ok(Json(serde_json::json!({
@@ -1236,7 +1503,7 @@ async fn handle_poll_workflow(
                 }
             })))
         }
-        None => Ok(Json(serde_json::json!({"task": null})))
+        None => Ok(Json(serde_json::json!({"task": null}))),
     }
 }
 
@@ -1244,25 +1511,29 @@ async fn handle_poll_activity(
     State(state): State<AppState>,
     Json(body): Json<serde_json::Value>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
-    let task_queue = body.get("taskQueue").and_then(|v| v.as_str()).unwrap_or("default");
+    let task_queue = body
+        .get("taskQueue")
+        .and_then(|v| v.as_str())
+        .unwrap_or("default");
 
     // Long-poll: wait up to 5 seconds for a task
-    let task = state.task_queue.poll_activity_task(task_queue, std::time::Duration::from_secs(5)).await;
+    let task = state
+        .task_queue
+        .poll_activity_task(task_queue, std::time::Duration::from_secs(5))
+        .await;
 
     match task {
-        Some(t) => {
-            Ok(Json(serde_json::json!({
-                "task": {
-                    "task_token": t.task_token,
-                    "workflow_key": t.workflow_key,
-                    "activity_type": t.activity_type,
-                    "input": t.input,
-                    "step_index": t.step_index,
-                    "attempt": t.attempt
-                }
-            })))
-        }
-        None => Ok(Json(serde_json::json!({"task": null})))
+        Some(t) => Ok(Json(serde_json::json!({
+            "task": {
+                "task_token": t.task_token,
+                "workflow_key": t.workflow_key,
+                "activity_type": t.activity_type,
+                "input": t.input,
+                "step_index": t.step_index,
+                "attempt": t.attempt
+            }
+        }))),
+        None => Ok(Json(serde_json::json!({"task": null}))),
     }
 }
 
@@ -1293,19 +1564,32 @@ async fn handle_respond_workflow(
                 }
                 if let Some(can) = cmd.get("continue_as_new") {
                     // Continue-as-new: create a new workflow task
-                    let new_type = can.get("workflow_type").and_then(|v| v.as_str()).unwrap_or("kitchenSink");
+                    let new_type = can
+                        .get("workflow_type")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("kitchenSink");
                     let new_input = can.get("input").or_else(|| can.get("args")).cloned();
                     let task_queue = workflows.get(&wf_id).unwrap().task_queue.clone();
-                    let new_token = state.task_queue.next_task_token.fetch_add(1, Ordering::Relaxed);
+                    let new_token = state
+                        .task_queue
+                        .next_task_token
+                        .fetch_add(1, Ordering::Relaxed);
 
                     // Update current workflow to CONTINUED_AS_NEW
                     workflows.get_mut(&wf_id).unwrap().status = "CONTINUED_AS_NEW".to_string();
 
                     // Create new workflow
                     let new_wf_id = wf_id.clone(); // Same workflow ID
-                    let new_run_id = format!("run-{}-{}", wf_id, state.workflow_counter.fetch_add(1, Ordering::Relaxed));
+                    let new_run_id = format!(
+                        "run-{}-{}",
+                        wf_id,
+                        state.workflow_counter.fetch_add(1, Ordering::Relaxed)
+                    );
                     // Propagate search attributes from parent workflow
-                    let parent_attrs = workflows.get(&wf_id).map(|w| w.search_attributes.clone()).unwrap_or_default();
+                    let parent_attrs = workflows
+                        .get(&wf_id)
+                        .map(|w| w.search_attributes.clone())
+                        .unwrap_or_default();
                     let new_info = ApiWorkflowInfo {
                         workflow_id: new_wf_id.clone(),
                         workflow_type: new_type.to_string(),
@@ -1318,43 +1602,81 @@ async fn handle_respond_workflow(
                     workflows.insert(new_wf_id.clone(), new_info);
 
                     // Enqueue new task
-                    state.task_queue.enqueue_workflow_task(&task_queue, PendingWorkflowTask {
-                        task_token: new_token,
-                        workflow_key: new_token,
-                        workflow_type: new_type.to_string(),
-                        workflow_id: new_wf_id,
-                        step_index: 0,
-                        attempt: 1,
-                        input: new_input,
-                    }).await;
+                    state
+                        .task_queue
+                        .enqueue_workflow_task(
+                            &task_queue,
+                            PendingWorkflowTask {
+                                task_token: new_token,
+                                workflow_key: new_token,
+                                workflow_type: new_type.to_string(),
+                                workflow_id: new_wf_id,
+                                step_index: 0,
+                                attempt: 1,
+                                input: new_input,
+                            },
+                        )
+                        .await;
                     tracing::info!(workflow_id = %wf_id, "Workflow continued-as-new");
                     break;
                 }
                 if let Some(schedule_act) = cmd.get("schedule_activity") {
                     // Worker wants to schedule an activity
-                    let act_type = schedule_act.get("activity_type").and_then(|v| v.as_str()).unwrap_or("unknown");
+                    let act_type = schedule_act
+                        .get("activity_type")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("unknown");
                     let act_input = schedule_act.get("input").cloned();
-                    let task_queue_name = schedule_act.get("task_queue").and_then(|v| v.as_str()).unwrap_or("default");
-                    let act_token = state.task_queue.next_task_token.fetch_add(1, Ordering::Relaxed);
-                    state.task_queue.enqueue_activity_task(task_queue_name, PendingActivityTask {
-                        task_token: act_token,
-                        workflow_key: task_token,
-                        activity_type: act_type.to_string(),
-                        input: act_input,
-                        step_index: 0,
-                        attempt: 1,
-                    }).await;
+                    let task_queue_name = schedule_act
+                        .get("task_queue")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("default");
+                    let act_token = state
+                        .task_queue
+                        .next_task_token
+                        .fetch_add(1, Ordering::Relaxed);
+                    state
+                        .task_queue
+                        .enqueue_activity_task(
+                            task_queue_name,
+                            PendingActivityTask {
+                                task_token: act_token,
+                                workflow_key: task_token,
+                                activity_type: act_type.to_string(),
+                                input: act_input,
+                                step_index: 0,
+                                attempt: 1,
+                            },
+                        )
+                        .await;
                     tracing::debug!(activity_type = %act_type, "Scheduled activity task");
                 }
                 if let Some(start_child) = cmd.get("start_child_workflow") {
                     // Worker wants to start a child workflow
-                    let child_type = start_child.get("workflow_type").and_then(|v| v.as_str()).unwrap_or("unknown");
-                    let child_id = start_child.get("workflow_id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                    let child_type = start_child
+                        .get("workflow_type")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("unknown");
+                    let child_id = start_child
+                        .get("workflow_id")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string();
                     let child_input = start_child.get("input").cloned();
-                    let task_queue_name = start_child.get("task_queue").and_then(|v| v.as_str()).unwrap_or("default");
-                    let child_token = state.task_queue.next_task_token.fetch_add(1, Ordering::Relaxed);
+                    let task_queue_name = start_child
+                        .get("task_queue")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("default");
+                    let child_token = state
+                        .task_queue
+                        .next_task_token
+                        .fetch_add(1, Ordering::Relaxed);
 
-                    let child_run_id = format!("run-{}-{}", child_id, state.workflow_counter.fetch_add(1, Ordering::Relaxed));
+                    let child_run_id = format!(
+                        "run-{}-{}",
+                        child_id,
+                        state.workflow_counter.fetch_add(1, Ordering::Relaxed)
+                    );
                     let child_info = ApiWorkflowInfo {
                         workflow_id: child_id.clone(),
                         workflow_type: child_type.to_string(),
@@ -1366,15 +1688,21 @@ async fn handle_respond_workflow(
                     };
                     workflows.insert(child_id.clone(), child_info);
 
-                    state.task_queue.enqueue_workflow_task(task_queue_name, PendingWorkflowTask {
-                        task_token: child_token,
-                        workflow_key: child_token,
-                        workflow_type: child_type.to_string(),
-                        workflow_id: child_id.clone(),
-                        step_index: 0,
-                        attempt: 1,
-                        input: child_input,
-                    }).await;
+                    state
+                        .task_queue
+                        .enqueue_workflow_task(
+                            task_queue_name,
+                            PendingWorkflowTask {
+                                task_token: child_token,
+                                workflow_key: child_token,
+                                workflow_type: child_type.to_string(),
+                                workflow_id: child_id.clone(),
+                                step_index: 0,
+                                attempt: 1,
+                                input: child_input,
+                            },
+                        )
+                        .await;
                     tracing::debug!(child_workflow_id = %child_id, child_type = %child_type, "Started child workflow");
                 }
             }
@@ -1389,7 +1717,10 @@ async fn handle_respond_activity(
     Json(body): Json<serde_json::Value>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
     // Activity completed - in the simple model, activities are inline so this is a no-op
-    tracing::debug!(task_token = body.get("taskToken").and_then(|v| v.as_u64()).unwrap_or(0), "Activity completed");
+    tracing::debug!(
+        task_token = body.get("taskToken").and_then(|v| v.as_u64()).unwrap_or(0),
+        "Activity completed"
+    );
     Ok(Json(serde_json::json!({"ok": true})))
 }
 
@@ -1397,7 +1728,10 @@ async fn handle_respond_activity_failed(
     State(_state): State<AppState>,
     Json(body): Json<serde_json::Value>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
-    tracing::debug!(task_token = body.get("taskToken").and_then(|v| v.as_u64()).unwrap_or(0), "Activity failed");
+    tracing::debug!(
+        task_token = body.get("taskToken").and_then(|v| v.as_u64()).unwrap_or(0),
+        "Activity failed"
+    );
     Ok(Json(serde_json::json!({"ok": true})))
 }
 
@@ -1414,27 +1748,34 @@ async fn handle_count_workflows(
     let status_filter = extract_status_filter(&query);
     let search_attr_filter = extract_search_attr_filter(&query);
 
-    let count = workflows.values().filter(|w| {
-        // Apply status filter
-        if let Some(ref statuses) = status_filter {
-            if !statuses.iter().any(|s| s == &w.status) {
-                return false;
-            }
-        }
-        // Apply search attribute filter
-        if let Some(ref attr_val) = search_attr_filter {
-            // Check if workflow has OmesExecutionID matching the filter
-            if let Some(omes_id) = w.search_attributes.get("OmesExecutionID") {
-                let stored_val = omes_id.as_str()
-                    .or_else(|| omes_id.as_object().and_then(|o| o.get("value")).and_then(|v| v.as_str()));
-                if stored_val.map_or(true, |v| v != attr_val) {
+    let count = workflows
+        .values()
+        .filter(|w| {
+            // Apply status filter
+            if let Some(ref statuses) = status_filter {
+                if !statuses.iter().any(|s| s == &w.status) {
                     return false;
                 }
             }
-            // If no search attributes stored, match all (bench-server started fresh)
-        }
-        true
-    }).count();
+            // Apply search attribute filter
+            if let Some(ref attr_val) = search_attr_filter {
+                // Check if workflow has OmesExecutionID matching the filter
+                if let Some(omes_id) = w.search_attributes.get("OmesExecutionID") {
+                    let stored_val = omes_id.as_str().or_else(|| {
+                        omes_id
+                            .as_object()
+                            .and_then(|o| o.get("value"))
+                            .and_then(|v| v.as_str())
+                    });
+                    if stored_val.map_or(true, |v| v != attr_val) {
+                        return false;
+                    }
+                }
+                // If no search attributes stored, match all (bench-server started fresh)
+            }
+            true
+        })
+        .count();
 
     Json(serde_json::json!({ "count": count }))
 }
@@ -1449,7 +1790,8 @@ async fn handle_search_workflows(
 
     let status_filter = extract_status_filter(query);
 
-    let matching: Vec<serde_json::Value> = workflows.values()
+    let matching: Vec<serde_json::Value> = workflows
+        .values()
         .filter(|w| {
             if let Some(ref statuses) = status_filter {
                 if !statuses.iter().any(|s| s == &w.status) {
@@ -1492,7 +1834,11 @@ fn extract_status_filter(query: &str) -> Option<Vec<String>> {
             start = abs_pos;
         }
     }
-    if statuses.is_empty() { None } else { Some(statuses) }
+    if statuses.is_empty() {
+        None
+    } else {
+        Some(statuses)
+    }
 }
 
 /// Extract search attribute value from query (e.g., OmesExecutionID='xxx').
@@ -1552,7 +1898,10 @@ fn parse_search_attributes(body: &ApiStartRequest) -> HashMap<String, serde_json
 /// Extract search attributes from a child workflow start command.
 fn extract_child_search_attributes(cmd: &serde_json::Value) -> HashMap<String, serde_json::Value> {
     let mut attrs = HashMap::new();
-    if let Some(sa) = cmd.get("searchAttributes").or_else(|| cmd.get("search_attributes")) {
+    if let Some(sa) = cmd
+        .get("searchAttributes")
+        .or_else(|| cmd.get("search_attributes"))
+    {
         if let Some(obj) = sa.as_object() {
             for (key, val) in obj {
                 if let Some(data) = val.get("data").and_then(|v| v.as_str()) {
@@ -1590,10 +1939,25 @@ async fn handle_api_signal_with_start(
     State(state): State<AppState>,
     Json(body): Json<serde_json::Value>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
-    let workflow_id = body.get("workflowId").and_then(|v| v.as_str()).unwrap_or("").to_string();
-    let workflow_type = body.get("workflowType").and_then(|v| v.as_str()).unwrap_or("kitchenSink").to_string();
-    let task_queue = body.get("taskQueue").and_then(|v| v.as_str()).unwrap_or("default").to_string();
-    let signal_name = body.get("signalName").and_then(|v| v.as_str()).unwrap_or("");
+    let workflow_id = body
+        .get("workflowId")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let workflow_type = body
+        .get("workflowType")
+        .and_then(|v| v.as_str())
+        .unwrap_or("kitchenSink")
+        .to_string();
+    let task_queue = body
+        .get("taskQueue")
+        .and_then(|v| v.as_str())
+        .unwrap_or("default")
+        .to_string();
+    let signal_name = body
+        .get("signalName")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
     let input = body.get("input").cloned();
 
     // Check if workflow already exists
@@ -1604,17 +1968,26 @@ async fn handle_api_signal_with_start(
 
     if !exists {
         // Start the workflow
-        let run_id = format!("run-{}-{}", workflow_id, state.workflow_counter.fetch_add(1, Ordering::Relaxed));
+        let run_id = format!(
+            "run-{}-{}",
+            workflow_id,
+            state.workflow_counter.fetch_add(1, Ordering::Relaxed)
+        );
         // Parse search attributes from the signal-with-start request
         let mut search_attrs = HashMap::new();
-        if let Some(sa) = body.get("searchAttributes").or(body.get("typedSearchAttributes")) {
+        if let Some(sa) = body
+            .get("searchAttributes")
+            .or(body.get("typedSearchAttributes"))
+        {
             if let Some(obj) = sa.as_object() {
                 for (key, val) in obj {
                     if let Some(value) = val.get("value").and_then(|v| v.as_str()) {
-                        search_attrs.insert(key.clone(), serde_json::Value::String(value.to_string()));
+                        search_attrs
+                            .insert(key.clone(), serde_json::Value::String(value.to_string()));
                     } else if let Some(data) = val.get("data").and_then(|v| v.as_str()) {
                         let cleaned = data.trim_matches('"');
-                        search_attrs.insert(key.clone(), serde_json::Value::String(cleaned.to_string()));
+                        search_attrs
+                            .insert(key.clone(), serde_json::Value::String(cleaned.to_string()));
                     }
                 }
             }
@@ -1628,19 +2001,32 @@ async fn handle_api_signal_with_start(
             input: input.clone(),
             search_attributes: search_attrs,
         };
-        state.api_workflows.lock().await.insert(workflow_id.clone(), info);
+        state
+            .api_workflows
+            .lock()
+            .await
+            .insert(workflow_id.clone(), info);
 
         // Enqueue workflow task
-        let task_token = state.task_queue.next_task_token.fetch_add(1, Ordering::Relaxed);
-        state.task_queue.enqueue_workflow_task(&task_queue, PendingWorkflowTask {
-            task_token,
-            workflow_key: task_token,
-            workflow_type: workflow_type.clone(),
-            workflow_id: workflow_id.clone(),
-            step_index: 0,
-            attempt: 1,
-            input: input.clone(),
-        }).await;
+        let task_token = state
+            .task_queue
+            .next_task_token
+            .fetch_add(1, Ordering::Relaxed);
+        state
+            .task_queue
+            .enqueue_workflow_task(
+                &task_queue,
+                PendingWorkflowTask {
+                    task_token,
+                    workflow_key: task_token,
+                    workflow_type: workflow_type.clone(),
+                    workflow_id: workflow_id.clone(),
+                    step_index: 0,
+                    attempt: 1,
+                    input: input.clone(),
+                },
+            )
+            .await;
 
         tracing::info!(workflow_id = %workflow_id, signal = %signal_name, "Signal-with-start: started new workflow");
 
@@ -1651,7 +2037,10 @@ async fn handle_api_signal_with_start(
     } else {
         // Workflow exists, just deliver the signal (no-op for bench server)
         let workflows = state.api_workflows.lock().await;
-        let run_id = workflows.get(&workflow_id).map(|w| w.run_id.clone()).unwrap_or_default();
+        let run_id = workflows
+            .get(&workflow_id)
+            .map(|w| w.run_id.clone())
+            .unwrap_or_default();
         tracing::info!(workflow_id = %workflow_id, signal = %signal_name, "Signal delivered to existing workflow");
 
         Ok(Json(serde_json::json!({
@@ -1703,13 +2092,23 @@ impl PersistentMcpServer {
         let stdout = child.stdout.take().ok_or("No stdout")?;
         let reader = tokio::io::BufReader::new(stdout);
 
-        let mut server = Self { _child: child, stdin, reader, request_id: 0 };
+        let mut server = Self {
+            _child: child,
+            stdin,
+            reader,
+            request_id: 0,
+        };
 
         // JSON-RPC: initialize
-        server.send_request("initialize", &serde_json::json!({
-            "protocolVersion": "2024-11-05", "capabilities": {},
-            "clientInfo": {"name": "bench", "version": "1.0"}
-        })).await?;
+        server
+            .send_request(
+                "initialize",
+                &serde_json::json!({
+                    "protocolVersion": "2024-11-05", "capabilities": {},
+                    "clientInfo": {"name": "bench", "version": "1.0"}
+                }),
+            )
+            .await?;
 
         // JSON-RPC: initialized notification
         let notif = serde_json::json!({
@@ -1717,41 +2116,78 @@ impl PersistentMcpServer {
         });
         let mut line = serde_json::to_string(&notif).unwrap();
         line.push('\n');
-        server.stdin.write_all(line.as_bytes()).await.map_err(|e| format!("write notif: {}", e))?;
-        server.stdin.flush().await.map_err(|e| format!("flush notif: {}", e))?;
+        server
+            .stdin
+            .write_all(line.as_bytes())
+            .await
+            .map_err(|e| format!("write notif: {}", e))?;
+        server
+            .stdin
+            .flush()
+            .await
+            .map_err(|e| format!("flush notif: {}", e))?;
 
         Ok(server)
     }
 
-    async fn send_request(&mut self, method: &str, params: &serde_json::Value) -> Result<serde_json::Value, String> {
+    async fn send_request(
+        &mut self,
+        method: &str,
+        params: &serde_json::Value,
+    ) -> Result<serde_json::Value, String> {
         self.request_id += 1;
         let req = serde_json::json!({
             "jsonrpc": "2.0", "id": self.request_id, "method": method, "params": params
         });
         let mut line = serde_json::to_string(&req).unwrap();
         line.push('\n');
-        self.stdin.write_all(line.as_bytes()).await.map_err(|e| format!("stdin write: {}", e))?;
-        self.stdin.flush().await.map_err(|e| format!("stdin flush: {}", e))?;
+        self.stdin
+            .write_all(line.as_bytes())
+            .await
+            .map_err(|e| format!("stdin write: {}", e))?;
+        self.stdin
+            .flush()
+            .await
+            .map_err(|e| format!("stdin flush: {}", e))?;
 
         let mut resp = String::new();
         use tokio::io::AsyncBufReadExt;
-        self.reader.read_line(&mut resp).await.map_err(|e| format!("read resp: {}", e))?;
+        self.reader
+            .read_line(&mut resp)
+            .await
+            .map_err(|e| format!("read resp: {}", e))?;
         serde_json::from_str(&resp).map_err(|e| format!("JSON parse: {}", e))
     }
 
-    async fn call_tool(&mut self, tool_name: &str, arguments: &serde_json::Value) -> Result<serde_json::Value, String> {
-        self.send_request("tools/call", &serde_json::json!({
-            "name": tool_name, "arguments": arguments
-        })).await
+    async fn call_tool(
+        &mut self,
+        tool_name: &str,
+        arguments: &serde_json::Value,
+    ) -> Result<serde_json::Value, String> {
+        self.send_request(
+            "tools/call",
+            &serde_json::json!({
+                "name": tool_name, "arguments": arguments
+            }),
+        )
+        .await
     }
 }
 
 static MCP_SERVER: OnceCell<TokioMutex<PersistentMcpServer>> = OnceCell::const_new();
 
-async fn get_mcp_server(server_path: &str) -> Result<tokio::sync::MutexGuard<'_, PersistentMcpServer>, String> {
-    let lock = MCP_SERVER.get_or_init(|| async {
-        TokioMutex::new(PersistentMcpServer::new(server_path).await.expect("Failed to init MCP server"))
-    }).await;
+async fn get_mcp_server(
+    server_path: &str,
+) -> Result<tokio::sync::MutexGuard<'_, PersistentMcpServer>, String> {
+    let lock = MCP_SERVER
+        .get_or_init(|| async {
+            TokioMutex::new(
+                PersistentMcpServer::new(server_path)
+                    .await
+                    .expect("Failed to init MCP server"),
+            )
+        })
+        .await;
     Ok(lock.lock().await)
 }
 
@@ -1797,28 +2233,38 @@ async fn handle_mcp_tool(
 
     // Step 0: Start workflow (WAL fsync)
     let key = state.engine.start_workflow(
-        wf_id, workflow_type_id, state.namespace_id, state.task_queue_hash,
-        2, Some(input_bytes),
+        wf_id,
+        workflow_type_id,
+        state.namespace_id,
+        state.task_queue_hash,
+        2,
+        Some(input_bytes),
     );
-    if let Err(e) = state.engine.sync_wal() { tracing::error!("sync_wal failed: {}", e); }
+    if let Err(e) = state.engine.sync_wal() {
+        tracing::error!("sync_wal failed: {}", e);
+    }
 
     // Step 1: Actually call the MCP tool via persistent stdio process
     let tool_result = match get_mcp_server(&server_path).await {
-        Ok(mut server) => {
-            match server.call_tool(&req.tool_name, &req.arguments).await {
-                Ok(result) => result,
-                Err(e) => serde_json::json!({"error": e}),
-            }
-        }
+        Ok(mut server) => match server.call_tool(&req.tool_name, &req.arguments).await {
+            Ok(result) => result,
+            Err(e) => serde_json::json!({"error": e}),
+        },
         Err(e) => serde_json::json!({"error": format!("MCP server init: {}", e)}),
     };
     let result_bytes = serde_json::to_vec(&tool_result).unwrap_or_default();
-    state.engine.persist_step_strict(key, 0, "default")
+    state
+        .engine
+        .persist_step_strict(key, 0, "default")
         .unwrap_or_else(|e| tracing::error!("mcp persist_step failed: {}", e));
 
     // Step 2: Complete workflow (WAL fsync)
-    if let Err(e) = state.engine.complete_workflow(key, Some(result_bytes)) { tracing::error!("complete_workflow failed: {}", e); }
-    if let Err(e) = state.engine.sync_wal() { tracing::error!("sync_wal failed: {}", e); }
+    if let Err(e) = state.engine.complete_workflow(key, Some(result_bytes)) {
+        tracing::error!("complete_workflow failed: {}", e);
+    }
+    if let Err(e) = state.engine.sync_wal() {
+        tracing::error!("sync_wal failed: {}", e);
+    }
     let _ = state.engine.persist_workflow_by_key(key, "default");
     state.engine.purge_workflow(key);
 
@@ -1866,28 +2312,38 @@ async fn handle_mcp_tool_nmcp(
 
     // Start workflow with binary NMCP input (WAL fsync)
     let key = state.engine.start_workflow(
-        wf_id, workflow_type_id, state.namespace_id, state.task_queue_hash,
-        2, Some(binary_frame),
+        wf_id,
+        workflow_type_id,
+        state.namespace_id,
+        state.task_queue_hash,
+        2,
+        Some(binary_frame),
     );
-    if let Err(e) = state.engine.sync_wal() { tracing::error!("sync_wal failed: {}", e); }
+    if let Err(e) = state.engine.sync_wal() {
+        tracing::error!("sync_wal failed: {}", e);
+    }
 
     // Actually call the MCP tool via persistent stdio process
     let tool_result = match get_mcp_server(&server_path).await {
-        Ok(mut server) => {
-            match server.call_tool(&req.tool_name, &req.arguments).await {
-                Ok(result) => result,
-                Err(e) => serde_json::json!({"error": e}),
-            }
-        }
+        Ok(mut server) => match server.call_tool(&req.tool_name, &req.arguments).await {
+            Ok(result) => result,
+            Err(e) => serde_json::json!({"error": e}),
+        },
         Err(e) => serde_json::json!({"error": format!("MCP server init: {}", e)}),
     };
     let result_bytes = serde_json::to_vec(&tool_result).unwrap_or_default();
-    state.engine.persist_step_strict(key, 0, "default")
+    state
+        .engine
+        .persist_step_strict(key, 0, "default")
         .unwrap_or_else(|e| tracing::error!("nmcp persist_step failed: {}", e));
 
     // Complete workflow (WAL fsync)
-    if let Err(e) = state.engine.complete_workflow(key, Some(result_bytes)) { tracing::error!("complete_workflow failed: {}", e); }
-    if let Err(e) = state.engine.sync_wal() { tracing::error!("sync_wal failed: {}", e); }
+    if let Err(e) = state.engine.complete_workflow(key, Some(result_bytes)) {
+        tracing::error!("complete_workflow failed: {}", e);
+    }
+    if let Err(e) = state.engine.sync_wal() {
+        tracing::error!("sync_wal failed: {}", e);
+    }
     let _ = state.engine.persist_workflow_by_key(key, "default");
     state.engine.purge_workflow(key);
 

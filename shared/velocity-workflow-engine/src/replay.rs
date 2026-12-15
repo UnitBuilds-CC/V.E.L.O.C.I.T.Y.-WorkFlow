@@ -489,12 +489,18 @@ impl ReplayEngine {
 
     /// Clear the replay cache for a specific workflow.
     pub fn invalidate_cache(&self, workflow_key: u64) {
-        self.replay_cache.write().unwrap_or_else(|e| e.into_inner()).remove(&workflow_key);
+        self.replay_cache
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&workflow_key);
     }
 
     /// Clear the entire replay cache.
     pub fn clear_cache(&self) {
-        self.replay_cache.write().unwrap_or_else(|e| e.into_inner()).clear();
+        self.replay_cache
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
     }
 
     /// Get total number of replays performed.
@@ -504,7 +510,10 @@ impl ReplayEngine {
 
     /// Get the number of cached replay results.
     pub fn cache_size(&self) -> usize {
-        self.replay_cache.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.replay_cache
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 }
 

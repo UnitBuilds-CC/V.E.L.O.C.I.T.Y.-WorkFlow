@@ -126,12 +126,19 @@ impl TaskQueue {
     }
 
     pub fn add_task(&self, task: MatchTask) {
-        self.tasks.write().unwrap_or_else(|e| e.into_inner()).push_back(task);
+        self.tasks
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push_back(task);
         self.stats.tasks_added.fetch_add(1, Ordering::Relaxed);
     }
 
     pub fn match_task(&self, _poller_id: &str) -> Option<MatchTask> {
-        let task = self.tasks.write().unwrap_or_else(|e| e.into_inner()).pop_front()?;
+        let task = self
+            .tasks
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .pop_front()?;
         self.stats.tasks_matched.fetch_add(1, Ordering::Relaxed);
         Some(task)
     }
@@ -144,7 +151,10 @@ impl TaskQueue {
             Ok(task)
         } else {
             let err_task = task.clone();
-            self.tasks.write().unwrap_or_else(|e| e.into_inner()).push_back(task);
+            self.tasks
+                .write()
+                .unwrap_or_else(|e| e.into_inner())
+                .push_back(task);
             Err(err_task)
         }
     }
@@ -157,7 +167,8 @@ impl TaskQueue {
 
     pub fn remove_poller(&self, poller_id: &str) {
         self.pollers
-            .write().unwrap_or_else(|e| e.into_inner())
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
             .retain(|p| p.poller_id != poller_id);
     }
 
@@ -247,14 +258,22 @@ impl PartitionManager {
 
     pub fn total_pending(&self) -> usize {
         let mut total = self.root_queue.pending_count();
-        for (_, pq) in self.partitions.read().unwrap_or_else(|e| e.into_inner()).iter() {
+        for (_, pq) in self
+            .partitions
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+        {
             total += pq.pending_count();
         }
         total
     }
 
     pub fn partition_count(&self) -> usize {
-        self.partitions.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.partitions
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 }
 
@@ -310,11 +329,19 @@ impl MatchingEngine {
 
     pub fn get_or_create_queue(&self, id: &TaskQueueId) -> Arc<TaskQueue> {
         let key = id.key();
-        if let Some(tq) = self.task_queues.read().unwrap_or_else(|e| e.into_inner()).get(&key) {
+        if let Some(tq) = self
+            .task_queues
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&key)
+        {
             return tq.clone();
         }
         let tq = Arc::new(TaskQueue::new(id.clone()));
-        self.task_queues.write().unwrap_or_else(|e| e.into_inner()).insert(key, tq.clone());
+        self.task_queues
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(key, tq.clone());
         self.stats.queues_created.fetch_add(1, Ordering::Relaxed);
         tq
     }
@@ -337,12 +364,16 @@ impl MatchingEngine {
     }
 
     pub fn queue_count(&self) -> usize {
-        self.task_queues.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.task_queues
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     pub fn total_pending(&self) -> usize {
         self.task_queues
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .values()
             .map(|tq| tq.pending_count())
             .sum()

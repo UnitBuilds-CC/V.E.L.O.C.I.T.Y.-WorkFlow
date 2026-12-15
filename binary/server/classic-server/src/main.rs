@@ -17,10 +17,13 @@ use std::sync::Arc;
 use clap::Parser;
 
 use velocity_classic::NmcpFrameRouter;
-use velocity_server_bootstrap::{bootstrap_engine, bootstrap_nmcp, run_server_loop, run_http_health_with_config, load_tls_config, create_workflow_state, ServerMetrics, HttpEndpointConfig};
+use velocity_server_bootstrap::audit::AuditLogger;
 use velocity_server_bootstrap::auth::AuthConfig;
 use velocity_server_bootstrap::rate_limit::RateLimiter;
-use velocity_server_bootstrap::audit::AuditLogger;
+use velocity_server_bootstrap::{
+    bootstrap_engine, bootstrap_nmcp, create_workflow_state, load_tls_config,
+    run_http_health_with_config, run_server_loop, HttpEndpointConfig, ServerMetrics,
+};
 use velocity_workflow_engine::keyed_journal::KeyedJournalManager;
 
 // ─── CLI ─────────────────────────────────────────────────────────────────────
@@ -101,7 +104,11 @@ struct Cli {
     /// Per-key journal directory for keyed service durability (Restate-matching).
     /// When set, each keyed service instance gets its own append-only journal with
     /// fsync, enabling exactly-once semantics and crash recovery.
-    #[arg(long, default_value = "data/classic-journals", env = "VELOCITY_JOURNAL_DIR")]
+    #[arg(
+        long,
+        default_value = "data/classic-journals",
+        env = "VELOCITY_JOURNAL_DIR"
+    )]
     journal_dir: String,
 }
 
@@ -136,17 +143,13 @@ async fn main() {
     tracing::info!("WebSocket: {}", cli.ws_bind);
 
     // ── Bootstrap engine (WAL + optional PG) ─────────────────────────────
-    let result = bootstrap_engine(
-        &cli.wal_path,
-        cli.wal_max_size,
-        cli.postgres.as_deref(),
-    );
+    let result = bootstrap_engine(&cli.wal_path, cli.wal_max_size, cli.postgres.as_deref());
     let engine = result.engine;
 
     // ── Initialize per-key durable journal (Restate-matching durability) ──
     let journal_manager = Arc::new(
         KeyedJournalManager::new(&cli.journal_dir, 100_000)
-            .expect("Failed to initialize keyed journal manager")
+            .expect("Failed to initialize keyed journal manager"),
     );
     // Recover keyed state from journals
     match journal_manager.recover_state(|key, entry| {
@@ -185,12 +188,22 @@ async fn main() {
     println!("    #      #######   #######    #####     ######   #######      #         #");
     println!("  Classic Server v{}", env!("CARGO_PKG_VERSION"));
     println!("  Shmem: {}", cli.shmem_path);
-    println!("  WS:    {}://{}", if cli.tls_cert.is_some() { "wss" } else { "ws" }, cli.ws_bind);
+    println!(
+        "  WS:    {}://{}",
+        if cli.tls_cert.is_some() { "wss" } else { "ws" },
+        cli.ws_bind
+    );
     println!("  Mode:  NMCP (shmem + WebSocket) + Per-Key Journal");
     println!("  WAL:   {}", cli.wal_path);
-    println!("  Journal: {} (per-key, fsync, exactly-once)", cli.journal_dir);
+    println!(
+        "  Journal: {} (per-key, fsync, exactly-once)",
+        cli.journal_dir
+    );
     if !cli.api_keys.is_empty() {
-        println!("  Auth:    {} API key(s) enforced on the WS data plane", cli.api_keys.len());
+        println!(
+            "  Auth:    {} API key(s) enforced on the WS data plane",
+            cli.api_keys.len()
+        );
     }
     println!();
 
@@ -202,11 +215,10 @@ async fn main() {
 
     // ── Load TLS config (optional) ──────────────────────────────────────
     let tls_acceptor = match (cli.tls_cert.as_deref(), cli.tls_key.as_deref()) {
-        (Some(cert), Some(key)) => Some(load_tls_config(cert, key)
-            .unwrap_or_else(|e| {
-                tracing::error!("TLS configuration error: {}", e);
-                std::process::exit(1);
-            })),
+        (Some(cert), Some(key)) => Some(load_tls_config(cert, key).unwrap_or_else(|e| {
+            tracing::error!("TLS configuration error: {}", e);
+            std::process::exit(1);
+        })),
         (Some(_), None) | (None, Some(_)) => {
             tracing::warn!("TLS requires both --tls-cert and --tls-key; TLS disabled");
             None
@@ -214,11 +226,20 @@ async fn main() {
         _ => None,
     };
     if tls_acceptor.is_some() {
-        tracing::info!("TLS enabled (cert: {})", cli.tls_cert.as_deref().unwrap_or(""));
+        tracing::info!(
+            "TLS enabled (cert: {})",
+            cli.tls_cert.as_deref().unwrap_or("")
+        );
     }
 
     // ── Bootstrap NMCP transport and run ──────────────────────────────────
-    let nmcp = bootstrap_nmcp(router, cli.shmem_path, cli.ws_bind, tls_acceptor.clone(), cli.api_keys.clone());
+    let nmcp = bootstrap_nmcp(
+        router,
+        cli.shmem_path,
+        cli.ws_bind,
+        tls_acceptor.clone(),
+        cli.api_keys.clone(),
+    );
 
     // Spawn metrics updater (refreshes every 5s from engine visibility)
     {
@@ -243,18 +264,31 @@ async fn main() {
                 }
                 use std::sync::atomic::Ordering;
                 metrics.workflows_running.store(running, Ordering::Relaxed);
-                metrics.workflows_completed.store(completed, Ordering::Relaxed);
+                metrics
+                    .workflows_completed
+                    .store(completed, Ordering::Relaxed);
                 metrics.workflows_failed.store(failed, Ordering::Relaxed);
                 metrics.steps_total.store(completed * 10, Ordering::Relaxed);
-                let pg_ok = engine.db_adapter().map(|a| a.is_connected()).unwrap_or(false);
+                let pg_ok = engine
+                    .db_adapter()
+                    .map(|a| a.is_connected())
+                    .unwrap_or(false);
                 metrics.pg_connected.store(pg_ok as u64, Ordering::Relaxed);
                 // Step persist latency (latest sample as proxy for all quantiles)
                 let sp_lat = engine.step_persist_latency_us();
-                metrics.step_persist_latency_p50.store(sp_lat, Ordering::Relaxed);
-                metrics.step_persist_latency_p99.store(sp_lat, Ordering::Relaxed);
-                metrics.step_persist_latency_p999.store(sp_lat, Ordering::Relaxed);
+                metrics
+                    .step_persist_latency_p50
+                    .store(sp_lat, Ordering::Relaxed);
+                metrics
+                    .step_persist_latency_p99
+                    .store(sp_lat, Ordering::Relaxed);
+                metrics
+                    .step_persist_latency_p999
+                    .store(sp_lat, Ordering::Relaxed);
                 // Shmem contention counter
-                metrics.shmem_contentions_total.store(shmem.contentions_total(), Ordering::Relaxed);
+                metrics
+                    .shmem_contentions_total
+                    .store(shmem.contentions_total(), Ordering::Relaxed);
                 tokio::time::sleep(tokio::time::Duration::from_secs(5)).await;
             }
         });
@@ -275,7 +309,10 @@ async fn main() {
 
         // Build rate limiter
         let rate_limiter = if cli.rate_limit_refill > 0.0 {
-            Some(Arc::new(RateLimiter::new(cli.rate_limit_burst, cli.rate_limit_refill)))
+            Some(Arc::new(RateLimiter::new(
+                cli.rate_limit_burst,
+                cli.rate_limit_refill,
+            )))
         } else {
             None
         };
@@ -298,7 +335,14 @@ async fn main() {
         let health_addr = cli.health_bind.clone();
         let metrics = metrics.clone();
         tokio::spawn(async move {
-            if let Err(e) = run_http_health_with_config(health_addr, "velocity-classic", metrics, endpoint_config).await {
+            if let Err(e) = run_http_health_with_config(
+                health_addr,
+                "velocity-classic",
+                metrics,
+                endpoint_config,
+            )
+            .await
+            {
                 tracing::error!("Health endpoint error: {}", e);
             }
         });

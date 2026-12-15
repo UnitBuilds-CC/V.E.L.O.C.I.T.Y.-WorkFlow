@@ -156,7 +156,8 @@ impl MockTimeSource {
 
     pub fn pending_timer_count(&self) -> usize {
         self.timers
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .iter()
             .filter(|t| !t.cancelled.load(Ordering::SeqCst) && !t.fired.load(Ordering::SeqCst))
             .count()
@@ -183,12 +184,15 @@ impl TimeSource for MockTimeSource {
         let fired = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let cancelled = Arc::new(std::sync::atomic::AtomicBool::new(false));
 
-        self.timers.write().unwrap_or_else(|e| e.into_inner()).push(MockTimerEntry {
-            id,
-            fire_at: now + duration,
-            fired: fired.clone(),
-            cancelled: cancelled.clone(),
-        });
+        self.timers
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(MockTimerEntry {
+                id,
+                fire_at: now + duration,
+                fired: fired.clone(),
+                cancelled: cancelled.clone(),
+            });
 
         TimerHandle {
             id,
@@ -227,7 +231,10 @@ impl TimeSkippingTimeSource {
             .min();
 
         if let Some(fire_at) = next_fire {
-            let max_skip = *self.max_skip_duration.read().unwrap_or_else(|e| e.into_inner());
+            let max_skip = *self
+                .max_skip_duration
+                .read()
+                .unwrap_or_else(|e| e.into_inner());
             let now = self.inner.now();
             let skip_dur = fire_at
                 .duration_since(now)
@@ -243,7 +250,10 @@ impl TimeSkippingTimeSource {
     }
 
     pub fn set_max_skip_duration(&self, dur: Duration) {
-        *self.max_skip_duration.write().unwrap_or_else(|e| e.into_inner()) = dur;
+        *self
+            .max_skip_duration
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = dur;
     }
 }
 

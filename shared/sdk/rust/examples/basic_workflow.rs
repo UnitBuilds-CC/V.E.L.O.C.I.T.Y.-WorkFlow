@@ -29,8 +29,12 @@ fn main() {
     println!("2. Status: {status:?}");
 
     // 3. Complete steps
-    client.complete_step(key, 0, b"step0_done".to_vec()).unwrap();
-    client.complete_step(key, 1, b"step1_done".to_vec()).unwrap();
+    client
+        .complete_step(key, 0, b"step0_done".to_vec())
+        .unwrap();
+    client
+        .complete_step(key, 1, b"step1_done".to_vec())
+        .unwrap();
     println!("3. Steps 0 and 1 completed");
 
     // 4. Send a signal
@@ -39,10 +43,15 @@ fn main() {
 
     // 5. Describe the workflow
     let desc = client.describe_workflow(key).unwrap();
-    println!("5. Describe: step={}/{}, status={:?}", desc.current_step, desc.total_steps, desc.status);
+    println!(
+        "5. Describe: step={}/{}, status={:?}",
+        desc.current_step, desc.total_steps, desc.status
+    );
 
     // 6. Complete the final step and workflow
-    client.complete_step(key, 2, b"step2_done".to_vec()).unwrap();
+    client
+        .complete_step(key, 2, b"step2_done".to_vec())
+        .unwrap();
     println!("6. All steps completed");
 
     // 7. Verify final status

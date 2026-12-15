@@ -559,7 +559,10 @@ impl MetricsExporter {
 
     /// Total number of registered instruments.
     pub fn instrument_count(&self) -> usize {
-        self.instruments.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.instruments
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     /// Total number of Prometheus scrapes.
@@ -642,7 +645,10 @@ impl SpanTracker {
             attributes: Vec::new(),
             events: Vec::new(),
         };
-        self.spans.write().unwrap_or_else(|e| e.into_inner()).insert(id, record);
+        self.spans
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(id, record);
         self.total_spans.fetch_add(1, Ordering::Relaxed);
         self.active_spans.fetch_add(1, Ordering::Relaxed);
         id
@@ -650,7 +656,12 @@ impl SpanTracker {
 
     /// End a span, marking it complete.
     pub fn end_span(&self, span_id: SpanId) -> bool {
-        if let Some(span) = self.spans.write().unwrap_or_else(|e| e.into_inner()).get_mut(&span_id) {
+        if let Some(span) = self
+            .spans
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_mut(&span_id)
+        {
             span.end_tick = tick_now();
             if span.status == SpanStatus::Active {
                 span.status = SpanStatus::Ok;
@@ -664,7 +675,12 @@ impl SpanTracker {
 
     /// Mark a span as errored and end it.
     pub fn fail_span(&self, span_id: SpanId) -> bool {
-        if let Some(span) = self.spans.write().unwrap_or_else(|e| e.into_inner()).get_mut(&span_id) {
+        if let Some(span) = self
+            .spans
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_mut(&span_id)
+        {
             span.end_tick = tick_now();
             span.status = SpanStatus::Error;
             self.active_spans.fetch_sub(1, Ordering::Relaxed);
@@ -676,7 +692,12 @@ impl SpanTracker {
 
     /// Add a timestamped event to a span.
     pub fn add_span_event(&self, span_id: SpanId, event_name: &str) -> bool {
-        if let Some(span) = self.spans.write().unwrap_or_else(|e| e.into_inner()).get_mut(&span_id) {
+        if let Some(span) = self
+            .spans
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_mut(&span_id)
+        {
             span.events.push((event_name.to_string(), tick_now()));
             true
         } else {
@@ -686,7 +707,12 @@ impl SpanTracker {
 
     /// Set an attribute on a span.
     pub fn set_span_attribute(&self, span_id: SpanId, key: &str, value: &str) -> bool {
-        if let Some(span) = self.spans.write().unwrap_or_else(|e| e.into_inner()).get_mut(&span_id) {
+        if let Some(span) = self
+            .spans
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_mut(&span_id)
+        {
             // Update existing or insert new
             for attr in span.attributes.iter_mut() {
                 if attr.0 == key {

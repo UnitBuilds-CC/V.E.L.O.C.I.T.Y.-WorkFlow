@@ -76,8 +76,8 @@ impl RetryPolicy {
 
     /// Calculate backoff duration for a given attempt (0-based).
     pub fn calculate_backoff(&self, attempt: u32) -> Duration {
-        let interval = self.initial_interval_ms as f64
-            * self.backoff_coefficient.powi(attempt as i32);
+        let interval =
+            self.initial_interval_ms as f64 * self.backoff_coefficient.powi(attempt as i32);
         let interval = interval.min(self.max_interval_ms as f64);
 
         let interval = if self.jitter {
@@ -214,7 +214,10 @@ mod tests {
 
     #[test]
     fn test_invalid_max_attempts() {
-        let policy = RetryPolicy { max_attempts: 0, ..Default::default() };
+        let policy = RetryPolicy {
+            max_attempts: 0,
+            ..Default::default()
+        };
         assert!(policy.validate().is_err());
     }
 
@@ -250,7 +253,10 @@ mod tests {
 
     #[test]
     fn test_execute_with_retry_exhausted() {
-        let policy = RetryPolicy { max_attempts: 2, ..Default::default() };
+        let policy = RetryPolicy {
+            max_attempts: 2,
+            ..Default::default()
+        };
         let result: Result<(), &str> = execute_with_retry(&policy, || Err("always fails"));
         assert_eq!(result.unwrap_err(), "always fails");
     }

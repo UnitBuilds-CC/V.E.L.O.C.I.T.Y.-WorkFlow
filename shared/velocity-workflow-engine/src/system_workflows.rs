@@ -67,7 +67,10 @@ impl ParentClosePolicyExecutor {
 
     /// Register child workflows for a parent.
     pub fn register_children(&self, _parent_key: u64, children: Vec<ChildWorkflowRef>) {
-        self.pending_children.lock().unwrap_or_else(|e| e.into_inner()).extend(children);
+        self.pending_children
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .extend(children);
     }
 
     /// Execute parent close policy for all registered children of a parent.
@@ -96,7 +99,10 @@ impl ParentClosePolicyExecutor {
                 executed_at: Instant::now(),
             };
             results.push(action.clone());
-            self.executed_actions.lock().unwrap_or_else(|e| e.into_inner()).push(action);
+            self.executed_actions
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .push(action);
             self.total_executed.fetch_add(1, Ordering::Relaxed);
         }
 
@@ -110,7 +116,10 @@ impl ParentClosePolicyExecutor {
 
     /// Get all executed actions.
     pub fn executed_actions(&self) -> Vec<ExecutedAction> {
-        self.executed_actions.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.executed_actions
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     pub fn total_executed(&self) -> u64 {
@@ -120,7 +129,10 @@ impl ParentClosePolicyExecutor {
         self.total_failed.load(Ordering::Relaxed)
     }
     pub fn pending_count(&self) -> usize {
-        self.pending_children.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.pending_children
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 }
 
@@ -237,28 +249,48 @@ impl NamespaceDeletionWorkflow {
 
     /// Record workflows terminated during deletion.
     pub fn record_terminated(&self, namespace_id: u64, count: u64) {
-        if let Some(status) = self.operations.write().unwrap_or_else(|e| e.into_inner()).get_mut(&namespace_id) {
+        if let Some(status) = self
+            .operations
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_mut(&namespace_id)
+        {
             status.workflows_terminated += count;
         }
     }
 
     /// Record visibility records deleted.
     pub fn record_visibility_deleted(&self, namespace_id: u64, count: u64) {
-        if let Some(status) = self.operations.write().unwrap_or_else(|e| e.into_inner()).get_mut(&namespace_id) {
+        if let Some(status) = self
+            .operations
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_mut(&namespace_id)
+        {
             status.visibility_records_deleted += count;
         }
     }
 
     /// Record history records deleted.
     pub fn record_history_deleted(&self, namespace_id: u64, count: u64) {
-        if let Some(status) = self.operations.write().unwrap_or_else(|e| e.into_inner()).get_mut(&namespace_id) {
+        if let Some(status) = self
+            .operations
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_mut(&namespace_id)
+        {
             status.history_records_deleted += count;
         }
     }
 
     /// Mark deletion as failed.
     pub fn mark_failed(&self, namespace_id: u64, error: &str) {
-        if let Some(status) = self.operations.write().unwrap_or_else(|e| e.into_inner()).get_mut(&namespace_id) {
+        if let Some(status) = self
+            .operations
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_mut(&namespace_id)
+        {
             status.current_step = NamespaceDeletionStep::Failed;
             status.error = Some(error.to_string());
             status.completed_at = Some(Instant::now());
@@ -268,7 +300,11 @@ impl NamespaceDeletionWorkflow {
 
     /// Get deletion status.
     pub fn get_status(&self, namespace_id: u64) -> Option<NamespaceDeletionStatus> {
-        self.operations.read().unwrap_or_else(|e| e.into_inner()).get(&namespace_id).cloned()
+        self.operations
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&namespace_id)
+            .cloned()
     }
 
     pub fn total_started(&self) -> u64 {
@@ -402,9 +438,15 @@ impl WorkflowScanner {
         self.total_scans.fetch_add(1, Ordering::Relaxed);
         self.total_repaired
             .fetch_add(result.items_repaired, Ordering::Relaxed);
-        *self.last_scan_time.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+        *self
+            .last_scan_time
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
 
-        self.scans.write().unwrap_or_else(|e| e.into_inner()).push(result.clone());
+        self.scans
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(result.clone());
         result
     }
 
@@ -415,7 +457,10 @@ impl WorkflowScanner {
 
     /// Check if a scan is due.
     pub fn is_scan_due(&self) -> bool {
-        let last = self.last_scan_time.lock().unwrap_or_else(|e| e.into_inner());
+        let last = self
+            .last_scan_time
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         match *last {
             Some(t) => t.elapsed() > Duration::from_millis(self.scan_interval_ms),
             None => true,
@@ -583,7 +628,10 @@ impl BatchOperationProcessor {
             reset_type,
         };
 
-        self.operations.write().unwrap_or_else(|e| e.into_inner()).insert(op_id, op);
+        self.operations
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(op_id, op);
         self.total_started.fetch_add(1, Ordering::Relaxed);
         op_id
     }
@@ -627,7 +675,11 @@ impl BatchOperationProcessor {
 
     /// Get operation status.
     pub fn get_operation(&self, op_id: u64) -> Option<SystemBatchOperation> {
-        self.operations.read().unwrap_or_else(|e| e.into_inner()).get(&op_id).cloned()
+        self.operations
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&op_id)
+            .cloned()
     }
 
     pub fn total_started(&self) -> u64 {
@@ -687,17 +739,26 @@ impl HistoryArchivalWorkflow {
 
     /// Submit a workflow for archival.
     pub fn submit(&self, state: ArchivalWorkflowState) {
-        self.pending_archivals.lock().unwrap_or_else(|e| e.into_inner()).push(state);
+        self.pending_archivals
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(state);
     }
 
     /// Process pending archivals.
     pub fn process_pending(&self, batch_size: usize) -> usize {
-        let mut pending = self.pending_archivals.lock().unwrap_or_else(|e| e.into_inner());
+        let mut pending = self
+            .pending_archivals
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let count = batch_size.min(pending.len());
         let batch: Vec<ArchivalWorkflowState> = pending.drain(..count).collect();
         drop(pending);
 
-        let mut completed = self.completed_archivals.lock().unwrap_or_else(|e| e.into_inner());
+        let mut completed = self
+            .completed_archivals
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         for mut state in batch {
             state.status = ArchivalStatus::Completed;
             state.archived_up_to = state.next_event_id;
@@ -708,7 +769,10 @@ impl HistoryArchivalWorkflow {
     }
 
     pub fn pending_count(&self) -> usize {
-        self.pending_archivals.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.pending_archivals
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
     pub fn total_archived(&self) -> u64 {
         self.total_archived.load(Ordering::Relaxed)
@@ -763,14 +827,20 @@ impl QueueCleanupWorkflow {
             items_removed: up_to, // Simulated
             completed_at: Instant::now(),
         };
-        self.cleanup_history.lock().unwrap_or_else(|e| e.into_inner()).push(record.clone());
+        self.cleanup_history
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(record.clone());
         self.total_cleaned
             .fetch_add(record.items_removed, Ordering::Relaxed);
         record
     }
 
     pub fn cleanup_history(&self) -> Vec<QueueCleanupRecord> {
-        self.cleanup_history.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.cleanup_history
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     pub fn total_cleaned(&self) -> u64 {
@@ -826,17 +896,26 @@ impl ReplicationRepairWorkflow {
 
     /// Submit a repair task.
     pub fn submit_repair(&self, task: ReplicationRepairTask) {
-        self.pending_repairs.lock().unwrap_or_else(|e| e.into_inner()).push(task);
+        self.pending_repairs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(task);
     }
 
     /// Process pending repairs.
     pub fn process_repairs(&self, batch_size: usize) -> usize {
-        let mut pending = self.pending_repairs.lock().unwrap_or_else(|e| e.into_inner());
+        let mut pending = self
+            .pending_repairs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let count = batch_size.min(pending.len());
         let batch: Vec<ReplicationRepairTask> = pending.drain(..count).collect();
         drop(pending);
 
-        let mut completed = self.completed_repairs.lock().unwrap_or_else(|e| e.into_inner());
+        let mut completed = self
+            .completed_repairs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         for mut task in batch {
             task.status = RepairStatus::Repaired;
             completed.push(task);
@@ -846,7 +925,10 @@ impl ReplicationRepairWorkflow {
     }
 
     pub fn pending_count(&self) -> usize {
-        self.pending_repairs.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.pending_repairs
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
     pub fn total_repaired(&self) -> u64 {
         self.total_repaired.load(Ordering::Relaxed)

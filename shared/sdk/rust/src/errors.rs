@@ -32,7 +32,10 @@ pub enum ErrorKind {
 impl ErrorKind {
     /// Whether this error category is typically retryable.
     pub fn is_retryable(self) -> bool {
-        matches!(self, Self::ConnectionFailed | Self::Timeout | Self::RateLimitExceeded | Self::Internal)
+        matches!(
+            self,
+            Self::ConnectionFailed | Self::Timeout | Self::RateLimitExceeded | Self::Internal
+        )
     }
 }
 
@@ -103,27 +106,39 @@ impl std::error::Error for VelocityError {}
 
 /// Shorthand: workflow not found.
 pub fn workflow_not_found(workflow_key: u64) -> VelocityError {
-    VelocityError::new(ErrorKind::WorkflowNotFound, format!("Workflow not found: {workflow_key}"))
-        .with_detail("workflow_key", workflow_key.to_string())
+    VelocityError::new(
+        ErrorKind::WorkflowNotFound,
+        format!("Workflow not found: {workflow_key}"),
+    )
+    .with_detail("workflow_key", workflow_key.to_string())
 }
 
 /// Shorthand: workflow already completed.
 pub fn workflow_already_completed(workflow_key: u64) -> VelocityError {
-    VelocityError::new(ErrorKind::WorkflowAlreadyCompleted, format!("Workflow already completed: {workflow_key}"))
-        .with_detail("workflow_key", workflow_key.to_string())
+    VelocityError::new(
+        ErrorKind::WorkflowAlreadyCompleted,
+        format!("Workflow already completed: {workflow_key}"),
+    )
+    .with_detail("workflow_key", workflow_key.to_string())
 }
 
 /// Shorthand: connection failure.
 pub fn connection_failed(target: &str) -> VelocityError {
-    VelocityError::new(ErrorKind::ConnectionFailed, format!("Failed to connect to {target}"))
-        .with_detail("target", target.to_string())
+    VelocityError::new(
+        ErrorKind::ConnectionFailed,
+        format!("Failed to connect to {target}"),
+    )
+    .with_detail("target", target.to_string())
 }
 
 /// Shorthand: operation timeout.
 pub fn timeout(operation: &str, timeout_ms: u64) -> VelocityError {
-    VelocityError::new(ErrorKind::Timeout, format!("Operation '{operation}' timed out after {timeout_ms}ms"))
-        .with_detail("operation", operation.to_string())
-        .with_detail("timeout_ms", timeout_ms.to_string())
+    VelocityError::new(
+        ErrorKind::Timeout,
+        format!("Operation '{operation}' timed out after {timeout_ms}ms"),
+    )
+    .with_detail("operation", operation.to_string())
+    .with_detail("timeout_ms", timeout_ms.to_string())
 }
 
 /// Shorthand: rate limit exceeded.
@@ -134,7 +149,10 @@ pub fn rate_limit_exceeded(retry_after_ms: u64) -> VelocityError {
 
 /// Shorthand: authentication failure.
 pub fn authentication_failed(reason: &str) -> VelocityError {
-    VelocityError::new(ErrorKind::AuthenticationFailed, format!("Authentication failed: {reason}"))
+    VelocityError::new(
+        ErrorKind::AuthenticationFailed,
+        format!("Authentication failed: {reason}"),
+    )
 }
 
 /// Shorthand: internal error.

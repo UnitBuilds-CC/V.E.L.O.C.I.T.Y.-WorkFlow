@@ -522,12 +522,15 @@ impl HistoryApiServiceImpl {
                 + Sync,
         >,
     ) {
-        self.queries.write().unwrap_or_else(|e| e.into_inner()).insert(
-            query_type.to_string(),
-            QueryHandler {
-                handler_fn: handler,
-            },
-        );
+        self.queries
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(
+                query_type.to_string(),
+                QueryHandler {
+                    handler_fn: handler,
+                },
+            );
     }
 
     pub fn stats(&self) -> &HistoryApiStats {
@@ -592,7 +595,10 @@ impl HistoryApiHandler for HistoryApiServiceImpl {
         _ctx: &HistoryApiContext,
         req: &RecordActivityTaskHeartbeatRequest,
     ) -> Result<RecordActivityTaskHeartbeatResponse, HistoryApiError> {
-        let mut activities = self.activity_tokens.write().unwrap_or_else(|e| e.into_inner());
+        let mut activities = self
+            .activity_tokens
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         let activity = activities
             .get_mut(&req.task_token)
             .ok_or(HistoryApiError::ActivityNotFound)?;
@@ -609,7 +615,10 @@ impl HistoryApiHandler for HistoryApiServiceImpl {
         _ctx: &HistoryApiContext,
         req: &PollActivityTaskQueueRequest,
     ) -> Result<PollActivityTaskQueueResponse, HistoryApiError> {
-        let activities = self.activity_tokens.read().unwrap_or_else(|e| e.into_inner());
+        let activities = self
+            .activity_tokens
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         let activity = activities
             .values()
             .find(|a| a.namespace == req.namespace)
@@ -643,7 +652,10 @@ impl HistoryApiHandler for HistoryApiServiceImpl {
             .activity_completions
             .fetch_add(1, Ordering::Relaxed);
 
-        let mut activities = self.activity_tokens.write().unwrap_or_else(|e| e.into_inner());
+        let mut activities = self
+            .activity_tokens
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         activities
             .remove(&req.task_token)
             .ok_or(HistoryApiError::ActivityNotFound)?;
@@ -658,7 +670,10 @@ impl HistoryApiHandler for HistoryApiServiceImpl {
     ) -> Result<(), HistoryApiError> {
         self.stats.activity_failures.fetch_add(1, Ordering::Relaxed);
 
-        let mut activities = self.activity_tokens.write().unwrap_or_else(|e| e.into_inner());
+        let mut activities = self
+            .activity_tokens
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         activities
             .remove(&req.task_token)
             .ok_or(HistoryApiError::ActivityNotFound)?;
@@ -671,7 +686,10 @@ impl HistoryApiHandler for HistoryApiServiceImpl {
         _ctx: &HistoryApiContext,
         req: &RespondActivityTaskCanceledRequest,
     ) -> Result<(), HistoryApiError> {
-        let mut activities = self.activity_tokens.write().unwrap_or_else(|e| e.into_inner());
+        let mut activities = self
+            .activity_tokens
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         activities
             .remove(&req.task_token)
             .ok_or(HistoryApiError::ActivityNotFound)?;

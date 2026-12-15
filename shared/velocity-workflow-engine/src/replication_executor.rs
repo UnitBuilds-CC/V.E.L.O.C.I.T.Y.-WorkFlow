@@ -210,7 +210,10 @@ impl ReplicationTaskGenerator {
             serialized_data: None,
             priority: ReplicationPriority::Normal,
         };
-        self.tasks.write().unwrap_or_else(|e| e.into_inner()).push_back(task.clone());
+        self.tasks
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push_back(task.clone());
         self.stats.tasks_generated.fetch_add(1, Ordering::Relaxed);
         task
     }
@@ -265,7 +268,10 @@ impl ReplicationTaskExecutor {
             ReplicationTaskKind::SyncWorkflowState => {
                 self.stats.tasks_succeeded.fetch_add(1, Ordering::Relaxed);
                 task.state = ReplicationTaskState::Acked;
-                self.processed.write().unwrap_or_else(|e| e.into_inner()).push(task.clone());
+                self.processed
+                    .write()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .push(task.clone());
                 Ok(ReplicationExecResult::Synced)
             }
             ReplicationTaskKind::HistoryReplication => {
@@ -277,31 +283,46 @@ impl ReplicationTaskExecutor {
                         return Ok(ReplicationExecResult::Retry);
                     }
                     task.state = ReplicationTaskState::Dlq;
-                    self.dlq.write().unwrap_or_else(|e| e.into_inner()).push_back(task.clone());
+                    self.dlq
+                        .write()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .push_back(task.clone());
                     self.stats.tasks_dlq.fetch_add(1, Ordering::Relaxed);
                     return Ok(ReplicationExecResult::DeadLettered);
                 }
                 self.stats.tasks_succeeded.fetch_add(1, Ordering::Relaxed);
                 task.state = ReplicationTaskState::Acked;
-                self.processed.write().unwrap_or_else(|e| e.into_inner()).push(task.clone());
+                self.processed
+                    .write()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .push(task.clone());
                 Ok(ReplicationExecResult::Synced)
             }
             ReplicationTaskKind::SyncActivity => {
                 self.stats.tasks_succeeded.fetch_add(1, Ordering::Relaxed);
                 task.state = ReplicationTaskState::Acked;
-                self.processed.write().unwrap_or_else(|e| e.into_inner()).push(task.clone());
+                self.processed
+                    .write()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .push(task.clone());
                 Ok(ReplicationExecResult::Synced)
             }
             ReplicationTaskKind::SyncHsm => {
                 self.stats.tasks_succeeded.fetch_add(1, Ordering::Relaxed);
                 task.state = ReplicationTaskState::Acked;
-                self.processed.write().unwrap_or_else(|e| e.into_inner()).push(task.clone());
+                self.processed
+                    .write()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .push(task.clone());
                 Ok(ReplicationExecResult::Synced)
             }
             ReplicationTaskKind::BackfillHistory => {
                 self.stats.tasks_succeeded.fetch_add(1, Ordering::Relaxed);
                 task.state = ReplicationTaskState::Acked;
-                self.processed.write().unwrap_or_else(|e| e.into_inner()).push(task.clone());
+                self.processed
+                    .write()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .push(task.clone());
                 Ok(ReplicationExecResult::Synced)
             }
             ReplicationTaskKind::SyncVersionedTransition => {
@@ -310,7 +331,10 @@ impl ReplicationTaskExecutor {
                     .fetch_add(1, Ordering::Relaxed);
                 self.stats.tasks_succeeded.fetch_add(1, Ordering::Relaxed);
                 task.state = ReplicationTaskState::Acked;
-                self.processed.write().unwrap_or_else(|e| e.into_inner()).push(task.clone());
+                self.processed
+                    .write()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .push(task.clone());
                 Ok(ReplicationExecResult::Synced)
             }
         }
@@ -320,7 +344,10 @@ impl ReplicationTaskExecutor {
         self.dlq.read().unwrap_or_else(|e| e.into_inner()).len()
     }
     pub fn processed_count(&self) -> usize {
-        self.processed.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.processed
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
     pub fn stats(&self) -> &ReplicationExecutorStats {
         &self.stats

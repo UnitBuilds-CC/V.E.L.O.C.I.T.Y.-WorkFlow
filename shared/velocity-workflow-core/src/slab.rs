@@ -43,7 +43,12 @@ impl SlabHeader {
     }
 
     /// Create a slab header chained to a previous step's Merkle root.
-    pub fn new_chained(workflow_id: u64, run_id: u64, total_steps: u32, prev_root: [u8; 32]) -> Self {
+    pub fn new_chained(
+        workflow_id: u64,
+        run_id: u64,
+        total_steps: u32,
+        prev_root: [u8; 32],
+    ) -> Self {
         let mut header = Self {
             magic: MAGIC_VLCT,
             schema_version: CURRENT_SCHEMA_VERSION,
@@ -158,7 +163,7 @@ mod tests {
 
         // All roots in the chain should be unique
         for i in 0..roots.len() {
-            for j in (i+1)..roots.len() {
+            for j in (i + 1)..roots.len() {
                 assert_ne!(roots[i], roots[j], "Duplicate roots at {} and {}", i, j);
             }
         }

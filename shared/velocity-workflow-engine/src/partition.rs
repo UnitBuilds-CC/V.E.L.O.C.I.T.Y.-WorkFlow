@@ -311,12 +311,20 @@ impl PartitionManager {
 
     /// List all partition IDs.
     pub fn partition_ids(&self) -> Vec<u32> {
-        self.partitions.read().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect()
+        self.partitions
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .cloned()
+            .collect()
     }
 
     /// Get the number of partitions.
     pub fn partition_count(&self) -> usize {
-        self.partitions.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.partitions
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     /// Evaluate auto-scaling for all partitions of a task queue.

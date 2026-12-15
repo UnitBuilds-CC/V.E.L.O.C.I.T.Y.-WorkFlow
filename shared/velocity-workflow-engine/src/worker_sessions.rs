@@ -136,7 +136,11 @@ impl SessionManager {
 
     /// Get a session by ID.
     pub fn get_session(&self, session_id: &str) -> Option<WorkerSession> {
-        self.sessions.lock().unwrap_or_else(|e| e.into_inner()).get(session_id).cloned()
+        self.sessions
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(session_id)
+            .cloned()
     }
 
     /// List sessions, optionally filtered by task queue.
@@ -187,7 +191,10 @@ impl SessionManager {
 
     /// Count total sessions.
     pub fn session_count(&self) -> usize {
-        self.sessions.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.sessions
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     /// Count active (Open) sessions.

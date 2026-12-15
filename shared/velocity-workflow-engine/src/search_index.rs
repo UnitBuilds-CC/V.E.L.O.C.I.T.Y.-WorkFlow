@@ -114,7 +114,8 @@ impl SearchAttributeIndex {
         let mut stats = self.stats.write().unwrap_or_else(|e| e.into_inner());
         stats.total_entries += 1;
         stats.unique_keys = self.index.read().unwrap_or_else(|e| e.into_inner()).len() as u64;
-        stats.indexed_workflows = self.reverse.read().unwrap_or_else(|e| e.into_inner()).len() as u64;
+        stats.indexed_workflows =
+            self.reverse.read().unwrap_or_else(|e| e.into_inner()).len() as u64;
     }
 
     /// Remove all search attributes for a workflow.
@@ -143,7 +144,8 @@ impl SearchAttributeIndex {
         let mut stats = self.stats.write().unwrap_or_else(|e| e.into_inner());
         stats.total_entries = stats.total_entries.saturating_sub(removed);
         stats.unique_keys = index.len() as u64;
-        stats.indexed_workflows = self.reverse.read().unwrap_or_else(|e| e.into_inner()).len() as u64;
+        stats.indexed_workflows =
+            self.reverse.read().unwrap_or_else(|e| e.into_inner()).len() as u64;
     }
 
     /// Remove a specific attribute from a workflow.
@@ -191,7 +193,10 @@ impl SearchAttributeIndex {
         };
 
         let index = self.index.read().unwrap_or_else(|e| e.into_inner());
-        self.stats.write().unwrap_or_else(|e| e.into_inner()).exact_queries += 1;
+        self.stats
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .exact_queries += 1;
         index
             .get(&key)
             .map(|s| s.iter().copied().collect())
@@ -210,7 +215,10 @@ impl SearchAttributeIndex {
         };
 
         let index = self.index.read().unwrap_or_else(|e| e.into_inner());
-        self.stats.write().unwrap_or_else(|e| e.into_inner()).range_queries += 1;
+        self.stats
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .range_queries += 1;
         index
             .range(low_key..=high_key)
             .flat_map(|(_, set)| set.iter().copied())
@@ -229,7 +237,10 @@ impl SearchAttributeIndex {
         };
 
         let index = self.index.read().unwrap_or_else(|e| e.into_inner());
-        self.stats.write().unwrap_or_else(|e| e.into_inner()).range_queries += 1;
+        self.stats
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .range_queries += 1;
         index
             .range(low_key..=high_key)
             .flat_map(|(_, set)| set.iter().copied())
@@ -250,7 +261,10 @@ impl SearchAttributeIndex {
         };
 
         let index = self.index.read().unwrap_or_else(|e| e.into_inner());
-        self.stats.write().unwrap_or_else(|e| e.into_inner()).range_queries += 1;
+        self.stats
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .range_queries += 1;
         index
             .range(low_key..high_key)
             .filter(|(key, _)| {
@@ -274,7 +288,10 @@ impl SearchAttributeIndex {
         };
 
         let index = self.index.read().unwrap_or_else(|e| e.into_inner());
-        self.stats.write().unwrap_or_else(|e| e.into_inner()).range_queries += 1;
+        self.stats
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .range_queries += 1;
         index
             .range(low_key..=high_key)
             .flat_map(|(_, set)| set.iter().copied())
@@ -293,7 +310,10 @@ impl SearchAttributeIndex {
         };
 
         let index = self.index.read().unwrap_or_else(|e| e.into_inner());
-        self.stats.write().unwrap_or_else(|e| e.into_inner()).range_queries += 1;
+        self.stats
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .range_queries += 1;
         index
             .range(low_key..=high_key)
             .flat_map(|(_, set)| set.iter().copied())
@@ -515,7 +535,10 @@ impl SearchAttributeSchema {
                 name
             )));
         }
-        self.fields.write().unwrap_or_else(|e| e.into_inner()).remove(name);
+        self.fields
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(name);
         Ok(())
     }
 
@@ -532,7 +555,13 @@ impl SearchAttributeSchema {
     /// List all field names (system + custom).
     pub fn all_field_names(&self) -> Vec<String> {
         let mut names: Vec<String> = self.system_fields.keys().cloned().collect();
-        names.extend(self.fields.read().unwrap_or_else(|e| e.into_inner()).keys().cloned());
+        names.extend(
+            self.fields
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .keys()
+                .cloned(),
+        );
         names.sort();
         names.dedup();
         names
@@ -540,7 +569,13 @@ impl SearchAttributeSchema {
 
     /// List only custom (non-system) fields.
     pub fn custom_field_names(&self) -> Vec<String> {
-        let mut names: Vec<String> = self.fields.read().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect();
+        let mut names: Vec<String> = self
+            .fields
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .cloned()
+            .collect();
         names.sort();
         names
     }
@@ -717,7 +752,8 @@ impl Tokenizer {
     }
 
     fn read_string(&mut self) -> String {
-        let quote = match self.next_char() { // consume opening quote
+        let quote = match self.next_char() {
+            // consume opening quote
             Some(c) => c,
             None => return String::new(),
         };
@@ -1079,7 +1115,12 @@ impl SearchAttributeIndex {
 
     /// Get all workflow keys that have at least one indexed attribute.
     pub fn all_indexed_workflow_keys(&self) -> HashSet<u64> {
-        self.reverse.read().unwrap_or_else(|e| e.into_inner()).keys().copied().collect()
+        self.reverse
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .copied()
+            .collect()
     }
 }
 
@@ -1145,7 +1186,10 @@ impl BulkIndexer {
         let should_flush = {
             let mut buf = self.buffer.write().unwrap_or_else(|e| e.into_inner());
             buf.push(op);
-            self.stats.write().unwrap_or_else(|e| e.into_inner()).operations_buffered += 1;
+            self.stats
+                .write()
+                .unwrap_or_else(|e| e.into_inner())
+                .operations_buffered += 1;
             buf.len() >= self.max_buffer_size
         };
         if should_flush {
@@ -1304,7 +1348,11 @@ impl IndexLifecycleManager {
 
     /// Resolve an alias to its target index name.
     pub fn resolve_alias(&self, alias: &str) -> Option<String> {
-        self.aliases.read().unwrap_or_else(|e| e.into_inner()).get(alias).cloned()
+        self.aliases
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(alias)
+            .cloned()
     }
 
     /// Rollover: create a new index version and update the alias to point to it.
@@ -1316,10 +1364,20 @@ impl IndexLifecycleManager {
         schema_version: u32,
     ) -> Result<String, SchemaError> {
         // Find the current index for this alias
-        let current = self.aliases.read().unwrap_or_else(|e| e.into_inner()).get(alias).cloned();
+        let current = self
+            .aliases
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(alias)
+            .cloned();
         if let Some(current_name) = current {
             // Mark old index as read-only
-            if let Some(meta) = self.indices.write().unwrap_or_else(|e| e.into_inner()).get_mut(&current_name) {
+            if let Some(meta) = self
+                .indices
+                .write()
+                .unwrap_or_else(|e| e.into_inner())
+                .get_mut(&current_name)
+            {
                 meta.state = IndexState::ReadOnly;
             }
         }
@@ -1344,7 +1402,11 @@ impl IndexLifecycleManager {
 
     /// Get metadata for a specific index.
     pub fn get_index(&self, name: &str) -> Option<IndexMetadata> {
-        self.indices.read().unwrap_or_else(|e| e.into_inner()).get(name).cloned()
+        self.indices
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(name)
+            .cloned()
     }
 
     /// Get the total number of active indices.

@@ -307,12 +307,19 @@ impl ActivityWorker {
 
     /// Enqueue an activity task for processing.
     pub fn enqueue_task(&self, task: ActivityTask) {
-        self.task_queue.write().unwrap_or_else(|e| e.into_inner()).push_back(task);
+        self.task_queue
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push_back(task);
     }
 
     /// Poll for the next available task.
     pub fn poll_task(&self) -> Option<ActivityTask> {
-        let task = self.task_queue.write().unwrap_or_else(|e| e.into_inner()).pop_front();
+        let task = self
+            .task_queue
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .pop_front();
         if task.is_some() {
             self.stats.tasks_polled.fetch_add(1, Ordering::Relaxed);
         }
@@ -388,7 +395,10 @@ impl ActivityWorker {
             .unwrap_or_else(|e| e.into_inner())
             .remove(&task.task_token);
         self.stats.active_activities.fetch_sub(1, Ordering::Relaxed);
-        self.results.write().unwrap_or_else(|e| e.into_inner()).push(result.clone());
+        self.results
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(result.clone());
         result
     }
 
@@ -399,7 +409,12 @@ impl ActivityWorker {
         details: Vec<u8>,
     ) -> Result<bool, ActivityError> {
         // Check if cancelled
-        if let Some(token) = self.cancellation_tokens.read().unwrap_or_else(|e| e.into_inner()).get(task_token) {
+        if let Some(token) = self
+            .cancellation_tokens
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(task_token)
+        {
             if token.load(Ordering::Relaxed) {
                 return Ok(true); // cancel_requested = true
             }
@@ -415,7 +430,12 @@ impl ActivityWorker {
 
     /// Request cancellation of an activity.
     pub fn request_cancel(&self, task_token: &str) -> bool {
-        if let Some(token) = self.cancellation_tokens.read().unwrap_or_else(|e| e.into_inner()).get(task_token) {
+        if let Some(token) = self
+            .cancellation_tokens
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(task_token)
+        {
             token.store(true, Ordering::Relaxed);
             true
         } else {
@@ -448,19 +468,35 @@ impl ActivityWorker {
             tasks_timed_out: self.stats.tasks_timed_out.load(Ordering::Relaxed),
             heartbeats_sent: self.stats.heartbeats_sent.load(Ordering::Relaxed),
             active_activities: self.stats.active_activities.load(Ordering::Relaxed),
-            registered_activities: self.activities.read().unwrap_or_else(|e| e.into_inner()).len(),
-            pending_tasks: self.task_queue.read().unwrap_or_else(|e| e.into_inner()).len(),
+            registered_activities: self
+                .activities
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .len(),
+            pending_tasks: self
+                .task_queue
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .len(),
         }
     }
 
     /// Get registered activity types.
     pub fn registered_activities(&self) -> Vec<String> {
-        self.activities.read().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect()
+        self.activities
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .cloned()
+            .collect()
     }
 
     /// Get all results.
     pub fn get_results(&self) -> Vec<ActivityTaskResult> {
-        self.results.read().unwrap_or_else(|e| e.into_inner()).clone()
+        self.results
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     /// Get the worker config.
@@ -508,25 +544,40 @@ impl WorkerPool {
             worker.config().namespace,
             worker.config().task_queue
         );
-        self.workers.write().unwrap_or_else(|e| e.into_inner()).insert(key, worker);
+        self.workers
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(key, worker);
     }
 
     /// Remove a worker from the pool.
     pub fn remove_worker(&self, namespace: &str, task_queue: &str) -> Option<Arc<ActivityWorker>> {
         let key = format!("{}/{}", namespace, task_queue);
-        self.workers.write().unwrap_or_else(|e| e.into_inner()).remove(&key)
+        self.workers
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&key)
     }
 
     /// Get a worker by namespace and task queue.
     pub fn get_worker(&self, namespace: &str, task_queue: &str) -> Option<Arc<ActivityWorker>> {
         let key = format!("{}/{}", namespace, task_queue);
-        self.workers.read().unwrap_or_else(|e| e.into_inner()).get(&key).cloned()
+        self.workers
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&key)
+            .cloned()
     }
 
     /// Start all workers.
     pub fn start_all(&self) {
         self.running.store(true, Ordering::Relaxed);
-        for worker in self.workers.read().unwrap_or_else(|e| e.into_inner()).values() {
+        for worker in self
+            .workers
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .values()
+        {
             worker.start();
         }
     }
@@ -534,7 +585,12 @@ impl WorkerPool {
     /// Stop all workers.
     pub fn stop_all(&self) {
         self.running.store(false, Ordering::Relaxed);
-        for worker in self.workers.read().unwrap_or_else(|e| e.into_inner()).values() {
+        for worker in self
+            .workers
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .values()
+        {
             worker.stop();
         }
     }
@@ -560,7 +616,12 @@ impl WorkerPool {
 
     /// List all worker keys.
     pub fn list_workers(&self) -> Vec<String> {
-        self.workers.read().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect()
+        self.workers
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .cloned()
+            .collect()
     }
 
     /// Check if the pool is running.

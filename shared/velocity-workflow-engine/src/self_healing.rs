@@ -321,7 +321,10 @@ impl AutoRecovery {
             completed_at: None,
             result: None,
         };
-        self.pending_plans.write().unwrap_or_else(|e| e.into_inner()).push_back(plan);
+        self.pending_plans
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push_back(plan);
         self.stats.plans_created.fetch_add(1, Ordering::Relaxed);
         plan_id
     }
@@ -330,7 +333,10 @@ impl AutoRecovery {
         if !self.enabled.load(Ordering::Relaxed) {
             return None;
         }
-        let mut pending = self.pending_plans.write().unwrap_or_else(|e| e.into_inner());
+        let mut pending = self
+            .pending_plans
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         let mut plan = pending.pop_front()?;
         // Check cooldown
         let key = format!("{:?}", plan.trigger.anomaly_type);
@@ -365,15 +371,24 @@ impl AutoRecovery {
         self.stats
             .actions_executed
             .fetch_add(action_count as u64, Ordering::Relaxed);
-        self.executed_plans.write().unwrap_or_else(|e| e.into_inner()).push(plan.clone());
+        self.executed_plans
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(plan.clone());
         Some(plan)
     }
 
     pub fn pending_count(&self) -> usize {
-        self.pending_plans.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.pending_plans
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
     pub fn executed_count(&self) -> usize {
-        self.executed_plans.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.executed_plans
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
     pub fn enable(&self) {
         self.enabled.store(true, Ordering::Relaxed);
@@ -460,7 +475,10 @@ impl DeadlockDetector {
     }
 
     pub fn record_release(&self, waiter: &str) {
-        self.wait_graph.write().unwrap_or_else(|e| e.into_inner()).remove(waiter);
+        self.wait_graph
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(waiter);
     }
 
     pub fn detect_cycle(&self) -> Option<Vec<String>> {
@@ -477,7 +495,10 @@ impl DeadlockDetector {
                         self.stats
                             .deadlocks_detected
                             .fetch_add(1, Ordering::Relaxed);
-                        self.detected_deadlocks.write().unwrap_or_else(|e| e.into_inner()).push(cycle.clone());
+                        self.detected_deadlocks
+                            .write()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .push(cycle.clone());
                         return Some(cycle);
                     }
                     break;
@@ -497,14 +518,20 @@ impl DeadlockDetector {
             Some(v) => v,
             None => return,
         };
-        self.wait_graph.write().unwrap_or_else(|e| e.into_inner()).remove(victim);
+        self.wait_graph
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(victim);
         self.stats
             .deadlocks_resolved
             .fetch_add(1, Ordering::Relaxed);
     }
 
     pub fn active_waits(&self) -> usize {
-        self.wait_graph.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.wait_graph
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 }
 
@@ -583,7 +610,10 @@ impl MemoryMonitor {
             timestamp: now_millis(),
             reason: "memory_pressure".into(),
         };
-        self.eviction_log.write().unwrap_or_else(|e| e.into_inner()).push_back(event);
+        self.eviction_log
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push_back(event);
         self.current_usage_bytes.fetch_sub(bytes, Ordering::Relaxed);
         self.stats.evictions.fetch_add(1, Ordering::Relaxed);
         self.stats.bytes_freed.fetch_add(bytes, Ordering::Relaxed);
@@ -639,7 +669,10 @@ impl ShardRebalancer {
     }
 
     pub fn update_shard_load(&self, shard_id: u32, load: f64) {
-        self.shard_loads.write().unwrap_or_else(|e| e.into_inner()).insert(shard_id, load);
+        self.shard_loads
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(shard_id, load);
     }
 
     pub fn compute_imbalance_score(&self) -> f64 {
@@ -1027,14 +1060,38 @@ mod tests {
     #[test]
     fn test_shard_rebalancer_imbalance() {
         let rb = ShardRebalancer::new();
-        rb.shard_to_host.write().unwrap_or_else(|e| e.into_inner()).insert(0, "h1".into());
-        rb.shard_to_host.write().unwrap_or_else(|e| e.into_inner()).insert(1, "h1".into());
-        rb.shard_to_host.write().unwrap_or_else(|e| e.into_inner()).insert(2, "h1".into());
-        rb.shard_to_host.write().unwrap_or_else(|e| e.into_inner()).insert(3, "h2".into());
-        rb.shard_loads.write().unwrap_or_else(|e| e.into_inner()).insert(0, 10.0);
-        rb.shard_loads.write().unwrap_or_else(|e| e.into_inner()).insert(1, 10.0);
-        rb.shard_loads.write().unwrap_or_else(|e| e.into_inner()).insert(2, 10.0);
-        rb.shard_loads.write().unwrap_or_else(|e| e.into_inner()).insert(3, 1.0);
+        rb.shard_to_host
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(0, "h1".into());
+        rb.shard_to_host
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(1, "h1".into());
+        rb.shard_to_host
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(2, "h1".into());
+        rb.shard_to_host
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(3, "h2".into());
+        rb.shard_loads
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(0, 10.0);
+        rb.shard_loads
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(1, 10.0);
+        rb.shard_loads
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(2, 10.0);
+        rb.shard_loads
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(3, 1.0);
         let score = rb.compute_imbalance_score();
         assert!(score > 0.3);
     }
@@ -1042,10 +1099,22 @@ mod tests {
     #[test]
     fn test_shard_rebalancer_balanced() {
         let rb = ShardRebalancer::new();
-        rb.shard_to_host.write().unwrap_or_else(|e| e.into_inner()).insert(0, "h1".into());
-        rb.shard_to_host.write().unwrap_or_else(|e| e.into_inner()).insert(1, "h2".into());
-        rb.shard_loads.write().unwrap_or_else(|e| e.into_inner()).insert(0, 5.0);
-        rb.shard_loads.write().unwrap_or_else(|e| e.into_inner()).insert(1, 5.0);
+        rb.shard_to_host
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(0, "h1".into());
+        rb.shard_to_host
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(1, "h2".into());
+        rb.shard_loads
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(0, 5.0);
+        rb.shard_loads
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(1, 5.0);
         let score = rb.compute_imbalance_score();
         assert!(score < 0.1);
     }

@@ -720,7 +720,11 @@ impl DeepVisibilityStore {
 
     pub fn get_record(&self, namespace_id: &str, run_id: &str) -> Option<VisibilityRecord> {
         let key = format!("{}:{}", namespace_id, run_id);
-        self.records.read().unwrap_or_else(|e| e.into_inner()).get(&key).cloned()
+        self.records
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&key)
+            .cloned()
     }
 
     pub fn stats(&self) -> &VisibilityStats {

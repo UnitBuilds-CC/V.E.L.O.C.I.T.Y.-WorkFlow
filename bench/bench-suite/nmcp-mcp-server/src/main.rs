@@ -4,11 +4,11 @@
 //! and calls MCP tools via stdio JSON-RPC. This provides true end-to-end
 //! NMCP binary protocol for MCP tool calls with durable execution.
 
-use std::sync::{Arc, Mutex};
-use std::process::{Command, Child, Stdio};
-use std::io::{Write, BufRead, BufReader};
-use velocity_nmcp_protocol::{NmcpShmemServer, NmcpDispatch, NmcpFrame};
 use serde::{Deserialize, Serialize};
+use std::io::{BufRead, BufReader, Write};
+use std::process::{Child, Command, Stdio};
+use std::sync::{Arc, Mutex};
+use velocity_nmcp_protocol::{NmcpDispatch, NmcpFrame, NmcpShmemServer};
 
 // Custom frame type for MCP tool calls
 const CALL_MCP_TOOL: u32 = 100;
@@ -43,12 +43,17 @@ impl McpServer {
         Ok(Self { process })
     }
 
-    fn call_tool(&mut self, tool_name: &str, arguments: &serde_json::Value) -> Result<serde_json::Value, String> {
+    fn call_tool(
+        &mut self,
+        tool_name: &str,
+        arguments: &serde_json::Value,
+    ) -> Result<serde_json::Value, String> {
         let stdin = self.process.stdin.as_mut().ok_or("No stdin")?;
         let stdout = self.process.stdout.as_mut().ok_or("No stdout")?;
 
         // Send initialize if first call
-        static INITIALIZED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        static INITIALIZED: std::sync::atomic::AtomicBool =
+            std::sync::atomic::AtomicBool::new(false);
         if !INITIALIZED.load(std::sync::atomic::Ordering::SeqCst) {
             let init_request = serde_json::json!({
                 "jsonrpc": "2.0",
@@ -61,19 +66,22 @@ impl McpServer {
                 "id": 1
             });
             writeln!(stdin, "{}", init_request).map_err(|e| format!("Write error: {}", e))?;
-            
+
             let mut reader = BufReader::new(&mut *stdout);
             let mut response = String::new();
-            reader.read_line(&mut response).map_err(|e| format!("Read error: {}", e))?;
-            
+            reader
+                .read_line(&mut response)
+                .map_err(|e| format!("Read error: {}", e))?;
+
             // Send initialized notification
             let initialized_notification = serde_json::json!({
                 "jsonrpc": "2.0",
                 "method": "notifications/initialized",
                 "params": {}
             });
-            writeln!(stdin, "{}", initialized_notification).map_err(|e| format!("Write error: {}", e))?;
-            
+            writeln!(stdin, "{}", initialized_notification)
+                .map_err(|e| format!("Write error: {}", e))?;
+
             INITIALIZED.store(true, std::sync::atomic::Ordering::SeqCst);
         }
 
@@ -89,14 +97,16 @@ impl McpServer {
         });
 
         writeln!(stdin, "{}", request).map_err(|e| format!("Write error: {}", e))?;
-        
+
         let mut reader = BufReader::new(stdout);
         let mut response = String::new();
-        reader.read_line(&mut response).map_err(|e| format!("Read error: {}", e))?;
-        
-        let response_json: serde_json::Value = serde_json::from_str(&response)
-            .map_err(|e| format!("Parse error: {}", e))?;
-        
+        reader
+            .read_line(&mut response)
+            .map_err(|e| format!("Read error: {}", e))?;
+
+        let response_json: serde_json::Value =
+            serde_json::from_str(&response).map_err(|e| format!("Parse error: {}", e))?;
+
         Ok(response_json)
     }
 }
@@ -116,7 +126,7 @@ impl NmcpDispatch for NmcpMcpRouter {
         match frame.frame_type {
             CALL_MCP_TOOL => {
                 let request: Result<McpToolRequest, _> = serde_json::from_slice(&frame.payload);
-                
+
                 let response = match request {
                     Ok(req) => {
                         let mut server = self.mcp_server.lock().unwrap();

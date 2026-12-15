@@ -38,10 +38,7 @@ impl VelocityClient {
             return Err(format!("Velocity health returned status {}", resp.status()));
         }
 
-        tracing::info!(
-            "Connected to Velocity (real engine + WAL) at {}",
-            base_url
-        );
+        tracing::info!("Connected to Velocity (real engine + WAL) at {}", base_url);
 
         Ok(Self {
             base_url: base_url.to_string(),
@@ -96,18 +93,9 @@ impl VelocityClient {
             }
             WorkloadKind::PayloadRoundtrip => {
                 let payload = "x".repeat(1024);
-                self.http
-                    .post(&url)
-                    .body(payload)
-                    .send()
-                    .await
+                self.http.post(&url).body(payload).send().await
             }
-            _ => {
-                self.http
-                    .post(&url)
-                    .send()
-                    .await
-            }
+            _ => self.http.post(&url).send().await,
         };
 
         let resp = resp.map_err(|e| format!("Request to {} failed: {}", endpoint, e))?;

@@ -10,12 +10,11 @@
 // 7. Prometheus metrics format validation
 
 use std::net::TcpListener;
-use std::sync::Arc;
 use std::sync::atomic::Ordering;
+use std::sync::Arc;
 
 use velocity_server_bootstrap::{
-    bootstrap_engine, create_workflow_state, load_tls_config, run_http_health,
-    ServerMetrics,
+    bootstrap_engine, create_workflow_state, load_tls_config, run_http_health, ServerMetrics,
 };
 
 /// Install the rustls crypto provider (ring) for TLS tests.
@@ -104,21 +103,13 @@ async fn http_get(addr: &str, path: &str, auth_token: Option<&str>) -> (u16, Str
         .unwrap_or(0);
 
     // Body is after the double \r\n
-    let body = response
-        .split("\r\n\r\n")
-        .nth(1)
-        .unwrap_or("")
-        .to_string();
+    let body = response.split("\r\n\r\n").nth(1).unwrap_or("").to_string();
 
     (status_code, body)
 }
 
 /// Simple HTTPS GET using tokio-rustls (accepts self-signed certs).
-async fn https_get(
-    addr: &str,
-    path: &str,
-    auth_token: Option<&str>,
-) -> (u16, String) {
+async fn https_get(addr: &str, path: &str, auth_token: Option<&str>) -> (u16, String) {
     use std::sync::Arc;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpStream;
@@ -157,11 +148,7 @@ async fn https_get(
         .and_then(|s| s.parse::<u16>().ok())
         .unwrap_or(0);
 
-    let body = response
-        .split("\r\n\r\n")
-        .nth(1)
-        .unwrap_or("")
-        .to_string();
+    let body = response.split("\r\n\r\n").nth(1).unwrap_or("").to_string();
 
     (status_code, body)
 }
@@ -177,7 +164,8 @@ impl tokio_rustls::rustls::client::danger::ServerCertVerifier for NoVerifier {
         _server_name: &tokio_rustls::rustls::pki_types::ServerName<'_>,
         _ocsp_response: &[u8],
         _now: tokio_rustls::rustls::pki_types::UnixTime,
-    ) -> Result<tokio_rustls::rustls::client::danger::ServerCertVerified, tokio_rustls::rustls::Error> {
+    ) -> Result<tokio_rustls::rustls::client::danger::ServerCertVerified, tokio_rustls::rustls::Error>
+    {
         Ok(tokio_rustls::rustls::client::danger::ServerCertVerified::assertion())
     }
 
@@ -186,7 +174,10 @@ impl tokio_rustls::rustls::client::danger::ServerCertVerifier for NoVerifier {
         _message: &[u8],
         _cert: &tokio_rustls::rustls::pki_types::CertificateDer<'_>,
         _dss: &tokio_rustls::rustls::DigitallySignedStruct,
-    ) -> Result<tokio_rustls::rustls::client::danger::HandshakeSignatureValid, tokio_rustls::rustls::Error> {
+    ) -> Result<
+        tokio_rustls::rustls::client::danger::HandshakeSignatureValid,
+        tokio_rustls::rustls::Error,
+    > {
         Ok(tokio_rustls::rustls::client::danger::HandshakeSignatureValid::assertion())
     }
 
@@ -195,7 +186,10 @@ impl tokio_rustls::rustls::client::danger::ServerCertVerifier for NoVerifier {
         _message: &[u8],
         _cert: &tokio_rustls::rustls::pki_types::CertificateDer<'_>,
         _dss: &tokio_rustls::rustls::DigitallySignedStruct,
-    ) -> Result<tokio_rustls::rustls::client::danger::HandshakeSignatureValid, tokio_rustls::rustls::Error> {
+    ) -> Result<
+        tokio_rustls::rustls::client::danger::HandshakeSignatureValid,
+        tokio_rustls::rustls::Error,
+    > {
         Ok(tokio_rustls::rustls::client::danger::HandshakeSignatureValid::assertion())
     }
 
@@ -257,8 +251,14 @@ async fn test_tls_health_endpoint_e2e() {
     // HTTPS /metrics should work
     let (status, body) = https_get(&addr, "/metrics", None).await;
     assert_eq!(status, 200, "HTTPS /metrics should return 200");
-    assert!(body.contains("velocity_up 1"), "Metrics should contain velocity_up");
-    assert!(body.contains("test-tls"), "Metrics should contain flavor name");
+    assert!(
+        body.contains("velocity_up 1"),
+        "Metrics should contain velocity_up"
+    );
+    assert!(
+        body.contains("test-tls"),
+        "Metrics should contain flavor name"
+    );
 
     cleanup_test_dir("tls_e2e");
 }
@@ -282,13 +282,14 @@ async fn test_tls_config_loading_invalid_cert() {
     std::fs::write(&cert_path, "NOT A VALID CERTIFICATE").unwrap();
     std::fs::write(&key_path, "NOT A VALID KEY").unwrap();
 
-    let result = load_tls_config(
-        cert_path.to_str().unwrap(),
-        key_path.to_str().unwrap(),
-    );
+    let result = load_tls_config(cert_path.to_str().unwrap(), key_path.to_str().unwrap());
     assert!(result.is_err(), "Invalid certs should fail");
     let err = result.err().unwrap();
-    assert!(err.contains("No valid certificates"), "Error should mention no valid certs: {}", err);
+    assert!(
+        err.contains("No valid certificates"),
+        "Error should mention no valid certs: {}",
+        err
+    );
 
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -298,7 +299,11 @@ async fn test_tls_config_loading_missing_file() {
     let result = load_tls_config("/nonexistent/cert.pem", "/nonexistent/key.pem");
     assert!(result.is_err(), "Missing files should fail");
     let err = result.err().unwrap();
-    assert!(err.contains("Failed to open"), "Error should mention file open: {}", err);
+    assert!(
+        err.contains("Failed to open"),
+        "Error should mention file open: {}",
+        err
+    );
 }
 
 #[tokio::test]
@@ -306,7 +311,11 @@ async fn test_tls_config_loading_empty_paths() {
     let result = load_tls_config("", "");
     assert!(result.is_err(), "Empty paths should fail");
     let err = result.err().unwrap();
-    assert!(err.contains("must not be empty"), "Error should mention empty: {}", err);
+    assert!(
+        err.contains("must not be empty"),
+        "Error should mention empty: {}",
+        err
+    );
 }
 
 // ============================================================================
@@ -324,20 +333,23 @@ async fn test_wal_crash_recovery_write_restart_verify() {
     // Phase 1: Start engine, create workflows, "crash" (drop without shutdown)
     let workflow_keys;
     {
-        let engine = velocity_workflow_engine::engine::WorkflowEngine::with_wal(&wal_path, 64 * 1024 * 1024)
-            .expect("WAL engine create");
-        
+        let engine =
+            velocity_workflow_engine::engine::WorkflowEngine::with_wal(&wal_path, 64 * 1024 * 1024)
+                .expect("WAL engine create");
+
         // Create 5 workflows with 10 steps each
-        workflow_keys = (0..5u64).map(|i| {
-            let key = engine.start_workflow(1, 0, 0, 0, 10, None);
-            for step in 0..10 {
-                let _ = engine.persist_step(key, step, "default");
-            }
-            if i < 3 {
-                engine.complete_workflow(key, None);
-            }
-            key
-        }).collect::<Vec<_>>();
+        workflow_keys = (0..5u64)
+            .map(|i| {
+                let key = engine.start_workflow(1, 0, 0, 0, 10, None);
+                for step in 0..10 {
+                    let _ = engine.persist_step(key, step, "default");
+                }
+                if i < 3 {
+                    engine.complete_workflow(key, None);
+                }
+                key
+            })
+            .collect::<Vec<_>>();
 
         // "Crash" — drop engine without calling shutdown()
         // WAL should have all the records
@@ -346,14 +358,20 @@ async fn test_wal_crash_recovery_write_restart_verify() {
 
     // Phase 2: Restart engine from same WAL, verify recovery
     {
-        let engine = velocity_workflow_engine::engine::WorkflowEngine::with_wal(&wal_path, 64 * 1024 * 1024)
-            .expect("WAL engine restart");
-        
-        let (records, workflows) = engine.recover_from_wal()
+        let engine =
+            velocity_workflow_engine::engine::WorkflowEngine::with_wal(&wal_path, 64 * 1024 * 1024)
+                .expect("WAL engine restart");
+
+        let (records, workflows) = engine
+            .recover_from_wal()
             .expect("WAL recovery should succeed");
-        
+
         assert!(records > 0, "Should replay WAL records (got {})", records);
-        assert!(workflows > 0, "Should recover workflows (got {})", workflows);
+        assert!(
+            workflows > 0,
+            "Should recover workflows (got {})",
+            workflows
+        );
 
         // Verify completed workflows are still completed
         for key in &workflow_keys[..3] {
@@ -378,9 +396,10 @@ async fn test_wal_recovery_empty_wal() {
     );
     let _ = std::fs::remove_file(&wal_path);
 
-    let engine = velocity_workflow_engine::engine::WorkflowEngine::with_wal(&wal_path, 64 * 1024 * 1024)
-        .expect("WAL engine create");
-    
+    let engine =
+        velocity_workflow_engine::engine::WorkflowEngine::with_wal(&wal_path, 64 * 1024 * 1024)
+            .expect("WAL engine create");
+
     let (records, workflows) = engine.recover_from_wal().expect("WAL recovery");
     assert_eq!(records, 0, "Empty WAL should have 0 records");
     assert_eq!(workflows, 0, "Empty WAL should have 0 workflows");
@@ -394,7 +413,7 @@ async fn test_wal_recovery_empty_wal() {
 
 #[tokio::test]
 async fn test_graceful_shutdown_drains_running_workflows() {
-    use velocity_nmcp_protocol::{NmcpDispatch, NmcpFrame, NmcpWebSocketServer, NmcpShmemServer};
+    use velocity_nmcp_protocol::{NmcpDispatch, NmcpFrame, NmcpShmemServer, NmcpWebSocketServer};
 
     let result = bootstrap_engine("", 0, None);
     let engine = result.engine;
@@ -416,9 +435,13 @@ async fn test_graceful_shutdown_drains_running_workflows() {
     }
 
     // Verify all completed
-    let running_count = workflow_map.iter().filter(|e| {
-        engine.get_status(*e.value()) == velocity_workflow_engine::engine::WorkflowStatus::Running
-    }).count();
+    let running_count = workflow_map
+        .iter()
+        .filter(|e| {
+            engine.get_status(*e.value())
+                == velocity_workflow_engine::engine::WorkflowStatus::Running
+        })
+        .count();
     assert_eq!(running_count, 0, "All workflows should be completed");
 
     // Graceful shutdown should complete quickly since no running workflows
@@ -440,7 +463,10 @@ async fn test_graceful_shutdown_drains_running_workflows() {
     engine.sync_wal();
     engine.shutdown();
     let elapsed = start.elapsed();
-    assert!(elapsed.as_secs() < 5, "Shutdown with no running workflows should be fast");
+    assert!(
+        elapsed.as_secs() < 5,
+        "Shutdown with no running workflows should be fast"
+    );
 
     let _ = std::fs::remove_file(format!("c:\\Users\\visse\\OneDrive\\Documents\\Velocity-workflow\\target\\test-shutdown-load-{}.nmcp", std::process::id()));
 }
@@ -462,31 +488,79 @@ async fn test_metrics_accuracy_after_workflow_lifecycle() {
     metrics.workflows_failed.store(2, Ordering::Relaxed);
     metrics.steps_total.store(100, Ordering::Relaxed);
     metrics.pg_connected.store(1, Ordering::Relaxed);
-    metrics.step_persist_latency_p50.store(50, Ordering::Relaxed);
-    metrics.step_persist_latency_p99.store(200, Ordering::Relaxed);
-    metrics.step_persist_latency_p999.store(500, Ordering::Relaxed);
+    metrics
+        .step_persist_latency_p50
+        .store(50, Ordering::Relaxed);
+    metrics
+        .step_persist_latency_p99
+        .store(200, Ordering::Relaxed);
+    metrics
+        .step_persist_latency_p999
+        .store(500, Ordering::Relaxed);
     metrics.wal_unsynced_bytes.store(1024, Ordering::Relaxed);
     metrics.shmem_contentions_total.store(3, Ordering::Relaxed);
 
     let prometheus = metrics.render_prometheus();
 
     // Verify all expected metrics are present with correct values
-    assert!(prometheus.contains("velocity_up 1"), "Should have velocity_up");
-    assert!(prometheus.contains("velocity_engine{flavor=\"test-metrics\"} 1"), "Should have engine flavor");
-    assert!(prometheus.contains("velocity_workflows_total{status=\"running\"} 5"), "Running count");
-    assert!(prometheus.contains("velocity_workflows_total{status=\"completed\"} 10"), "Completed count");
-    assert!(prometheus.contains("velocity_workflows_total{status=\"failed\"} 2"), "Failed count");
-    assert!(prometheus.contains("velocity_steps_total{flavor=\"test-metrics\"} 100"), "Steps total");
-    assert!(prometheus.contains("velocity_pg_connected 1"), "PG connected");
-    assert!(prometheus.contains("velocity_wal_unsynced_bytes 1024"), "WAL unsynced");
-    assert!(prometheus.contains("velocity_nmcp_shmem_contentions_total 3"), "Shmem contentions");
+    assert!(
+        prometheus.contains("velocity_up 1"),
+        "Should have velocity_up"
+    );
+    assert!(
+        prometheus.contains("velocity_engine{flavor=\"test-metrics\"} 1"),
+        "Should have engine flavor"
+    );
+    assert!(
+        prometheus.contains("velocity_workflows_total{status=\"running\"} 5"),
+        "Running count"
+    );
+    assert!(
+        prometheus.contains("velocity_workflows_total{status=\"completed\"} 10"),
+        "Completed count"
+    );
+    assert!(
+        prometheus.contains("velocity_workflows_total{status=\"failed\"} 2"),
+        "Failed count"
+    );
+    assert!(
+        prometheus.contains("velocity_steps_total{flavor=\"test-metrics\"} 100"),
+        "Steps total"
+    );
+    assert!(
+        prometheus.contains("velocity_pg_connected 1"),
+        "PG connected"
+    );
+    assert!(
+        prometheus.contains("velocity_wal_unsynced_bytes 1024"),
+        "WAL unsynced"
+    );
+    assert!(
+        prometheus.contains("velocity_nmcp_shmem_contentions_total 3"),
+        "Shmem contentions"
+    );
 
     // Verify Prometheus format compliance
-    assert!(prometheus.contains("# HELP velocity_up"), "Should have HELP line");
-    assert!(prometheus.contains("# TYPE velocity_up gauge"), "Should have TYPE line");
-    assert!(prometheus.contains("quantile=\"0.5\""), "Should have quantile labels");
-    assert!(prometheus.contains("quantile=\"0.99\""), "Should have p99 quantile");
-    assert!(prometheus.contains("quantile=\"0.999\""), "Should have p999 quantile");
+    assert!(
+        prometheus.contains("# HELP velocity_up"),
+        "Should have HELP line"
+    );
+    assert!(
+        prometheus.contains("# TYPE velocity_up gauge"),
+        "Should have TYPE line"
+    );
+    assert!(
+        prometheus.contains("quantile=\"0.5\""),
+        "Should have quantile labels"
+    );
+    assert!(
+        prometheus.contains("quantile=\"0.99\""),
+        "Should have p99 quantile"
+    );
+    assert!(
+        prometheus.contains("quantile=\"0.999\""),
+        "Should have p999 quantile"
+    );
 }
 
 #[tokio::test]
@@ -502,11 +576,26 @@ async fn test_metrics_prometheus_format_compliance() {
     // Every metric should have a HELP and TYPE line before data lines
     let help_lines: Vec<&&str> = lines.iter().filter(|l| l.starts_with("# HELP")).collect();
     let type_lines: Vec<&&str> = lines.iter().filter(|l| l.starts_with("# TYPE")).collect();
-    let data_lines: Vec<&&str> = lines.iter().filter(|l| !l.starts_with('#') && !l.is_empty()).collect();
+    let data_lines: Vec<&&str> = lines
+        .iter()
+        .filter(|l| !l.starts_with('#') && !l.is_empty())
+        .collect();
 
-    assert!(help_lines.len() >= 8, "Should have at least 8 HELP lines, got {}", help_lines.len());
-    assert!(type_lines.len() >= 8, "Should have at least 8 TYPE lines, got {}", type_lines.len());
-    assert!(data_lines.len() >= 10, "Should have at least 10 data lines, got {}", data_lines.len());
+    assert!(
+        help_lines.len() >= 8,
+        "Should have at least 8 HELP lines, got {}",
+        help_lines.len()
+    );
+    assert!(
+        type_lines.len() >= 8,
+        "Should have at least 8 TYPE lines, got {}",
+        type_lines.len()
+    );
+    assert!(
+        data_lines.len() >= 10,
+        "Should have at least 10 data lines, got {}",
+        data_lines.len()
+    );
 
     // Verify no empty lines in the middle
     for (i, line) in lines.iter().enumerate() {
@@ -514,7 +603,9 @@ async fn test_metrics_prometheus_format_compliance() {
             // Non-empty lines should be either comments or data
             assert!(
                 line.starts_with('#') || line.contains(' ') || line.contains('{'),
-                "Line {} should be a comment or data: '{}'", i, line
+                "Line {} should be a comment or data: '{}'",
+                i,
+                line
             );
         }
     }
@@ -543,7 +634,10 @@ async fn test_metrics_auth_no_token_required() {
 
     // Without token configured, /metrics should be open
     let (status, body) = http_get(&addr, "/metrics", None).await;
-    assert_eq!(status, 200, "Metrics should be open when no token configured");
+    assert_eq!(
+        status, 200,
+        "Metrics should be open when no token configured"
+    );
     assert!(body.contains("velocity_up 1"), "Should return metrics");
 }
 
@@ -703,14 +797,26 @@ async fn test_health_and_ready_return_distinct_responses() {
 
     // /health returns {"status":"ok","engine":"...","transport":"nmcp"}
     assert_eq!(health["status"], "ok", "/health should return status=ok");
-    assert!(health.get("transport").is_some(), "/health should have transport field");
+    assert!(
+        health.get("transport").is_some(),
+        "/health should have transport field"
+    );
 
     // /ready returns {"status":"ready","engine":"..."}
-    assert_eq!(ready["status"], "ready", "/ready should return status=ready");
-    assert!(ready.get("transport").is_none(), "/ready should NOT have transport field");
+    assert_eq!(
+        ready["status"], "ready",
+        "/ready should return status=ready"
+    );
+    assert!(
+        ready.get("transport").is_none(),
+        "/ready should NOT have transport field"
+    );
 
     // They should be different
-    assert_ne!(health_body, ready_body, "Health and ready should return different bodies");
+    assert_ne!(
+        health_body, ready_body,
+        "Health and ready should return different bodies"
+    );
 }
 
 #[tokio::test]
@@ -775,7 +881,11 @@ async fn test_bootstrap_engine_with_wal_and_recovery() {
 #[tokio::test]
 async fn test_bootstrap_engine_bad_pg_graceful_fallback() {
     // Bad PG connection should not panic — should fall back to WAL-only
-    let result = bootstrap_engine("", 0, Some("host=nonexistent_host port=59999 dbname=nonexistent"));
+    let result = bootstrap_engine(
+        "",
+        0,
+        Some("host=nonexistent_host port=59999 dbname=nonexistent"),
+    );
     assert!(!result.pg_enabled, "Bad PG should not enable persistence");
     // Engine should still be functional
     let key = result.engine.start_workflow(1, 0, 0, 0, 3, None);

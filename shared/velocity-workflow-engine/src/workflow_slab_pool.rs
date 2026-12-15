@@ -9,10 +9,10 @@
 //! for reuse. This enforces the fixed-memory contract: memory usage is proportional
 //! to *concurrent active workflows*, not total workflows ever created.
 
+use crate::engine::WorkflowContext;
 use std::sync::atomic::{AtomicU16, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use velocity_workflow_core::slab::SlabHeader;
-use crate::engine::WorkflowContext;
 
 /// Maximum concurrent active workflows in the slab pool.
 /// 65,536 slots × sizeof(SlabSlot) bytes = fixed memory (see `memory_bytes()`).
@@ -26,18 +26,18 @@ pub struct SlotMeta {
     pub workflow_type_id: u64,
     pub namespace_id: u64,
     pub task_queue_hash: u64,
-    pub status: u8,          // 0=empty, 1=running, 2=completed, 3=failed, 4=timed_out
+    pub status: u8, // 0=empty, 1=running, 2=completed, 3=failed, 4=timed_out
     pub _pad0: [u8; 7],
     pub start_time_ms: u64,
     pub close_time_ms: u64,
     pub event_sequence: u64,
-    pub parent_key: u64,     // 0 = no parent
+    pub parent_key: u64, // 0 = no parent
     pub child_count: u32,
     pub child_keys: [u64; 4], // inline — no Vec heap alloc
     pub _pad1: [u8; 4],
-    pub result_offset: u32,   // offset into BumpArenaPage (0 = no result)
+    pub result_offset: u32, // offset into BumpArenaPage (0 = no result)
     pub result_len: u32,
-    pub input_offset: u32,    // offset into BumpArenaPage (0 = no input)
+    pub input_offset: u32, // offset into BumpArenaPage (0 = no input)
     pub input_len: u32,
     pub arena_page_index: u16, // which arena page holds this workflow's payloads
     pub _pad2: [u8; 6],
@@ -113,11 +113,11 @@ impl SlabSlot {
 /// Workflow lookup: O(n) scan for key match (acceptable for ≤65K active workflows).
 /// Allocation: O(1) via free-list cursor.
 pub struct WorkflowSlabPool {
-    slots: Vec<SlabSlot>,          // pre-allocated, fixed capacity
-    free_cursor: AtomicU16,        // next slot to try (wrapping scan)
-    active_count: AtomicU64,       // number of occupied slots
-    total_allocated: AtomicU64,    // lifetime allocations (for metrics)
-    total_evicted: AtomicU64,      // lifetime evictions (for metrics)
+    slots: Vec<SlabSlot>,       // pre-allocated, fixed capacity
+    free_cursor: AtomicU16,     // next slot to try (wrapping scan)
+    active_count: AtomicU64,    // number of occupied slots
+    total_allocated: AtomicU64, // lifetime allocations (for metrics)
+    total_evicted: AtomicU64,   // lifetime evictions (for metrics)
 }
 
 impl WorkflowSlabPool {
@@ -140,11 +140,11 @@ impl WorkflowSlabPool {
     /// Returns `None` if the pool is full (all slots occupied).
     pub fn allocate(&self, header: SlabHeader, meta: SlotMeta) -> Option<usize> {
         let start = self.free_cursor.load(Ordering::Relaxed) as usize;
-        
+
         // Scan for a free slot starting from cursor
         for i in 0..SLAB_POOL_CAPACITY {
             let idx = (start + i) % SLAB_POOL_CAPACITY;
-            
+
             // Safety: we never remove slots, indices are always valid
             let slot = unsafe { self.slots.get_unchecked(idx) };
             if slot.meta.is_free() {
@@ -155,15 +155,16 @@ impl WorkflowSlabPool {
                     (*slot_ptr).header = header;
                     (*slot_ptr).meta = meta;
                 }
-                
+
                 // Advance cursor (wrapping)
-                self.free_cursor.store(((idx + 1) % SLAB_POOL_CAPACITY) as u16, Ordering::Relaxed);
+                self.free_cursor
+                    .store(((idx + 1) % SLAB_POOL_CAPACITY) as u16, Ordering::Relaxed);
                 self.active_count.fetch_add(1, Ordering::Relaxed);
                 self.total_allocated.fetch_add(1, Ordering::Relaxed);
                 return Some(idx);
             }
         }
-        
+
         None // Pool exhausted
     }
 
@@ -194,13 +195,13 @@ impl WorkflowSlabPool {
         if idx >= self.slots.len() {
             return;
         }
-        
+
         // Zero the slot in-place — no temporary, no memcpy from stack
         let slot_ptr = &self.slots[idx] as *const SlabSlot as *mut SlabSlot;
         unsafe {
             std::ptr::write_bytes(slot_ptr as *mut u8, 0, std::mem::size_of::<SlabSlot>());
         }
-        
+
         // Reset free_cursor to the evicted slot so next allocate() reuses it immediately
         self.free_cursor.store(idx as u16, Ordering::Relaxed);
         self.active_count.fetch_sub(1, Ordering::Relaxed);
@@ -224,7 +225,10 @@ impl WorkflowSlabPool {
 
     /// Get a reference to a slot's header.
     pub fn get_header(&self, idx: usize) -> Option<&SlabHeader> {
-        self.slots.get(idx).filter(|s| !s.meta.is_free()).map(|s| &s.header)
+        self.slots
+            .get(idx)
+            .filter(|s| !s.meta.is_free())
+            .map(|s| &s.header)
     }
 
     /// Get a mutable reference to a slot's header.
@@ -239,7 +243,10 @@ impl WorkflowSlabPool {
 
     /// Get a reference to a slot's metadata.
     pub fn get_meta(&self, idx: usize) -> Option<&SlotMeta> {
-        self.slots.get(idx).filter(|s| !s.meta.is_free()).map(|s| &s.meta)
+        self.slots
+            .get(idx)
+            .filter(|s| !s.meta.is_free())
+            .map(|s| &s.meta)
     }
 
     /// Get a mutable reference to a slot's metadata.
@@ -273,7 +280,9 @@ impl WorkflowSlabPool {
 
     /// Iterate over active workflow slot indices.
     pub fn active_slots(&self) -> impl Iterator<Item = usize> + '_ {
-        self.slots.iter().enumerate()
+        self.slots
+            .iter()
+            .enumerate()
             .filter(|(_, s)| !s.meta.is_free())
             .map(|(idx, _)| idx)
     }
@@ -340,13 +349,16 @@ struct WorkflowPoolInner {
 /// Per-slot metadata — fixed size, no heap allocations.
 #[derive(Clone, Copy)]
 struct PoolSlot {
-    key: u64,      // workflow_key (0 = free)
-    active: bool,  // whether this slot holds a live workflow
+    key: u64,     // workflow_key (0 = free)
+    active: bool, // whether this slot holds a live workflow
 }
 
 impl PoolSlot {
     const fn empty() -> Self {
-        Self { key: 0, active: false }
+        Self {
+            key: 0,
+            active: false,
+        }
     }
 }
 
@@ -513,7 +525,10 @@ impl WorkflowContextPool {
 
     /// Number of currently active workflows.
     pub fn len(&self) -> usize {
-        self.inner.lock().unwrap_or_else(|e| e.into_inner()).active_count as usize
+        self.inner
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .active_count as usize
     }
 
     /// Whether the pool has no active workflows.
@@ -523,17 +538,27 @@ impl WorkflowContextPool {
 
     /// Total insertions since creation (for metrics).
     pub fn total_inserted(&self) -> u64 {
-        self.inner.lock().unwrap_or_else(|e| e.into_inner()).total_inserted
+        self.inner
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .total_inserted
     }
 
     /// Total removals since creation (for metrics).
     pub fn total_removed(&self) -> u64 {
-        self.inner.lock().unwrap_or_else(|e| e.into_inner()).total_removed
+        self.inner
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .total_removed
     }
 
     /// Available slot count (for metrics / backpressure).
     pub fn available(&self) -> usize {
-        self.inner.lock().unwrap_or_else(|e| e.into_inner()).free_list.len()
+        self.inner
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .free_list
+            .len()
     }
 }
 

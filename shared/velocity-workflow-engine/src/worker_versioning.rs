@@ -81,15 +81,18 @@ impl WorkerVersioning {
 
     pub fn create_version_set(&self) -> u64 {
         let id = self.next_set_id.fetch_add(1, Ordering::Relaxed);
-        self.version_sets.lock().unwrap_or_else(|e| e.into_inner()).insert(
-            id,
-            VersionSet {
-                set_id: id,
-                build_ids: Vec::new(),
-                current_build_id: None,
-                is_default: false,
-            },
-        );
+        self.version_sets
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(
+                id,
+                VersionSet {
+                    set_id: id,
+                    build_ids: Vec::new(),
+                    current_build_id: None,
+                    is_default: false,
+                },
+            );
         id
     }
 
@@ -144,15 +147,22 @@ impl WorkerVersioning {
     }
 
     pub fn get_set_for_build_id(&self, build_id: &str) -> Option<u64> {
-        self.build_id_to_set.lock().unwrap_or_else(|e| e.into_inner()).get(build_id).copied()
+        self.build_id_to_set
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(build_id)
+            .copied()
     }
 
     pub fn add_routing_rule(&self, task_queue: &str, build_id: &str, percentage: u32) {
-        self.routing_rules.lock().unwrap_or_else(|e| e.into_inner()).push(RoutingRule {
-            task_queue: task_queue.to_string(),
-            target_build_id: build_id.to_string(),
-            percentage,
-        });
+        self.routing_rules
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(RoutingRule {
+                task_queue: task_queue.to_string(),
+                target_build_id: build_id.to_string(),
+                percentage,
+            });
     }
 
     pub fn resolve_build_id(&self, task_queue: &str) -> Option<String> {
@@ -164,10 +174,16 @@ impl WorkerVersioning {
     }
 
     pub fn version_set_count(&self) -> usize {
-        self.version_sets.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.version_sets
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
     pub fn routing_rule_count(&self) -> usize {
-        self.routing_rules.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.routing_rules
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     // ─── Compatibility Graph ─────────────────────────────────────────────
@@ -213,7 +229,10 @@ impl WorkerVersioning {
     }
 
     pub fn compatibility_edge_count(&self) -> usize {
-        self.compatibility.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.compatibility
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     // ─── Deployment Tracking ─────────────────────────────────────────────
@@ -291,7 +310,11 @@ impl WorkerVersioning {
 
     /// Get the version set for a given set ID.
     pub fn get_version_set(&self, set_id: u64) -> Option<VersionSet> {
-        self.version_sets.lock().unwrap_or_else(|e| e.into_inner()).get(&set_id).cloned()
+        self.version_sets
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&set_id)
+            .cloned()
     }
 }
 

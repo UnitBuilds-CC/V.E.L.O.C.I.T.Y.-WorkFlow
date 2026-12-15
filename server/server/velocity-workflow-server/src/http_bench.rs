@@ -27,7 +27,10 @@ pub fn spawn_http_bench(engine: Arc<WorkflowEngine>, port: u16) {
                 return;
             }
         };
-        println!("  HTTP bench: http://0.0.0.0:{}/bench/simple_workflow", port);
+        println!(
+            "  HTTP bench: http://0.0.0.0:{}/bench/simple_workflow",
+            port
+        );
 
         loop {
             let (mut stream, _addr) = match listener.accept().await {

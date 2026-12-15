@@ -144,7 +144,10 @@ impl StreamingPollChannel {
         if !*open {
             return false;
         }
-        self.outbound.lock().unwrap_or_else(|e| e.into_inner()).push_back(task);
+        self.outbound
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push_back(task);
         self.total_delivered.fetch_add(1, Ordering::Relaxed);
         self.notify.notify_one();
         true
@@ -162,7 +165,12 @@ impl StreamingPollChannel {
             }
 
             // Try to get a task
-            if let Some(task) = self.outbound.lock().unwrap_or_else(|e| e.into_inner()).pop_front() {
+            if let Some(task) = self
+                .outbound
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .pop_front()
+            {
                 return Some(task);
             }
 
@@ -173,7 +181,9 @@ impl StreamingPollChannel {
 
             let remaining = deadline - Instant::now();
             // Recover guard + timeout result from poisoned mutex (avoids panic on poison).
-            let (new_guard, timeout_result) = self.notify.wait_timeout(guard, remaining)
+            let (new_guard, timeout_result) = self
+                .notify
+                .wait_timeout(guard, remaining)
                 .unwrap_or_else(|e| e.into_inner());
             guard = new_guard;
 
@@ -185,12 +195,18 @@ impl StreamingPollChannel {
 
     /// Non-blocking: try to get the next task immediately.
     pub fn try_next_task(&self) -> Option<StreamedTask> {
-        self.outbound.lock().unwrap_or_else(|e| e.into_inner()).pop_front()
+        self.outbound
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .pop_front()
     }
 
     /// Report a task completion from the worker.
     pub fn report_completion(&self, completion: TaskCompletion) {
-        self.completions.lock().unwrap_or_else(|e| e.into_inner()).push_back(completion);
+        self.completions
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push_back(completion);
         self.total_completed.fetch_add(1, Ordering::Relaxed);
     }
 
@@ -213,7 +229,10 @@ impl StreamingPollChannel {
 
     /// Number of tasks pending delivery.
     pub fn pending_count(&self) -> usize {
-        self.outbound.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.outbound
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     /// Total tasks delivered.
@@ -326,9 +345,13 @@ impl WorkerProcessManager {
 
         let channel = Arc::new(StreamingPollChannel::new(process_id));
 
-        self.processes.write().unwrap_or_else(|e| e.into_inner()).insert(process_id, process);
+        self.processes
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(process_id, process);
         self.channels
-            .write().unwrap_or_else(|e| e.into_inner())
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
             .insert(process_id, channel.clone());
 
         let mut stats = self.stats.write().unwrap_or_else(|e| e.into_inner());
@@ -340,7 +363,11 @@ impl WorkerProcessManager {
 
     /// Deregister a worker process, closing its streaming channel.
     pub fn deregister(&self, process_id: WorkerProcessId) -> bool {
-        let removed = self.processes.write().unwrap_or_else(|e| e.into_inner()).remove(&process_id);
+        let removed = self
+            .processes
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&process_id);
         if let Some(ref process) = removed {
             let mut stats = self.stats.write().unwrap_or_else(|e| e.into_inner());
             stats.total_deregistered += 1;
@@ -358,7 +385,12 @@ impl WorkerProcessManager {
             }
         }
 
-        if let Some(channel) = self.channels.write().unwrap_or_else(|e| e.into_inner()).remove(&process_id) {
+        if let Some(channel) = self
+            .channels
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&process_id)
+        {
             channel.close();
         }
 
@@ -380,7 +412,10 @@ impl WorkerProcessManager {
                 st.disconnected_processes = st.disconnected_processes.saturating_sub(1);
                 st.active_processes += 1;
             }
-            self.stats.write().unwrap_or_else(|e| e.into_inner()).total_heartbeats += 1;
+            self.stats
+                .write()
+                .unwrap_or_else(|e| e.into_inner())
+                .total_heartbeats += 1;
             true
         } else {
             false
@@ -394,7 +429,10 @@ impl WorkerProcessManager {
             process.tasks_polled += 1;
             process.in_flight_tasks += 1;
         }
-        self.stats.write().unwrap_or_else(|e| e.into_inner()).total_tasks_dispatched += 1;
+        self.stats
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .total_tasks_dispatched += 1;
     }
 
     /// Record that a task completed successfully.
@@ -404,7 +442,10 @@ impl WorkerProcessManager {
             process.tasks_completed += 1;
             process.in_flight_tasks = process.in_flight_tasks.saturating_sub(1);
         }
-        self.stats.write().unwrap_or_else(|e| e.into_inner()).total_tasks_completed += 1;
+        self.stats
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .total_tasks_completed += 1;
     }
 
     /// Record that a task failed.
@@ -414,7 +455,10 @@ impl WorkerProcessManager {
             process.tasks_failed += 1;
             process.in_flight_tasks = process.in_flight_tasks.saturating_sub(1);
         }
-        self.stats.write().unwrap_or_else(|e| e.into_inner()).total_tasks_failed += 1;
+        self.stats
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .total_tasks_failed += 1;
     }
 
     /// Set a worker's sticky queue affinity.
@@ -515,7 +559,10 @@ impl WorkerProcessManager {
                 process.available_slots() * 100 + (process.health_score + sticky_bonus) as u64;
             let health = process.health_score + sticky_bonus;
 
-            if best.as_ref().map_or(true, |(_, best_score, _)| score > *best_score) {
+            if best
+                .as_ref()
+                .map_or(true, |(_, best_score, _)| score > *best_score)
+            {
                 best = Some((process.process_id, score, health));
             }
         }
@@ -525,18 +572,27 @@ impl WorkerProcessManager {
 
     /// Get info about a specific worker process.
     pub fn get_process(&self, process_id: WorkerProcessId) -> Option<WorkerProcess> {
-        self.processes.read().unwrap_or_else(|e| e.into_inner()).get(&process_id).cloned()
+        self.processes
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&process_id)
+            .cloned()
     }
 
     /// Get the streaming channel for a worker process.
     pub fn get_channel(&self, process_id: WorkerProcessId) -> Option<Arc<StreamingPollChannel>> {
-        self.channels.read().unwrap_or_else(|e| e.into_inner()).get(&process_id).cloned()
+        self.channels
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&process_id)
+            .cloned()
     }
 
     /// List all active worker process IDs.
     pub fn list_active_processes(&self) -> Vec<WorkerProcessId> {
         self.processes
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .values()
             .filter(|p| p.status == ProcessStatus::Active)
             .map(|p| p.process_id)
@@ -546,7 +602,8 @@ impl WorkerProcessManager {
     /// List all worker processes for a specific task queue.
     pub fn list_processes_for_queue(&self, queue_name: &str) -> Vec<WorkerProcess> {
         self.processes
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .values()
             .filter(|p| p.task_queues.contains(&queue_name.to_string()))
             .cloned()
@@ -560,13 +617,17 @@ impl WorkerProcessManager {
 
     /// Total number of registered processes.
     pub fn process_count(&self) -> usize {
-        self.processes.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.processes
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     /// Count of active processes.
     pub fn active_count(&self) -> usize {
         self.processes
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .values()
             .filter(|p| p.status == ProcessStatus::Active)
             .count()
@@ -574,8 +635,13 @@ impl WorkerProcessManager {
 
     /// Gracefully shut down all workers: drain, wait for in-flight, then deregister.
     pub fn shutdown_all(&self) -> usize {
-        let process_ids: Vec<WorkerProcessId> =
-            self.processes.read().unwrap_or_else(|e| e.into_inner()).keys().copied().collect();
+        let process_ids: Vec<WorkerProcessId> = self
+            .processes
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .copied()
+            .collect();
 
         let mut drained = 0;
         for pid in &process_ids {
@@ -585,7 +651,12 @@ impl WorkerProcessManager {
 
         // Close all channels
         for pid in &process_ids {
-            if let Some(channel) = self.channels.read().unwrap_or_else(|e| e.into_inner()).get(pid) {
+            if let Some(channel) = self
+                .channels
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .get(pid)
+            {
                 channel.close();
             }
             let mut processes = self.processes.write().unwrap_or_else(|e| e.into_inner());

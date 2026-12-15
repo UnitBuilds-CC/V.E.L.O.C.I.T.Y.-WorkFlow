@@ -12,8 +12,8 @@
 //!   Request:  {"method": 100, "namespace": "default", "workflow_id": "wf-1", "payload": [...]}
 //!   Response: {"status": 0, "sequence": 42, "payload": [...], "error": null}
 
-use std::collections::HashMap;
 use std::collections::BTreeMap;
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Instant;
@@ -53,8 +53,7 @@ fn base64_url_decode(input: &str) -> Result<Vec<u8>, String> {
     let padded = format!("{}{}", padded, "=".repeat(padding));
 
     // Simple base64 decode
-    const TABLE: &[u8; 64] =
-        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
     let mut result = Vec::new();
     let bytes = padded.as_bytes();
@@ -65,9 +64,7 @@ fn base64_url_decode(input: &str) -> Result<Vec<u8>, String> {
         }
         let vals: Vec<u8> = bytes[i..i + 4]
             .iter()
-            .map(|&b| {
-                TABLE.iter().position(|&c| c == b).unwrap_or(0) as u8
-            })
+            .map(|&b| TABLE.iter().position(|&c| c == b).unwrap_or(0) as u8)
             .collect();
 
         if vals.len() >= 2 {
@@ -86,14 +83,21 @@ fn base64_url_decode(input: &str) -> Result<Vec<u8>, String> {
 
 /// Encode bytes as base64url (no padding), matching JWT signature format.
 fn base64_url_encode(data: &[u8]) -> String {
-    const TABLE: &[u8; 64] =
-        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
     let mut output = String::new();
     let mut i = 0;
     while i < data.len() {
         let b0 = data[i] as usize;
-        let b1 = if i + 1 < data.len() { data[i + 1] as usize } else { 0 };
-        let b2 = if i + 2 < data.len() { data[i + 2] as usize } else { 0 };
+        let b1 = if i + 1 < data.len() {
+            data[i + 1] as usize
+        } else {
+            0
+        };
+        let b2 = if i + 2 < data.len() {
+            data[i + 2] as usize
+        } else {
+            0
+        };
         output.push(TABLE[b0 >> 2] as char);
         output.push(TABLE[((b0 & 3) << 4) | (b1 >> 4)] as char);
         if i + 1 < data.len() {
@@ -315,7 +319,10 @@ pub fn fragment_payload(payload: &[u8]) -> Vec<Vec<u8>> {
     if payload.len() <= MAX_VCTP_PAYLOAD {
         return vec![payload.to_vec()];
     }
-    payload.chunks(MAX_VCTP_PAYLOAD).map(|c| c.to_vec()).collect()
+    payload
+        .chunks(MAX_VCTP_PAYLOAD)
+        .map(|c| c.to_vec())
+        .collect()
 }
 
 /// Reassemble fragments into a complete payload.
@@ -613,10 +620,7 @@ pub struct VctpRpcServer {
 
 impl VctpRpcServer {
     /// Create a new VCTP RPC server (no security — backward compatible).
-    pub fn new(
-        transport: Arc<VctpTransport>,
-        engine: Arc<WorkflowEngine>,
-    ) -> Self {
+    pub fn new(transport: Arc<VctpTransport>, engine: Arc<WorkflowEngine>) -> Self {
         Self::with_security(transport, engine, VctpSecurityConfig::default())
     }
 
@@ -660,7 +664,10 @@ impl VctpRpcServer {
     /// Access the reorder buffer (for benchmarks/tests that drive the receive loop manually).
     #[cfg(test)]
     pub fn reorder_buf_for_test(&self) -> std::sync::RwLockWriteGuard<'_, ReorderBuffer> {
-        self.reorder_buf.write().expect("VCTP reorder_buf RwLock poisoned").into()
+        self.reorder_buf
+            .write()
+            .expect("VCTP reorder_buf RwLock poisoned")
+            .into()
     }
 
     /// Shut down the server.
@@ -706,7 +713,10 @@ impl VctpRpcServer {
                 tracing::info!("VCTP drain complete — all requests finished");
                 return 0;
             }
-            tracing::debug!(inflight = inflight, "VCTP drain waiting for in-flight requests");
+            tracing::debug!(
+                inflight = inflight,
+                "VCTP drain waiting for in-flight requests"
+            );
             tokio::time::sleep(std::time::Duration::from_millis(100)).await;
         }
 
@@ -826,7 +836,10 @@ impl VctpRpcServer {
             rps
         };
 
-        let mut rate_state = self.rate_state.write().expect("VCTP rate_state RwLock poisoned");
+        let mut rate_state = self
+            .rate_state
+            .write()
+            .expect("VCTP rate_state RwLock poisoned");
         let now = std::time::Instant::now();
 
         let state = rate_state.entry(*addr).or_insert(ClientRateState {
@@ -850,7 +863,10 @@ impl VctpRpcServer {
     /// Check idempotency key. Returns Ok(()) if new, Err(409) if duplicate.
     fn check_idempotency(&self, request: &VctpRpcRequest, sequence: u64) -> Result<(), u32> {
         if let Some(ref key) = request.idempotency_key {
-            let mut cache = self.idempotency_cache.write().expect("VCTP idempotency_cache RwLock poisoned");
+            let mut cache = self
+                .idempotency_cache
+                .write()
+                .expect("VCTP idempotency_cache RwLock poisoned");
             if cache.contains_key(key) {
                 return Err(409);
             }
@@ -879,16 +895,26 @@ impl VctpRpcServer {
     /// Check if the circuit breaker allows the request.
     /// Returns Ok(()) if allowed, Err(503) if circuit is open.
     fn check_circuit(&self) -> Result<(), u32> {
-        let state = *self.circuit_state.read().expect("VCTP circuit_state RwLock poisoned");
+        let state = *self
+            .circuit_state
+            .read()
+            .expect("VCTP circuit_state RwLock poisoned");
         match state {
             VctpCircuitState::Closed => Ok(()),
             VctpCircuitState::Open => {
                 // Check if cooldown has elapsed → transition to HalfOpen
-                let opened_at = self.circuit_opened_at.read().expect("VCTP circuit_opened_at RwLock poisoned");
+                let opened_at = self
+                    .circuit_opened_at
+                    .read()
+                    .expect("VCTP circuit_opened_at RwLock poisoned");
                 if let Some(opened) = *opened_at {
                     if opened.elapsed().as_millis() as u64 >= self.circuit_config.cooldown_ms {
                         drop(opened_at);
-                        *self.circuit_state.write().expect("VCTP circuit_state RwLock poisoned") = VctpCircuitState::HalfOpen;
+                        *self
+                            .circuit_state
+                            .write()
+                            .expect("VCTP circuit_state RwLock poisoned") =
+                            VctpCircuitState::HalfOpen;
                         self.circuit_half_open_successes.store(0, Ordering::Relaxed);
                         return Ok(()); // Allow probe request
                     }
@@ -901,25 +927,46 @@ impl VctpRpcServer {
 
     /// Record a successful request completion (for circuit breaker recovery).
     fn record_success(&self) {
-        let state = *self.circuit_state.read().expect("VCTP circuit_state RwLock poisoned");
+        let state = *self
+            .circuit_state
+            .read()
+            .expect("VCTP circuit_state RwLock poisoned");
         if state == VctpCircuitState::HalfOpen {
-            let successes = self.circuit_half_open_successes.fetch_add(1, Ordering::Relaxed) + 1;
+            let successes = self
+                .circuit_half_open_successes
+                .fetch_add(1, Ordering::Relaxed)
+                + 1;
             if successes >= self.circuit_config.success_threshold as u64 {
-                *self.circuit_state.write().expect("VCTP circuit_state RwLock poisoned") = VctpCircuitState::Closed;
-                *self.circuit_opened_at.write().expect("VCTP circuit_opened_at RwLock poisoned") = None;
+                *self
+                    .circuit_state
+                    .write()
+                    .expect("VCTP circuit_state RwLock poisoned") = VctpCircuitState::Closed;
+                *self
+                    .circuit_opened_at
+                    .write()
+                    .expect("VCTP circuit_opened_at RwLock poisoned") = None;
             }
         }
     }
 
     /// Trip the circuit breaker open due to overload.
     fn trip_circuit_open(&self) {
-        *self.circuit_state.write().expect("VCTP circuit_state RwLock poisoned") = VctpCircuitState::Open;
-        *self.circuit_opened_at.write().expect("VCTP circuit_opened_at RwLock poisoned") = Some(Instant::now());
+        *self
+            .circuit_state
+            .write()
+            .expect("VCTP circuit_state RwLock poisoned") = VctpCircuitState::Open;
+        *self
+            .circuit_opened_at
+            .write()
+            .expect("VCTP circuit_opened_at RwLock poisoned") = Some(Instant::now());
     }
 
     /// Get the current circuit breaker state.
     pub fn circuit_state(&self) -> VctpCircuitState {
-        *self.circuit_state.read().expect("VCTP circuit_state RwLock poisoned")
+        *self
+            .circuit_state
+            .read()
+            .expect("VCTP circuit_state RwLock poisoned")
     }
 
     // ─── Heartbeat ────────────────────────────────────────────────────────────
@@ -930,7 +977,10 @@ impl VctpRpcServer {
 
         // Update client last-seen
         {
-            let mut clients = self.client_info.write().expect("VCTP client_info RwLock poisoned");
+            let mut clients = self
+                .client_info
+                .write()
+                .expect("VCTP client_info RwLock poisoned");
             let info = clients.entry(*addr).or_insert(ClientInfo {
                 last_seen: now,
                 packets_received: 0,
@@ -941,13 +991,23 @@ impl VctpRpcServer {
 
         // Send heartbeat if interval elapsed
         let should_send = {
-            let last = self.last_heartbeat.read().expect("VCTP last_heartbeat RwLock poisoned");
+            let last = self
+                .last_heartbeat
+                .read()
+                .expect("VCTP last_heartbeat RwLock poisoned");
             last.elapsed().as_secs() >= self.heartbeat_interval_secs
         };
 
         if should_send {
-            *self.last_heartbeat.write().expect("VCTP last_heartbeat RwLock poisoned") = now;
-            let stats = self.stats.read().expect("VCTP stats RwLock poisoned").clone();
+            *self
+                .last_heartbeat
+                .write()
+                .expect("VCTP last_heartbeat RwLock poisoned") = now;
+            let stats = self
+                .stats
+                .read()
+                .expect("VCTP stats RwLock poisoned")
+                .clone();
             let heartbeat_payload = serde_json::to_vec(&serde_json::json!({
                 "type": "heartbeat",
                 "circuit_state": format!("{:?}", self.circuit_state()),
@@ -956,16 +1016,23 @@ impl VctpRpcServer {
                 "errors": stats.errors,
                 "auth_rejected": stats.auth_rejected,
                 "rate_limited": stats.rate_limited,
-            })).unwrap_or_default();
+            }))
+            .unwrap_or_default();
 
             let _ = self.transport.send_packet(*addr, 0, 0, heartbeat_payload);
-            self.stats.write().expect("VCTP stats RwLock poisoned").heartbeats_sent += 1;
+            self.stats
+                .write()
+                .expect("VCTP stats RwLock poisoned")
+                .heartbeats_sent += 1;
         }
     }
 
     /// Evict stale clients that haven't been seen for `timeout_secs`.
     fn evict_stale_clients(&self, timeout_secs: u64) {
-        let mut clients = self.client_info.write().expect("VCTP client_info RwLock poisoned");
+        let mut clients = self
+            .client_info
+            .write()
+            .expect("VCTP client_info RwLock poisoned");
         clients.retain(|_, info| info.last_seen.elapsed().as_secs() < timeout_secs);
     }
 
@@ -996,25 +1063,37 @@ impl VctpRpcServer {
                     // ── Reorder buffer ─────────────────────────────────────
                     let seq = packet.header.sequence_number;
                     let ready_packets = {
-                        let mut reorder = self.reorder_buf.write().expect("VCTP reorder_buf RwLock poisoned");
+                        let mut reorder = self
+                            .reorder_buf
+                            .write()
+                            .expect("VCTP reorder_buf RwLock poisoned");
                         let held = reorder.held_count();
                         let ready = reorder.insert(seq, packet.payload.clone(), src_addr);
                         let new_held = reorder.held_count();
                         if new_held > held {
-                            self.stats.write().expect("VCTP stats RwLock poisoned").reorder_held += (new_held - held) as u64;
+                            self.stats
+                                .write()
+                                .expect("VCTP stats RwLock poisoned")
+                                .reorder_held += (new_held - held) as u64;
                         }
                         ready
                     };
 
                     // Process all ready packets from the reorder buffer
                     for (payload, addr) in ready_packets {
-                        self.stats.write().expect("VCTP stats RwLock poisoned").reorder_released += 1;
+                        self.stats
+                            .write()
+                            .expect("VCTP stats RwLock poisoned")
+                            .reorder_released += 1;
                         self.process_request(payload, addr);
                     }
                 }));
 
                 if result.is_err() {
-                    tracing::error!("VCTP run: panic caught processing packet from {}, continuing", src_addr);
+                    tracing::error!(
+                        "VCTP run: panic caught processing packet from {}, continuing",
+                        src_addr
+                    );
                     self.stats.write().map(|mut s| s.errors += 1).ok();
                 }
             }
@@ -1064,10 +1143,8 @@ impl VctpRpcServer {
                     };
                     match item {
                         Some((payload, addr)) => {
-                            let _span = tracing::info_span!(
-                                "vctp_worker",
-                                worker_id = worker_id,
-                            ).entered();
+                            let _span = tracing::info_span!("vctp_worker", worker_id = worker_id,)
+                                .entered();
                             server.process_request(payload, addr);
                         }
                         None => break, // Channel closed
@@ -1085,7 +1162,11 @@ impl VctpRpcServer {
                 let packets = server.transport.recv_packets();
 
                 for (packet, src_addr) in packets {
-                    server.stats.write().expect("VCTP stats RwLock poisoned").requests_received += 1;
+                    server
+                        .stats
+                        .write()
+                        .expect("VCTP stats RwLock poisoned")
+                        .requests_received += 1;
 
                     // Track client activity
                     server.process_heartbeat(&src_addr);
@@ -1100,18 +1181,29 @@ impl VctpRpcServer {
                     // Reorder buffer
                     let seq = packet.header.sequence_number;
                     let ready_packets = {
-                        let mut reorder = server.reorder_buf.write().expect("VCTP reorder_buf RwLock poisoned");
+                        let mut reorder = server
+                            .reorder_buf
+                            .write()
+                            .expect("VCTP reorder_buf RwLock poisoned");
                         let held = reorder.held_count();
                         let ready = reorder.insert(seq, packet.payload.clone(), src_addr);
                         let new_held = reorder.held_count();
                         if new_held > held {
-                            server.stats.write().expect("VCTP stats RwLock poisoned").reorder_held += (new_held - held) as u64;
+                            server
+                                .stats
+                                .write()
+                                .expect("VCTP stats RwLock poisoned")
+                                .reorder_held += (new_held - held) as u64;
                         }
                         ready
                     };
 
                     for (payload, addr) in ready_packets {
-                        server.stats.write().expect("VCTP stats RwLock poisoned").reorder_released += 1;
+                        server
+                            .stats
+                            .write()
+                            .expect("VCTP stats RwLock poisoned")
+                            .reorder_released += 1;
                         if tx.send((payload, addr)).await.is_err() {
                             return; // Workers gone, exit receiver
                         }
@@ -1148,7 +1240,10 @@ impl VctpRpcServer {
     /// Handles circuit breaker, security checks, and dispatch.
     fn process_request(&self, payload: Vec<u8>, src_addr: std::net::SocketAddr) {
         // Increment request counter
-        self.stats.write().expect("VCTP stats RwLock poisoned").requests_received += 1;
+        self.stats
+            .write()
+            .expect("VCTP stats RwLock poisoned")
+            .requests_received += 1;
 
         // Graceful drain: reject new requests with 503
         if self.draining.load(Ordering::Relaxed) {
@@ -1156,7 +1251,10 @@ impl VctpRpcServer {
                 Ok(r) => r,
                 Err(_) => return,
             };
-            self.stats.write().expect("VCTP stats RwLock poisoned").circuit_broken += 1;
+            self.stats
+                .write()
+                .expect("VCTP stats RwLock poisoned")
+                .circuit_broken += 1;
             let resp = VctpRpcResponse::err(request.method, 503, "server draining");
             self.send_response(src_addr, &resp);
             return;
@@ -1166,7 +1264,10 @@ impl VctpRpcServer {
             Ok(r) => r,
             Err(e) => {
                 tracing::debug!("VCTP request parse failed: {}", e);
-                self.stats.write().expect("VCTP stats RwLock poisoned").errors += 1;
+                self.stats
+                    .write()
+                    .expect("VCTP stats RwLock poisoned")
+                    .errors += 1;
                 let resp = VctpRpcResponse::err(0, 400, format!("invalid request: {}", e));
                 self.send_response(src_addr, &resp);
                 return;
@@ -1184,13 +1285,17 @@ impl VctpRpcServer {
             namespace = %request.namespace,
             workflow_id = %request.workflow_id,
             client_addr = %src_addr,
-        ).entered();
+        )
+        .entered();
 
         let request_start = Instant::now();
 
         // Circuit breaker check
         if let Err(status) = self.check_circuit() {
-            self.stats.write().expect("VCTP stats RwLock poisoned").circuit_broken += 1;
+            self.stats
+                .write()
+                .expect("VCTP stats RwLock poisoned")
+                .circuit_broken += 1;
             let resp = VctpRpcResponse::err(seq, status, "service overloaded");
             self.send_response(src_addr, &resp);
             return;
@@ -1198,7 +1303,10 @@ impl VctpRpcServer {
 
         // Rate limit check (before auth — cheaper)
         if let Err(status) = self.check_rate_limit(&src_addr) {
-            self.stats.write().expect("VCTP stats RwLock poisoned").rate_limited += 1;
+            self.stats
+                .write()
+                .expect("VCTP stats RwLock poisoned")
+                .rate_limited += 1;
             let resp = VctpRpcResponse::err(seq, status, "rate limit exceeded");
             self.send_response(src_addr, &resp);
             return;
@@ -1206,7 +1314,10 @@ impl VctpRpcServer {
 
         // Authentication check
         if let Err(status) = self.check_auth(&request) {
-            self.stats.write().expect("VCTP stats RwLock poisoned").auth_rejected += 1;
+            self.stats
+                .write()
+                .expect("VCTP stats RwLock poisoned")
+                .auth_rejected += 1;
             tracing::warn!(
                 target: "velocity_audit",
                 event = "vctp_auth_denied",
@@ -1221,7 +1332,10 @@ impl VctpRpcServer {
 
         // Idempotency check
         if let Err(status) = self.check_idempotency(&request, seq) {
-            self.stats.write().expect("VCTP stats RwLock poisoned").idempotency_rejected += 1;
+            self.stats
+                .write()
+                .expect("VCTP stats RwLock poisoned")
+                .idempotency_rejected += 1;
             let resp = VctpRpcResponse::err(seq, status, "duplicate idempotency key");
             self.send_response(src_addr, &resp);
             return;
@@ -1270,9 +1384,15 @@ impl VctpRpcServer {
         total: u16,
         packet: &VctpPacket,
     ) {
-        self.stats.write().expect("VCTP stats RwLock poisoned").fragmented_requests += 1;
+        self.stats
+            .write()
+            .expect("VCTP stats RwLock poisoned")
+            .fragmented_requests += 1;
 
-        let mut frag_buf = self.frag_buf.write().expect("VCTP frag_buf RwLock poisoned");
+        let mut frag_buf = self
+            .frag_buf
+            .write()
+            .expect("VCTP frag_buf RwLock poisoned");
         let entry = frag_buf
             .entry(src_addr)
             .or_insert_with(|| (HashMap::new(), total));
@@ -1287,8 +1407,12 @@ impl VctpRpcServer {
             let request: VctpRpcRequest = match serde_json::from_slice(&complete_payload) {
                 Ok(r) => r,
                 Err(e) => {
-                    self.stats.write().expect("VCTP stats RwLock poisoned").errors += 1;
-                    let resp = VctpRpcResponse::err(sequence, 400, format!("invalid request: {}", e));
+                    self.stats
+                        .write()
+                        .expect("VCTP stats RwLock poisoned")
+                        .errors += 1;
+                    let resp =
+                        VctpRpcResponse::err(sequence, 400, format!("invalid request: {}", e));
                     self.send_response(src_addr, &resp);
                     return;
                 }
@@ -1296,19 +1420,28 @@ impl VctpRpcServer {
 
             // Security checks for reassembled fragments
             if let Err(status) = self.check_rate_limit(&src_addr) {
-                self.stats.write().expect("VCTP stats RwLock poisoned").rate_limited += 1;
+                self.stats
+                    .write()
+                    .expect("VCTP stats RwLock poisoned")
+                    .rate_limited += 1;
                 let resp = VctpRpcResponse::err(sequence, status, "rate limit exceeded");
                 self.send_response(src_addr, &resp);
                 return;
             }
             if let Err(status) = self.check_auth(&request) {
-                self.stats.write().expect("VCTP stats RwLock poisoned").auth_rejected += 1;
+                self.stats
+                    .write()
+                    .expect("VCTP stats RwLock poisoned")
+                    .auth_rejected += 1;
                 let resp = VctpRpcResponse::err(sequence, status, "authentication required");
                 self.send_response(src_addr, &resp);
                 return;
             }
             if let Err(status) = self.check_idempotency(&request, sequence) {
-                self.stats.write().expect("VCTP stats RwLock poisoned").idempotency_rejected += 1;
+                self.stats
+                    .write()
+                    .expect("VCTP stats RwLock poisoned")
+                    .idempotency_rejected += 1;
                 let resp = VctpRpcResponse::err(sequence, status, "duplicate idempotency key");
                 self.send_response(src_addr, &resp);
                 return;
@@ -1327,7 +1460,10 @@ impl VctpRpcServer {
             // Single packet response
             match self.transport.send_packet(addr, 0, 0, response_bytes) {
                 Ok(_) => {
-                    self.stats.write().expect("VCTP stats RwLock poisoned").responses_sent += 1;
+                    self.stats
+                        .write()
+                        .expect("VCTP stats RwLock poisoned")
+                        .responses_sent += 1;
                 }
                 Err(e) => {
                     tracing::debug!("VCTP send_packet failed: {}", e);
@@ -1339,10 +1475,18 @@ impl VctpRpcServer {
             let total = fragments.len() as u16;
             for (i, fragment) in fragments.iter().enumerate() {
                 let slab_offset = encode_fragment_meta(i as u16, total);
-                let _ = self.transport.send_packet(addr, 0, slab_offset, fragment.clone());
+                let _ = self
+                    .transport
+                    .send_packet(addr, 0, slab_offset, fragment.clone());
             }
-            self.stats.write().expect("VCTP stats RwLock poisoned").responses_sent += 1;
-            self.stats.write().expect("VCTP stats RwLock poisoned").fragmented_responses += 1;
+            self.stats
+                .write()
+                .expect("VCTP stats RwLock poisoned")
+                .responses_sent += 1;
+            self.stats
+                .write()
+                .expect("VCTP stats RwLock poisoned")
+                .fragmented_responses += 1;
         }
     }
 
@@ -1365,7 +1509,10 @@ impl VctpRpcServer {
             VctpMethods::REGISTER_NAMESPACE => self.handle_register_namespace(sequence, req),
             VctpMethods::DESCRIBE_NAMESPACE => self.handle_describe_namespace(sequence, req),
             _ => {
-                self.stats.write().expect("VCTP stats RwLock poisoned").unknown_methods += 1;
+                self.stats
+                    .write()
+                    .expect("VCTP stats RwLock poisoned")
+                    .unknown_methods += 1;
                 VctpRpcResponse::err(sequence, 404, format!("unknown method: {}", req.method))
             }
         }
@@ -1375,7 +1522,10 @@ impl VctpRpcServer {
 
     fn handle_start_workflow(&self, seq: u64, req: VctpRpcRequest) -> VctpRpcResponse {
         let wf_id = if req.workflow_id.is_empty() {
-            format!("wf-{}", self.workflow_counter.fetch_add(1, Ordering::Relaxed))
+            format!(
+                "wf-{}",
+                self.workflow_counter.fetch_add(1, Ordering::Relaxed)
+            )
         } else {
             req.workflow_id.clone()
         };
@@ -1502,8 +1652,7 @@ impl VctpRpcServer {
 
     fn handle_reset_workflow(&self, seq: u64, req: VctpRpcRequest) -> VctpRpcResponse {
         let reset_id = self.workflow_counter.fetch_add(1, Ordering::Relaxed);
-        VctpRpcResponse::ok(seq)
-            .with_workflow(req.workflow_id, format!("reset-{}", reset_id))
+        VctpRpcResponse::ok(seq).with_workflow(req.workflow_id, format!("reset-{}", reset_id))
     }
 
     fn handle_health_check(&self, seq: u64) -> VctpRpcResponse {
@@ -1547,8 +1696,7 @@ impl VctpRpcServer {
 
     fn handle_register_namespace(&self, seq: u64, _req: VctpRpcRequest) -> VctpRpcResponse {
         let _ns_id = self.namespace_counter.fetch_add(1, Ordering::Relaxed);
-        VctpRpcResponse::ok(seq)
-            .with_status("REGISTERED")
+        VctpRpcResponse::ok(seq).with_status("REGISTERED")
     }
 
     fn handle_describe_namespace(&self, seq: u64, req: VctpRpcRequest) -> VctpRpcResponse {
@@ -1844,7 +1992,8 @@ mod tests {
 
     #[test]
     fn test_auth_api_key_validation() {
-        let security = VctpSecurityConfig::with_api_keys(vec!["key-1".to_string(), "key-2".to_string()]);
+        let security =
+            VctpSecurityConfig::with_api_keys(vec!["key-1".to_string(), "key-2".to_string()]);
         assert!(security.auth_required);
         assert_eq!(security.api_keys.len(), 2);
         assert!(security.api_keys.contains(&"key-1".to_string()));
@@ -1852,8 +2001,7 @@ mod tests {
 
     #[test]
     fn test_rate_limit_config() {
-        let security = VctpSecurityConfig::default()
-            .with_rate_limit(100, 200);
+        let security = VctpSecurityConfig::default().with_rate_limit(100, 200);
         assert_eq!(security.rate_limit_rps, 100);
         assert_eq!(security.rate_limit_burst, 200);
     }
@@ -2189,8 +2337,10 @@ mod tests {
         );
         eprintln!(
             "  TX: {} packets, {} bytes | RX: {} packets, {} bytes, {} CRC failures",
-            tx_stats.packets_sent, tx_stats.bytes_sent,
-            rx_stats.packets_received, rx_stats.bytes_received,
+            tx_stats.packets_sent,
+            tx_stats.bytes_sent,
+            rx_stats.packets_received,
+            rx_stats.bytes_received,
             rx_stats.checksum_failures
         );
         eprintln!(
@@ -2202,7 +2352,10 @@ mod tests {
             "VCTP UDP benchmark: only received {}/{} packets",
             received_count, iterations
         );
-        assert_eq!(rx_stats.checksum_failures, 0, "no CRC32 failures expected on loopback");
+        assert_eq!(
+            rx_stats.checksum_failures, 0,
+            "no CRC32 failures expected on loopback"
+        );
 
         // Verify WAL actually has data (persistence is real)
         let _ = engine.sync_wal();
@@ -2212,7 +2365,11 @@ mod tests {
             "  WAL verification: {} records, {} workflows recovered from disk",
             records, workflows
         );
-        assert_eq!(workflows, iterations as usize, "WAL should have all {} workflows", iterations);
+        assert_eq!(
+            workflows, iterations as usize,
+            "WAL should have all {} workflows",
+            iterations
+        );
         wal_engine.shutdown();
 
         // Verify DB adapter also has data (dual persistence)
@@ -2221,7 +2378,11 @@ mod tests {
             "  DB verification: {} workflows persisted to database adapter",
             db_count
         );
-        assert_eq!(db_count, iterations as usize, "DB adapter should have all {} workflows", iterations);
+        assert_eq!(
+            db_count, iterations as usize,
+            "DB adapter should have all {} workflows",
+            iterations
+        );
 
         // Throughput threshold for full UDP stack with real workflow work + WAL + DB persistence.
         // Baseline varies by machine. Threshold set conservatively to catch real regressions.
@@ -2342,7 +2503,10 @@ mod tests {
         let elapsed = start.elapsed();
         let ops_per_sec = (received_count as f64 / elapsed.as_secs_f64()) as u64;
 
-        assert_eq!(received_count, iterations, "should receive all start-workflow packets");
+        assert_eq!(
+            received_count, iterations,
+            "should receive all start-workflow packets"
+        );
 
         // Verify both persistence layers
         let _ = engine.sync_wal();
@@ -2357,12 +2521,22 @@ mod tests {
             "  Persistence verified: WAL {} records/{} workflows, DB {} workflows",
             records, workflows, db_count
         );
-        assert_eq!(workflows, iterations as usize, "WAL should have all workflows");
-        assert_eq!(db_count, iterations as usize, "DB adapter should have all workflows");
+        assert_eq!(
+            workflows, iterations as usize,
+            "WAL should have all workflows"
+        );
+        assert_eq!(
+            db_count, iterations as usize,
+            "DB adapter should have all workflows"
+        );
         wal_engine.shutdown();
 
         // Start-workflow is heavier (creates workflow in engine), lower threshold.
-        assert!(ops_per_sec >= 20, "Start-workflow UDP throughput regression: {} ops/s < 20 ops/s", ops_per_sec);
+        assert!(
+            ops_per_sec >= 20,
+            "Start-workflow UDP throughput regression: {} ops/s < 20 ops/s",
+            ops_per_sec
+        );
 
         // Cleanup
         engine.shutdown();
@@ -2380,8 +2554,7 @@ mod tests {
         // ── Phase 1: Write workflows + steps to WAL ──
         let write_start = Instant::now();
         let _keys = {
-            let engine = WorkflowEngine::with_wal(&wal_path, 16 * 1024 * 1024)
-                .expect("WAL open");
+            let engine = WorkflowEngine::with_wal(&wal_path, 16 * 1024 * 1024).expect("WAL open");
             let mut keys = Vec::with_capacity(num_workflows);
             for i in 0..num_workflows {
                 let key = engine.start_workflow(
@@ -2397,7 +2570,9 @@ mod tests {
             // Persist all steps (WAL append per step)
             for &key in &keys {
                 for step in 0..steps_per_workflow {
-                    engine.persist_step(key, step, "default").expect("persist_step");
+                    engine
+                        .persist_step(key, step, "default")
+                        .expect("persist_step");
                 }
             }
             let _ = engine.sync_wal(); // Force fsync
@@ -2408,8 +2583,8 @@ mod tests {
         // ── Phase 2: Simulate crash and recover from WAL ──
         let recover_start = Instant::now();
         let (records, workflows) = {
-            let engine = WorkflowEngine::with_wal(&wal_path, 16 * 1024 * 1024)
-                .expect("WAL recovery open");
+            let engine =
+                WorkflowEngine::with_wal(&wal_path, 16 * 1024 * 1024).expect("WAL recovery open");
             let result = engine.recover_from_wal().expect("WAL recovery");
             result
         };
@@ -2424,15 +2599,14 @@ mod tests {
         );
         assert_eq!(
             workflows, num_workflows,
-            "WAL recovery should restore all {} workflows", num_workflows
+            "WAL recovery should restore all {} workflows",
+            num_workflows
         );
 
         let write_ops = (num_workflows as f64 / write_elapsed.as_secs_f64()) as u64;
         let recover_ops = (num_workflows as f64 / recover_elapsed.as_secs_f64()) as u64;
 
-        eprintln!(
-            "VCTP WAL durability benchmark:"
-        );
+        eprintln!("VCTP WAL durability benchmark:");
         eprintln!(
             "  Write: {} workflows x {} steps in {:?} ({} wf/s)",
             num_workflows, steps_per_workflow, write_elapsed, write_ops
@@ -2443,14 +2617,17 @@ mod tests {
         );
         eprintln!(
             "  Total WAL records: {} ({} bytes each ≈ {} KB total)",
-            records, "~64", records * 64 / 1024
+            records,
+            "~64",
+            records * 64 / 1024
         );
 
         // Recovery should be fast (< 5 seconds for 1000 workflows)
         assert!(
             recover_elapsed.as_secs() < 5,
             "WAL recovery too slow: {:?} for {} workflows",
-            recover_elapsed, num_workflows
+            recover_elapsed,
+            num_workflows
         );
 
         // Cleanup
@@ -2520,9 +2697,18 @@ mod tests {
 
         // Verify header structure
         assert_eq!(u32::from_le_bytes(packet[0..4].try_into().unwrap()), magic);
-        assert_eq!(u64::from_le_bytes(packet[4..12].try_into().unwrap()), sequence);
-        assert_eq!(u64::from_le_bytes(packet[12..20].try_into().unwrap()), method);
-        assert_eq!(u32::from_le_bytes(packet[24..28].try_into().unwrap()) as usize, payload.len());
+        assert_eq!(
+            u64::from_le_bytes(packet[4..12].try_into().unwrap()),
+            sequence
+        );
+        assert_eq!(
+            u64::from_le_bytes(packet[12..20].try_into().unwrap()),
+            method
+        );
+        assert_eq!(
+            u32::from_le_bytes(packet[24..28].try_into().unwrap()) as usize,
+            payload.len()
+        );
 
         // Verify payload extraction
         let extracted_payload = &packet[28..28 + payload.len()];
@@ -2614,7 +2800,9 @@ mod tests {
 
         // Set up a raw UDP client socket (simulates external client)
         let client_socket = UdpSocket::bind("127.0.0.1:0").unwrap();
-        client_socket.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        client_socket
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
         client_socket.connect(rx_addr).unwrap();
 
         let iterations: u64 = 200;
@@ -2645,7 +2833,8 @@ mod tests {
             let tx_transport = VctpTransport::new(VctpTransportConfig {
                 bind_addr: "127.0.0.1:0".to_string(),
                 ..Default::default()
-            }).unwrap();
+            })
+            .unwrap();
 
             // Measure E2E: encode → send → server process → response
             let start = Instant::now();
@@ -2678,7 +2867,10 @@ mod tests {
         let p999 = latencies_us[(n * 999 / 1000).min(n - 1)];
         let mean = latencies_us.iter().sum::<f64>() / n as f64;
 
-        eprintln!("VCTP E2E round-trip latency benchmark ({} iterations):", iterations);
+        eprintln!(
+            "VCTP E2E round-trip latency benchmark ({} iterations):",
+            iterations
+        );
         eprintln!("  p50:  {:.1}µs", p50);
         eprintln!("  p99:  {:.1}µs", p99);
         eprintln!("  p999: {:.1}µs", p999);
@@ -2805,12 +2997,25 @@ mod tests {
 
         let stats = server.stats();
         eprintln!("VCTP concurrent stress benchmark:");
-        eprintln!("  {} clients × {} requests = {} expected", num_clients, requests_per_client, total_expected);
-        eprintln!("  Received: {} / {} ({:.1}%)", received_count, total_expected,
-            if total_expected > 0 { received_count as f64 / total_expected as f64 * 100.0 } else { 0.0 });
+        eprintln!(
+            "  {} clients × {} requests = {} expected",
+            num_clients, requests_per_client, total_expected
+        );
+        eprintln!(
+            "  Received: {} / {} ({:.1}%)",
+            received_count,
+            total_expected,
+            if total_expected > 0 {
+                received_count as f64 / total_expected as f64 * 100.0
+            } else {
+                0.0
+            }
+        );
         eprintln!("  Throughput: {} ops/s", ops_per_sec);
-        eprintln!("  Errors: {}, Rate limited: {}, Circuit broken: {}",
-            stats.errors, stats.rate_limited, stats.circuit_broken);
+        eprintln!(
+            "  Errors: {}, Rate limited: {}, Circuit broken: {}",
+            stats.errors, stats.rate_limited, stats.circuit_broken
+        );
         eprintln!("  Duration: {:?}", elapsed);
 
         // Verify WAL
@@ -2824,7 +3029,8 @@ mod tests {
         assert!(
             received_count > total_expected * 90 / 100,
             "Stress test: only received {}/{} packets (>90% expected)",
-            received_count, total_expected
+            received_count,
+            total_expected
         );
         assert!(
             ops_per_sec >= 100,
@@ -2897,13 +3103,7 @@ mod tests {
             VctpSecurityConfig::with_api_keys(vec!["vctp-key".to_string()]),
         );
         let client_addr: std::net::SocketAddr = "127.0.0.1:9".parse().unwrap();
-        let rejected = || {
-            server
-                .stats
-                .read()
-                .expect("stats poisoned")
-                .auth_rejected
-        };
+        let rejected = || server.stats.read().expect("stats poisoned").auth_rejected;
 
         // 1. No credentials → rejected, workflow not created.
         let req = dispatch_req(VctpMethods::START_WORKFLOW, "sec-wf-none");
@@ -2938,7 +3138,8 @@ mod tests {
         let start = server.dispatch(1, dispatch_req(VctpMethods::START_WORKFLOW, "disp-wf-2"));
         assert_eq!(start.status, 0);
 
-        let describe = server.dispatch(2, dispatch_req(VctpMethods::DESCRIBE_WORKFLOW, "disp-wf-2"));
+        let describe =
+            server.dispatch(2, dispatch_req(VctpMethods::DESCRIBE_WORKFLOW, "disp-wf-2"));
         assert_eq!(describe.status, 0);
         assert_eq!(describe.run_status.as_deref(), Some("COMPLETED"));
 
@@ -2958,13 +3159,17 @@ mod tests {
         assert_eq!(batch_resp.status, 0);
         assert_eq!(batch_resp.count, Some(3));
 
-        let complete = server.dispatch(7, dispatch_req(VctpMethods::COMPLETE_WORKFLOW, "disp-wf-2"));
+        let complete =
+            server.dispatch(7, dispatch_req(VctpMethods::COMPLETE_WORKFLOW, "disp-wf-2"));
         assert_eq!(complete.status, 0);
 
         let cancel = server.dispatch(8, dispatch_req(VctpMethods::CANCEL_WORKFLOW, "disp-wf-2"));
         assert_eq!(cancel.status, 0);
 
-        let terminate = server.dispatch(9, dispatch_req(VctpMethods::TERMINATE_WORKFLOW, "disp-wf-2"));
+        let terminate = server.dispatch(
+            9,
+            dispatch_req(VctpMethods::TERMINATE_WORKFLOW, "disp-wf-2"),
+        );
         assert_eq!(terminate.status, 0);
 
         let reset = server.dispatch(10, dispatch_req(VctpMethods::RESET_WORKFLOW, "disp-wf-2"));
@@ -3002,7 +3207,8 @@ mod tests {
         let resp = server.dispatch(1, dispatch_req(VctpMethods::SIGNAL_WITH_START, "disp-wf-4"));
         assert_eq!(resp.status, 0);
         // The workflow must exist afterwards (describe resolves it).
-        let describe = server.dispatch(2, dispatch_req(VctpMethods::DESCRIBE_WORKFLOW, "disp-wf-4"));
+        let describe =
+            server.dispatch(2, dispatch_req(VctpMethods::DESCRIBE_WORKFLOW, "disp-wf-4"));
         assert_eq!(describe.status, 0);
     }
 
@@ -3034,9 +3240,16 @@ mod tests {
         // Buffer should have dropped old packets beyond its depth
         // The buffer depth is 64, so it can't hold all 1000 out-of-order packets
         let held = buf.held_count();
-        eprintln!("Reorder buffer held after 1000 reverse-order inserts: {}", held);
+        eprintln!(
+            "Reorder buffer held after 1000 reverse-order inserts: {}",
+            held
+        );
         // Should not panic or corrupt — graceful degradation
-        assert!(held <= 64, "Buffer should not hold more than its depth: {}", held);
+        assert!(
+            held <= 64,
+            "Buffer should not hold more than its depth: {}",
+            held
+        );
     }
 
     /// Chaos test: Rapid packet flood — send 10,000 packets through the server.
@@ -3077,10 +3290,19 @@ mod tests {
         }
 
         let stats = server.stats();
-        eprintln!("Packet flood test: {} requests processed", stats.requests_received);
-        assert_eq!(stats.requests_received, flood_count, "All flood packets should be processed");
+        eprintln!(
+            "Packet flood test: {} requests processed",
+            stats.requests_received
+        );
+        assert_eq!(
+            stats.requests_received, flood_count,
+            "All flood packets should be processed"
+        );
         // Server should still be functional after the flood
-        assert!(!server.is_draining(), "Server should not be draining after flood");
+        assert!(
+            !server.is_draining(),
+            "Server should not be draining after flood"
+        );
     }
 
     /// Chaos test: Malformed packet handling.
@@ -3115,10 +3337,15 @@ mod tests {
         server.process_request(huge, addr);
 
         let stats = server.stats();
-        eprintln!("Malformed packet test: {} errors, {} requests",
-            stats.errors, stats.requests_received);
+        eprintln!(
+            "Malformed packet test: {} errors, {} requests",
+            stats.errors, stats.requests_received
+        );
         // Server should have counted errors but NOT crashed
-        assert!(stats.errors > 0, "Should have counted some errors from malformed packets");
+        assert!(
+            stats.errors > 0,
+            "Should have counted some errors from malformed packets"
+        );
         assert!(!server.is_draining(), "Server should still be operational");
     }
 
@@ -3186,10 +3413,15 @@ mod tests {
         }
 
         let stats = server.stats();
-        eprintln!("Drain-under-load test: {} pre-drain, {} circuit_broken",
-            stats.requests_received, stats.circuit_broken);
+        eprintln!(
+            "Drain-under-load test: {} pre-drain, {} circuit_broken",
+            stats.requests_received, stats.circuit_broken
+        );
         // Post-drain requests should have been rejected
-        assert!(stats.circuit_broken >= 50, "All post-drain requests should be rejected");
+        assert!(
+            stats.circuit_broken >= 50,
+            "All post-drain requests should be rejected"
+        );
     }
 
     // ─── Phase 7: Cross-Network VCTP Benchmark ───────────────────────────────
@@ -3242,7 +3474,9 @@ mod tests {
                 let client_id = client_id;
                 handles.push(thread::spawn(move || {
                     // Each zone uses a different source port to simulate different interfaces
-                    let socket = UdpSocket::bind(format!("127.0.0.1:{}", 30000 + zone * 1000 + client_id)).unwrap();
+                    let socket =
+                        UdpSocket::bind(format!("127.0.0.1:{}", 30000 + zone * 1000 + client_id))
+                            .unwrap();
                     socket.connect(server_addr).unwrap();
                     // Add artificial latency per zone (simulating cross-network delay)
                     let zone_latency = Duration::from_micros(zone * 100); // 0, 100, 200, 300µs
@@ -3306,19 +3540,36 @@ mod tests {
 
         let stats = server.stats();
         eprintln!("VCTP cross-network simulation benchmark:");
-        eprintln!("  {} zones × {} clients × {} requests = {} expected",
-            num_zones, clients_per_zone, requests_per_client, total_expected);
-        eprintln!("  Received: {} / {} ({:.1}%)", received_count, total_expected,
-            if total_expected > 0 { received_count as f64 / total_expected as f64 * 100.0 } else { 0.0 });
-        eprintln!("  Throughput: {} ops/s (with simulated cross-network latency)", ops_per_sec);
-        eprintln!("  Errors: {}, Rate limited: {}", stats.errors, stats.rate_limited);
+        eprintln!(
+            "  {} zones × {} clients × {} requests = {} expected",
+            num_zones, clients_per_zone, requests_per_client, total_expected
+        );
+        eprintln!(
+            "  Received: {} / {} ({:.1}%)",
+            received_count,
+            total_expected,
+            if total_expected > 0 {
+                received_count as f64 / total_expected as f64 * 100.0
+            } else {
+                0.0
+            }
+        );
+        eprintln!(
+            "  Throughput: {} ops/s (with simulated cross-network latency)",
+            ops_per_sec
+        );
+        eprintln!(
+            "  Errors: {}, Rate limited: {}",
+            stats.errors, stats.rate_limited
+        );
         eprintln!("  Duration: {:?}", elapsed);
 
         // Cross-network thresholds (lower due to simulated latency)
         assert!(
             received_count > total_expected * 85 / 100,
             "Cross-network test: only received {}/{} packets (>85% expected)",
-            received_count, total_expected
+            received_count,
+            total_expected
         );
         assert!(
             ops_per_sec >= 50,
@@ -3334,8 +3585,8 @@ mod tests {
     /// Measures the overhead of HMAC-SHA256 computation on packet throughput.
     #[test]
     fn bench_vctp_authenticated_encryption_overhead() {
-        use velocity_workflow_core::vctp::VctpCipher;
         use std::hint::black_box;
+        use velocity_workflow_core::vctp::VctpCipher;
 
         let cipher = VctpCipher::from_passphrase("benchmark-key", 42);
         let data_sizes = [64, 256, 1024, 4096];
@@ -3354,8 +3605,10 @@ mod tests {
             let ops_per_sec = (iterations as f64 / elapsed.as_secs_f64()) as u64;
             let ns_per_op = elapsed.as_nanos() / iterations as u128;
 
-            eprintln!("HMAC-SHA256 ({}B payload): {} ops/s, {} ns/op",
-                size, ops_per_sec, ns_per_op);
+            eprintln!(
+                "HMAC-SHA256 ({}B payload): {} ops/s, {} ns/op",
+                size, ops_per_sec, ns_per_op
+            );
 
             // Size-dependent threshold: larger payloads have lower throughput.
             // 4096B uses 5,000 (not 6,000) to tolerate CI/parallel-load variance.
@@ -3369,7 +3622,9 @@ mod tests {
             assert!(
                 ops_per_sec >= min_ops,
                 "HMAC-SHA256 throughput too low for {}B: {} ops/s < {}",
-                size, ops_per_sec, min_ops
+                size,
+                ops_per_sec,
+                min_ops
             );
         }
     }
@@ -3379,8 +3634,8 @@ mod tests {
     /// AES-256-GCM is the production encryption mode for VCTP traffic.
     #[test]
     fn bench_vctp_aes256gcm_encryption_throughput() {
-        use velocity_workflow_core::vctp::{Aes256GcmCipher, VctpPacket, VctpPacketHeader};
         use std::hint::black_box;
+        use velocity_workflow_core::vctp::{Aes256GcmCipher, VctpPacket, VctpPacketHeader};
 
         let cipher = Aes256GcmCipher::from_passphrase("vctp-production-bench-key-2026");
         let data_sizes = [64, 256, 1024, 4096];
@@ -3397,7 +3652,9 @@ mod tests {
             let mut ciphertexts = Vec::with_capacity(iterations);
             let start = Instant::now();
             for _ in 0..iterations {
-                ciphertexts.push(black_box(cipher.encrypt(black_box(&plaintext), black_box(seq))));
+                ciphertexts.push(black_box(
+                    cipher.encrypt(black_box(&plaintext), black_box(seq)),
+                ));
                 seq += 1;
             }
             let enc_elapsed = start.elapsed();
@@ -3416,8 +3673,10 @@ mod tests {
             let dec_ops = (iterations as f64 / dec_elapsed.as_secs_f64()) as u64;
             let dec_ns = dec_elapsed.as_nanos() / iterations as u128;
 
-            eprintln!("    {}B payload: encrypt={} ops/s ({} ns/op), decrypt={} ops/s ({} ns/op)",
-                size, enc_ops, enc_ns, dec_ops, dec_ns);
+            eprintln!(
+                "    {}B payload: encrypt={} ops/s ({} ns/op), decrypt={} ops/s ({} ns/op)",
+                size, enc_ops, enc_ns, dec_ops, dec_ns
+            );
 
             // Size-dependent threshold: larger payloads have lower throughput
             // Thresholds include 25% margin for CI/slower machines
@@ -3430,7 +3689,9 @@ mod tests {
             assert!(
                 enc_ops >= min_ops,
                 "AES-256-GCM encrypt too slow for {}B: {} ops/s < {}",
-                size, enc_ops, min_ops
+                size,
+                enc_ops,
+                min_ops
             );
         }
 
@@ -3450,15 +3711,18 @@ mod tests {
         let elapsed = start.elapsed();
         let ops = (iterations as f64 / elapsed.as_secs_f64()) as u64;
         let ns = elapsed.as_nanos() / iterations as u128;
-        eprintln!("    256B packet encrypt+decrypt: {} ops/s, {} ns/op", ops, ns);
+        eprintln!(
+            "    256B packet encrypt+decrypt: {} ops/s, {} ns/op",
+            ops, ns
+        );
     }
 
     /// Merkle chain throughput benchmark.
     /// Measures how fast we can advance the chained Merkle root (blockchain-style).
     #[test]
     fn bench_vctp_merkle_chain_throughput() {
-        use velocity_workflow_core::slab::SlabHeader;
         use std::hint::black_box;
+        use velocity_workflow_core::slab::SlabHeader;
 
         let iterations = 10_000u32;
         eprintln!();
@@ -3481,14 +3745,32 @@ mod tests {
         let ns = elapsed.as_nanos() / iterations as u128;
 
         eprintln!("    Chain step: {} ops/s, {} ns/op", ops, ns);
-        eprintln!("    Genesis root: {:02x}{:02x}...", genesis_root[0], genesis_root[1]);
-        eprintln!("    Final root:   {:02x}{:02x}...", header.merkle_root[0], header.merkle_root[1]);
-        eprintln!("    Prev root:    {:02x}{:02x}...", header.prev_merkle_root[0], header.prev_merkle_root[1]);
+        eprintln!(
+            "    Genesis root: {:02x}{:02x}...",
+            genesis_root[0], genesis_root[1]
+        );
+        eprintln!(
+            "    Final root:   {:02x}{:02x}...",
+            header.merkle_root[0], header.merkle_root[1]
+        );
+        eprintln!(
+            "    Prev root:    {:02x}{:02x}...",
+            header.prev_merkle_root[0], header.prev_merkle_root[1]
+        );
 
         // Verify chain integrity: prev_merkle_root should equal the root before the last step
-        assert_ne!(header.merkle_root, header.prev_merkle_root, "Chain should advance");
-        assert_ne!(header.merkle_root, genesis_root, "Root should differ from genesis");
-        assert_ne!(header.prev_merkle_root, [0u8; 32], "Prev root should be set");
+        assert_ne!(
+            header.merkle_root, header.prev_merkle_root,
+            "Chain should advance"
+        );
+        assert_ne!(
+            header.merkle_root, genesis_root,
+            "Root should differ from genesis"
+        );
+        assert_ne!(
+            header.prev_merkle_root, [0u8; 32],
+            "Prev root should be set"
+        );
 
         assert!(
             ops >= 100_000,
@@ -3500,8 +3782,8 @@ mod tests {
     /// VCTP replay window performance benchmark.
     #[test]
     fn bench_vctp_replay_window_performance() {
-        use velocity_workflow_core::vctp::VctpReplayWindow;
         use std::hint::black_box;
+        use velocity_workflow_core::vctp::VctpReplayWindow;
 
         let mut window = VctpReplayWindow::new(64);
         let iterations: u64 = 1_000_000;
@@ -3516,8 +3798,10 @@ mod tests {
         let ops_per_sec = (iterations as f64 / elapsed.as_secs_f64()) as u64;
         let ns_per_op = elapsed.as_nanos() / iterations as u128;
 
-        eprintln!("Replay window (1M sequential inserts): {} ops/s, {} ns/op",
-            ops_per_sec, ns_per_op);
+        eprintln!(
+            "Replay window (1M sequential inserts): {} ops/s, {} ns/op",
+            ops_per_sec, ns_per_op
+        );
 
         // Replay check should be extremely fast (bitmask operations)
         assert!(

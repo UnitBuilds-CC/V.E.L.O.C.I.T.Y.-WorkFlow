@@ -36,7 +36,9 @@ pub struct CodecError {
 
 impl CodecError {
     pub fn new(msg: impl Into<String>) -> Self {
-        Self { message: msg.into() }
+        Self {
+            message: msg.into(),
+        }
     }
 }
 
@@ -74,7 +76,6 @@ impl PayloadCodec for JsonCodec {
         Ok(data.to_vec())
     }
 }
-
 
 /// Binary codec — raw byte passthrough.
 #[derive(Debug, Clone, Copy)]
@@ -182,10 +183,7 @@ mod tests {
 
     #[test]
     fn test_codec_chain() {
-        let chain = CodecChain::new(vec![
-            Box::new(JsonCodec),
-            Box::new(BinaryCodec),
-        ]).unwrap();
+        let chain = CodecChain::new(vec![Box::new(JsonCodec), Box::new(BinaryCodec)]).unwrap();
 
         let data = br#"{"test": true}"#;
         let encoded = chain.encode(data).unwrap();

@@ -333,7 +333,7 @@ func TestConnectionSSRFProtection(t *testing.T) {
 
 func TestConnectionHealthCheck(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/health" {
+		if r.URL.Path == "/health" {
 			json.NewEncoder(w).Encode(map[string]string{"status": "healthy"})
 			return
 		}
@@ -357,7 +357,7 @@ func TestConnectionHealthCheck(t *testing.T) {
 
 func TestConnectionStartWorkflow(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == "POST" && r.URL.Path == "/api/workflows" {
+		if r.Method == "POST" && r.URL.Path == "/api/v1/workflows" {
 			json.NewEncoder(w).Encode(map[string]string{
 				"workflowId": "wf-test",
 				"runId":      "run-test-1",
@@ -391,7 +391,7 @@ func TestConnectionStartWorkflow(t *testing.T) {
 
 func TestConnectionDescribeWorkflow(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == "GET" && r.URL.Path == "/api/workflows/wf-1" {
+		if r.Method == "GET" && r.URL.Path == "/api/v1/workflows/wf-1" {
 			json.NewEncoder(w).Encode(map[string]interface{}{
 				"workflowId": "wf-1",
 				"runId":      "run-1",
@@ -426,7 +426,7 @@ func TestConnectionDescribeWorkflow(t *testing.T) {
 func TestConnectionSignalWorkflow(t *testing.T) {
 	signalReceived := false
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == "POST" && r.URL.Path == "/api/workflows/wf-1/signal" {
+		if r.Method == "POST" && r.URL.Path == "/api/v1/workflows/wf-1/signal" {
 			signalReceived = true
 			w.WriteHeader(200)
 			json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
@@ -480,11 +480,11 @@ func TestConnectionHTTPError(t *testing.T) {
 func newMockServer() *httptest.Server {
 	mux := http.NewServeMux()
 
-	mux.HandleFunc("/api/health", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]string{"status": "healthy"})
 	})
 
-	mux.HandleFunc("/api/workflows", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/v1/workflows", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == "POST" {
 			var req StartWorkflowRequest
 			json.NewDecoder(r.Body).Decode(&req)
@@ -499,7 +499,7 @@ func newMockServer() *httptest.Server {
 		})
 	})
 
-	mux.HandleFunc("/api/workflows/wf-1", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/v1/workflows/wf-1", func(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]interface{}{
 			"workflowId": "wf-1",
 			"runId":      "run-1",
@@ -508,30 +508,30 @@ func newMockServer() *httptest.Server {
 		})
 	})
 
-	mux.HandleFunc("/api/workflows/wf-1/signal", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/v1/workflows/wf-1/signal", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(200)
 		json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
 	})
 
-	mux.HandleFunc("/api/workflows/wf-1/query", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/v1/workflows/wf-1/query", func(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]interface{}{"result": "query-result"})
 	})
 
-	mux.HandleFunc("/api/workflows/wf-1/terminate", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/v1/workflows/wf-1/terminate", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(200)
 		json.NewEncoder(w).Encode(map[string]string{"status": "terminated"})
 	})
 
-	mux.HandleFunc("/api/workflows/wf-1/cancel", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/v1/workflows/wf-1/cancel", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(200)
 		json.NewEncoder(w).Encode(map[string]string{"status": "cancelled"})
 	})
 
-	mux.HandleFunc("/api/workflows/wf-1/update", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/v1/workflows/wf-1/update", func(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]interface{}{"result": "updated"})
 	})
 
-	mux.HandleFunc("/api/workflows/wf-1/reset", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/v1/workflows/wf-1/reset", func(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]string{"runId": "run-reset-1"})
 	})
 

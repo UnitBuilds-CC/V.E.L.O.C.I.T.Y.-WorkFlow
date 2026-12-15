@@ -129,7 +129,10 @@ impl RingHash {
             let key = hash_key(&format!("{}:{}", identity, i));
             ring.insert(key, identity.clone());
         }
-        self.members.write().unwrap_or_else(|e| e.into_inner()).insert(identity, host);
+        self.members
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(identity, host);
         self.stats.members_added.fetch_add(1, Ordering::Relaxed);
         self.stats.rebalances.fetch_add(1, Ordering::Relaxed);
     }
@@ -140,7 +143,10 @@ impl RingHash {
             let key = hash_key(&format!("{}:{}", identity, i));
             ring.remove(&key);
         }
-        self.members.write().unwrap_or_else(|e| e.into_inner()).remove(identity);
+        self.members
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(identity);
         self.stats.members_removed.fetch_add(1, Ordering::Relaxed);
         self.stats.rebalances.fetch_add(1, Ordering::Relaxed);
     }
@@ -157,7 +163,11 @@ impl RingHash {
             .next()
             .or_else(|| ring.iter().next())
             .map(|(_, id)| id.clone())?;
-        self.members.read().unwrap_or_else(|e| e.into_inner()).get(&identity).cloned()
+        self.members
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&identity)
+            .cloned()
     }
 
     pub fn lookup_shard(&self, shard_id: u32) -> Option<HostInfo> {
@@ -169,12 +179,18 @@ impl RingHash {
     }
 
     pub fn all_members(&self) -> Vec<HostInfo> {
-        self.members.read().unwrap_or_else(|e| e.into_inner()).values().cloned().collect()
+        self.members
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .values()
+            .cloned()
+            .collect()
     }
 
     pub fn active_members(&self) -> Vec<HostInfo> {
         self.members
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .values()
             .filter(|h| h.is_active())
             .cloned()
@@ -183,7 +199,8 @@ impl RingHash {
 
     pub fn members_for_role(&self, role: ServiceRole) -> Vec<HostInfo> {
         self.members
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .values()
             .filter(|h| h.has_role(role) && h.is_active())
             .cloned()
@@ -240,7 +257,8 @@ impl HealthChecker {
             last_error: None,
         };
         self.results
-            .write().unwrap_or_else(|e| e.into_inner())
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
             .insert(identity.into(), result.clone());
         self.stats.checks_performed.fetch_add(1, Ordering::Relaxed);
         self.stats.healthy_count.fetch_add(1, Ordering::Relaxed);
@@ -257,18 +275,24 @@ impl HealthChecker {
             last_error: Some(error.into()),
         };
         self.results
-            .write().unwrap_or_else(|e| e.into_inner())
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
             .insert(identity.into(), result);
         self.stats.unhealthy_count.fetch_add(1, Ordering::Relaxed);
     }
 
     pub fn get_result(&self, identity: &str) -> Option<HealthResult> {
-        self.results.read().unwrap_or_else(|e| e.into_inner()).get(identity).cloned()
+        self.results
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(identity)
+            .cloned()
     }
 
     pub fn healthy_hosts(&self) -> Vec<String> {
         self.results
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .iter()
             .filter(|(_, r)| r.healthy)
             .map(|(id, _)| id.clone())
@@ -277,7 +301,8 @@ impl HealthChecker {
 
     pub fn unhealthy_hosts(&self) -> Vec<String> {
         self.results
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .iter()
             .filter(|(_, r)| !r.healthy)
             .map(|(id, _)| id.clone())
@@ -340,17 +365,25 @@ impl ClusterTopology {
                 map.insert(shard_id, host.identity);
             }
         }
-        *self.shard_to_host.write().unwrap_or_else(|e| e.into_inner()) = map;
+        *self
+            .shard_to_host
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = map;
         self.stats.topology_updates.fetch_add(1, Ordering::Relaxed);
     }
 
     pub fn get_host_for_shard(&self, shard_id: u32) -> Option<String> {
-        self.shard_to_host.read().unwrap_or_else(|e| e.into_inner()).get(&shard_id).cloned()
+        self.shard_to_host
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&shard_id)
+            .cloned()
     }
 
     pub fn shards_on_host(&self, host_identity: &str) -> Vec<u32> {
         self.shard_to_host
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .iter()
             .filter(|(_, h)| *h == host_identity)
             .map(|(s, _)| *s)
@@ -361,7 +394,12 @@ impl ClusterTopology {
         let members = self.ring.all_members();
         let active = members.iter().filter(|m| m.is_active()).count();
         let mut host_shard_counts: HashMap<String, usize> = HashMap::new();
-        for (_, host) in self.shard_to_host.read().unwrap_or_else(|e| e.into_inner()).iter() {
+        for (_, host) in self
+            .shard_to_host
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+        {
             *host_shard_counts.entry(host.clone()).or_insert(0) += 1;
         }
         let balanced = if host_shard_counts.is_empty() {

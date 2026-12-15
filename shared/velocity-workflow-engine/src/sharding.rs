@@ -199,12 +199,18 @@ impl ShardManager {
 
     /// Add a host to the hash ring.
     pub fn add_host(&self, host: &str) {
-        self.hash_ring.lock().unwrap_or_else(|e| e.into_inner()).add_host(host);
+        self.hash_ring
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .add_host(host);
     }
 
     /// Remove a host from the hash ring.
     pub fn remove_host(&self, host: &str) -> bool {
-        self.hash_ring.lock().unwrap_or_else(|e| e.into_inner()).remove_host(host)
+        self.hash_ring
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove_host(host)
     }
 
     /// Assign a shard to a host.
@@ -221,14 +227,21 @@ impl ShardManager {
 
     /// Get the owner of a shard.
     pub fn get_owner(&self, shard_id: u32) -> Option<String> {
-        self.shard_owners.lock().unwrap_or_else(|e| e.into_inner()).get(&shard_id).cloned()
+        self.shard_owners
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&shard_id)
+            .cloned()
     }
 
     pub fn shard_count(&self) -> u32 {
         self.shard_count
     }
     pub fn assigned_count(&self) -> usize {
-        self.shard_owners.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.shard_owners
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     /// Get all shards assigned to a host.
@@ -251,7 +264,10 @@ impl ShardManager {
 
     /// Get the number of hosts on the ring.
     pub fn host_count(&self) -> usize {
-        self.hash_ring.lock().unwrap_or_else(|e| e.into_inner()).host_count()
+        self.hash_ring
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .host_count()
     }
 
     /// Migrate a shard from one host to another (manual rebalance).

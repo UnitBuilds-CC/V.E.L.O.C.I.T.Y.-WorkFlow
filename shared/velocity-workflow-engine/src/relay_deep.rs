@@ -108,13 +108,21 @@ impl RelayEndpointManager {
     }
 
     pub fn get_endpoint(&self, id: &str) -> Option<RelayEndpoint> {
-        self.endpoints.read().unwrap_or_else(|e| e.into_inner()).get(id).cloned()
+        self.endpoints
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(id)
+            .cloned()
     }
 
     pub fn get_endpoint_by_name(&self, name: &str) -> Option<RelayEndpoint> {
         let name_index = self.name_index.read().unwrap_or_else(|e| e.into_inner());
         let id = name_index.get(name)?;
-        self.endpoints.read().unwrap_or_else(|e| e.into_inner()).get(id).cloned()
+        self.endpoints
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(id)
+            .cloned()
     }
 
     pub fn update_endpoint(
@@ -154,7 +162,12 @@ impl RelayEndpointManager {
     }
 
     pub fn list_endpoints(&self) -> Vec<RelayEndpoint> {
-        self.endpoints.read().unwrap_or_else(|e| e.into_inner()).values().cloned().collect()
+        self.endpoints
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .values()
+            .cloned()
+            .collect()
     }
 
     pub fn stats(&self) -> &EndpointManagerStats {
@@ -339,7 +352,11 @@ impl RelayOperationManager {
     }
 
     pub fn get_operation(&self, operation_id: &str) -> Option<RelayOperation> {
-        self.operations.read().unwrap_or_else(|e| e.into_inner()).get(operation_id).cloned()
+        self.operations
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(operation_id)
+            .cloned()
     }
 
     pub fn get_operations_for_endpoint(&self, endpoint_id: &str) -> Vec<RelayOperation> {

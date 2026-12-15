@@ -35,7 +35,10 @@ impl TemporalClient {
         }
 
         tracing::info!("Connected to Temporal at {}", base_url);
-        Ok(Self { client, base_url: base_url.trim_end_matches('/').to_string() })
+        Ok(Self {
+            client,
+            base_url: base_url.trim_end_matches('/').to_string(),
+        })
     }
 
     /// Run a workload operation. Returns latency in microseconds.
@@ -99,7 +102,10 @@ impl TemporalClient {
         if !resp.status().is_success() {
             let status = resp.status();
             let body = resp.text().await.unwrap_or_default();
-            return Err(format!("Temporal {} failed: {} — {}", endpoint, status, body));
+            return Err(format!(
+                "Temporal {} failed: {} — {}",
+                endpoint, status, body
+            ));
         }
         Ok(())
     }

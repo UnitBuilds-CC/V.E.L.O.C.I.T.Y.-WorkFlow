@@ -4,14 +4,14 @@
 //! the velocity-classic-server (not HTTP JSON-RPC).
 
 use std::time::Instant;
-use velocity_nmcp_protocol::NmcpShmemClient;
 use velocity_classic::nmcp_router::ClassicFrameTypes;
+use velocity_nmcp_protocol::NmcpShmemClient;
 
 fn main() {
     println!("=== NMCP Binary Protocol Benchmark ===\n");
 
     let shmem_path = "/tmp/velocity-classic.nmcp";
-    
+
     // Connect to the velocity-classic-server via shared memory
     let client = NmcpShmemClient::new(shmem_path.to_string());
 
@@ -35,7 +35,7 @@ fn main() {
 
 fn bench_health_check(client: &NmcpShmemClient, iterations: usize) {
     println!("--- Health Check ({} iterations) ---", iterations);
-    
+
     // Warmup
     for _ in 0..10 {
         let _ = client.call(ClassicFrameTypes::HEALTH_CHECK, b"{}".to_vec());
@@ -63,7 +63,7 @@ fn bench_health_check(client: &NmcpShmemClient, iterations: usize) {
 
 fn bench_start_workflow(client: &NmcpShmemClient, iterations: usize) {
     println!("\n--- START_WORKFLOW ({} iterations) ---", iterations);
-    
+
     let payload = serde_json::json!({
         "workflow_id": "bench-wf-001",
         "workflow_type": "bench_echo",
@@ -78,7 +78,10 @@ fn bench_start_workflow(client: &NmcpShmemClient, iterations: usize) {
             "workflow_type": "bench_echo",
             "input": {"message": "warmup"}
         });
-        let _ = client.call(ClassicFrameTypes::START_WORKFLOW, serde_json::to_vec(&p).unwrap());
+        let _ = client.call(
+            ClassicFrameTypes::START_WORKFLOW,
+            serde_json::to_vec(&p).unwrap(),
+        );
     }
 
     let mut latencies = Vec::with_capacity(iterations);
@@ -110,7 +113,7 @@ fn bench_start_workflow(client: &NmcpShmemClient, iterations: usize) {
 
 fn bench_signal_workflow(client: &NmcpShmemClient, iterations: usize) {
     println!("\n--- SIGNAL_WORKFLOW ({} iterations) ---", iterations);
-    
+
     // First, start a workflow to signal
     let wf_id = "signal-test-wf";
     let start_payload = serde_json::json!({
@@ -118,8 +121,11 @@ fn bench_signal_workflow(client: &NmcpShmemClient, iterations: usize) {
         "workflow_type": "bench_echo",
         "input": {"message": "signal test"}
     });
-    
-    match client.call(ClassicFrameTypes::START_WORKFLOW, serde_json::to_vec(&start_payload).unwrap()) {
+
+    match client.call(
+        ClassicFrameTypes::START_WORKFLOW,
+        serde_json::to_vec(&start_payload).unwrap(),
+    ) {
         Ok(_) => println!("Started workflow {} for signal test", wf_id),
         Err(e) => {
             eprintln!("Failed to start workflow for signal test: {}", e);
@@ -161,7 +167,7 @@ fn bench_signal_workflow(client: &NmcpShmemClient, iterations: usize) {
 
 fn bench_query_workflow(client: &NmcpShmemClient, iterations: usize) {
     println!("\n--- QUERY_WORKFLOW ({} iterations) ---", iterations);
-    
+
     // First, start a workflow to query
     let wf_id = "query-test-wf";
     let start_payload = serde_json::json!({
@@ -169,8 +175,11 @@ fn bench_query_workflow(client: &NmcpShmemClient, iterations: usize) {
         "workflow_type": "bench_echo",
         "input": {"message": "query test"}
     });
-    
-    match client.call(ClassicFrameTypes::START_WORKFLOW, serde_json::to_vec(&start_payload).unwrap()) {
+
+    match client.call(
+        ClassicFrameTypes::START_WORKFLOW,
+        serde_json::to_vec(&start_payload).unwrap(),
+    ) {
         Ok(_) => println!("Started workflow {} for query test", wf_id),
         Err(e) => {
             eprintln!("Failed to start workflow for query test: {}", e);
@@ -217,14 +226,22 @@ fn print_stats(operation: &str, latencies: &[f64], successes: usize, total: usiz
 
     let mut sorted = latencies.to_vec();
     sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    
+
     let p50 = sorted[sorted.len() / 2];
     let p99 = sorted[(sorted.len() as f64 * 0.99) as usize];
     let mean = latencies.iter().sum::<f64>() / latencies.len() as f64;
     let ops_per_sec = 1000.0 / mean;
 
     println!("  {}:", operation);
-    println!("    p50: {:.3}ms | p99: {:.3}ms | mean: {:.3}ms", p50, p99, mean);
+    println!(
+        "    p50: {:.3}ms | p99: {:.3}ms | mean: {:.3}ms",
+        p50, p99, mean
+    );
     println!("    Throughput: {:.1} ops/s", ops_per_sec);
-    println!("    Success: {}/{} ({:.1}%)", successes, total, (successes as f64 / total as f64) * 100.0);
+    println!(
+        "    Success: {}/{} ({:.1}%)",
+        successes,
+        total,
+        (successes as f64 / total as f64) * 100.0
+    );
 }

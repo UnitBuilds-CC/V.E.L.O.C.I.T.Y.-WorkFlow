@@ -109,7 +109,10 @@ impl WorkerRegistry {
         let entries = journal.replay()?;
 
         let mut workers = self.workers.write().unwrap_or_else(|e| e.into_inner());
-        let mut q2w = self.queue_to_workers.write().unwrap_or_else(|e| e.into_inner());
+        let mut q2w = self
+            .queue_to_workers
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         let mut max_id = 0u64;
 
         for entry in &entries {
@@ -217,7 +220,10 @@ impl WorkerRegistry {
             total_dispatched: 0,
         };
 
-        self.workers.write().unwrap_or_else(|e| e.into_inner()).insert(worker_id, info.clone());
+        self.workers
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(worker_id, info.clone());
 
         // Persist registration to journal
         if let Some(ref jm) = self.journal_manager {
@@ -226,7 +232,10 @@ impl WorkerRegistry {
         }
 
         // Update reverse index
-        let mut q2w = self.queue_to_workers.write().unwrap_or_else(|e| e.into_inner());
+        let mut q2w = self
+            .queue_to_workers
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         for &h in &tq_hashes {
             q2w.entry(h).or_default().insert(worker_id);
         }
@@ -240,10 +249,18 @@ impl WorkerRegistry {
         if let Some(info) = workers.remove(&worker_id) {
             // Persist unregistration to journal
             if let Some(ref jm) = self.journal_manager {
-                let _ = jm.append(self.journal_key, OP_UNREGISTER, &worker_id.to_le_bytes(), &[]);
+                let _ = jm.append(
+                    self.journal_key,
+                    OP_UNREGISTER,
+                    &worker_id.to_le_bytes(),
+                    &[],
+                );
             }
             // Clean up reverse index
-            let mut q2w = self.queue_to_workers.write().unwrap_or_else(|e| e.into_inner());
+            let mut q2w = self
+                .queue_to_workers
+                .write()
+                .unwrap_or_else(|e| e.into_inner());
             for h in &info.task_queue_hashes {
                 if let Some(set) = q2w.get_mut(h) {
                     set.remove(&worker_id);
@@ -320,7 +337,10 @@ impl WorkerRegistry {
         if let Some(info) = workers.get_mut(&worker_id) {
             info.task_queue_hashes.insert(tq_hash);
         }
-        let mut q2w = self.queue_to_workers.write().unwrap_or_else(|e| e.into_inner());
+        let mut q2w = self
+            .queue_to_workers
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         q2w.entry(tq_hash).or_default().insert(worker_id);
     }
 
@@ -330,7 +350,10 @@ impl WorkerRegistry {
         if let Some(info) = workers.get_mut(&worker_id) {
             info.task_queue_hashes.remove(&tq_hash);
         }
-        let mut q2w = self.queue_to_workers.write().unwrap_or_else(|e| e.into_inner());
+        let mut q2w = self
+            .queue_to_workers
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         if let Some(set) = q2w.get_mut(&tq_hash) {
             set.remove(&worker_id);
         }
@@ -338,7 +361,10 @@ impl WorkerRegistry {
 
     /// Get workers that can handle a specific task queue.
     pub fn get_workers_for_queue(&self, tq_hash: u64) -> Vec<u64> {
-        let q2w = self.queue_to_workers.read().unwrap_or_else(|e| e.into_inner());
+        let q2w = self
+            .queue_to_workers
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         q2w.get(&tq_hash)
             .map(|s| s.iter().copied().collect())
             .unwrap_or_default()
@@ -347,7 +373,10 @@ impl WorkerRegistry {
     /// Get workers with available capacity for a task queue.
     pub fn get_available_workers(&self, tq_hash: u64) -> Vec<u64> {
         let workers = self.workers.read().unwrap_or_else(|e| e.into_inner());
-        let q2w = self.queue_to_workers.read().unwrap_or_else(|e| e.into_inner());
+        let q2w = self
+            .queue_to_workers
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         q2w.get(&tq_hash)
             .map(|set| {
                 set.iter()
@@ -370,7 +399,10 @@ impl WorkerRegistry {
     /// Prefers: 1) workers with sticky affinity, 2) least-loaded workers, 3) round-robin.
     pub fn select_worker(&self, tq_hash: u64) -> Option<u64> {
         let workers = self.workers.read().unwrap_or_else(|e| e.into_inner());
-        let q2w = self.queue_to_workers.read().unwrap_or_else(|e| e.into_inner());
+        let q2w = self
+            .queue_to_workers
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
 
         let candidates = q2w.get(&tq_hash)?;
         let mut best: Option<(u64, (u32, u64))> = None; // (worker_id, (score_load, total_dispatched))
@@ -392,7 +424,10 @@ impl WorkerRegistry {
                 };
                 let score = (w.current_load + affinity_penalty, w.total_dispatched);
 
-                if best.as_ref().map_or(true, |(_, best_score)| score < *best_score) {
+                if best
+                    .as_ref()
+                    .map_or(true, |(_, best_score)| score < *best_score)
+                {
                     best = Some((wid, score));
                 }
             }
@@ -426,7 +461,11 @@ impl WorkerRegistry {
 
     /// Get info for a specific worker.
     pub fn get_worker(&self, worker_id: u64) -> Option<WorkerInfo> {
-        self.workers.read().unwrap_or_else(|e| e.into_inner()).get(&worker_id).cloned()
+        self.workers
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&worker_id)
+            .cloned()
     }
 
     /// Total number of registered workers.
@@ -437,7 +476,8 @@ impl WorkerRegistry {
     /// Count of active workers.
     pub fn active_worker_count(&self) -> usize {
         self.workers
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .values()
             .filter(|w| w.status == WorkerStatus::Active)
             .count()
@@ -446,7 +486,8 @@ impl WorkerRegistry {
     /// Count of draining workers.
     pub fn draining_worker_count(&self) -> usize {
         self.workers
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .values()
             .filter(|w| w.status == WorkerStatus::Draining)
             .count()
@@ -454,7 +495,12 @@ impl WorkerRegistry {
 
     /// List all worker IDs.
     pub fn list_worker_ids(&self) -> Vec<u64> {
-        self.workers.read().unwrap_or_else(|e| e.into_inner()).keys().copied().collect()
+        self.workers
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .copied()
+            .collect()
     }
 
     /// Detect workers that haven't heartbeated within the timeout and mark them unhealthy.
@@ -476,7 +522,8 @@ impl WorkerRegistry {
     /// Get total tasks completed across all workers.
     pub fn total_tasks_completed(&self) -> u64 {
         self.workers
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .values()
             .map(|w| w.tasks_completed)
             .sum()
@@ -485,7 +532,8 @@ impl WorkerRegistry {
     /// Get total tasks failed across all workers.
     pub fn total_tasks_failed(&self) -> u64 {
         self.workers
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .values()
             .map(|w| w.tasks_failed)
             .sum()
@@ -494,7 +542,8 @@ impl WorkerRegistry {
     /// Get total current load across all workers.
     pub fn total_current_load(&self) -> u32 {
         self.workers
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .values()
             .map(|w| w.current_load)
             .sum()
@@ -503,7 +552,8 @@ impl WorkerRegistry {
     /// Get total capacity across all active workers.
     pub fn total_capacity(&self) -> u32 {
         self.workers
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .values()
             .filter(|w| w.status == WorkerStatus::Active)
             .map(|w| w.max_concurrent_tasks.saturating_sub(w.current_load))
@@ -577,19 +627,25 @@ fn decode_worker_info(data: &[u8]) -> Option<WorkerInfo> {
     let address = read_str(data, &mut pos)?;
 
     // Task queue hashes
-    if pos + 2 > data.len() { return None; }
+    if pos + 2 > data.len() {
+        return None;
+    }
     let tq_count = u16::from_le_bytes(data[pos..pos + 2].try_into().ok()?) as usize;
     pos += 2;
     let mut task_queue_hashes = HashSet::new();
     for _ in 0..tq_count {
-        if pos + 8 > data.len() { return None; }
+        if pos + 8 > data.len() {
+            return None;
+        }
         let h = u64::from_le_bytes(data[pos..pos + 8].try_into().ok()?);
         pos += 8;
         task_queue_hashes.insert(h);
     }
 
     // Capabilities
-    if pos + 2 > data.len() { return None; }
+    if pos + 2 > data.len() {
+        return None;
+    }
     let cap_count = u16::from_le_bytes(data[pos..pos + 2].try_into().ok()?) as usize;
     pos += 2;
     let mut capabilities = Vec::with_capacity(cap_count);
@@ -597,12 +653,19 @@ fn decode_worker_info(data: &[u8]) -> Option<WorkerInfo> {
         capabilities.push(read_str(data, &mut pos)?);
     }
 
-    if pos + 41 > data.len() { return None; }
-    let registered_at_ms = u64::from_le_bytes(data[pos..pos + 8].try_into().ok()?); pos += 8;
-    let last_heartbeat_ms = u64::from_le_bytes(data[pos..pos + 8].try_into().ok()?); pos += 8;
-    let tasks_completed = u64::from_le_bytes(data[pos..pos + 8].try_into().ok()?); pos += 8;
-    let tasks_failed = u64::from_le_bytes(data[pos..pos + 8].try_into().ok()?); pos += 8;
-    let status_byte = data[pos]; pos += 1;
+    if pos + 41 > data.len() {
+        return None;
+    }
+    let registered_at_ms = u64::from_le_bytes(data[pos..pos + 8].try_into().ok()?);
+    pos += 8;
+    let last_heartbeat_ms = u64::from_le_bytes(data[pos..pos + 8].try_into().ok()?);
+    pos += 8;
+    let tasks_completed = u64::from_le_bytes(data[pos..pos + 8].try_into().ok()?);
+    pos += 8;
+    let tasks_failed = u64::from_le_bytes(data[pos..pos + 8].try_into().ok()?);
+    pos += 8;
+    let status_byte = data[pos];
+    pos += 1;
     let status = match status_byte {
         0 => WorkerStatus::Active,
         1 => WorkerStatus::Draining,
@@ -611,10 +674,15 @@ fn decode_worker_info(data: &[u8]) -> Option<WorkerInfo> {
         _ => return None,
     };
     let version = read_str(data, &mut pos)?;
-    if pos + 20 > data.len() { return None; }
-    let max_concurrent_tasks = u32::from_le_bytes(data[pos..pos + 4].try_into().ok()?); pos += 4;
-    let current_load = u32::from_le_bytes(data[pos..pos + 4].try_into().ok()?); pos += 4;
-    let sticky_queue_hash = u64::from_le_bytes(data[pos..pos + 8].try_into().ok()?); pos += 8;
+    if pos + 20 > data.len() {
+        return None;
+    }
+    let max_concurrent_tasks = u32::from_le_bytes(data[pos..pos + 4].try_into().ok()?);
+    pos += 4;
+    let current_load = u32::from_le_bytes(data[pos..pos + 4].try_into().ok()?);
+    pos += 4;
+    let sticky_queue_hash = u64::from_le_bytes(data[pos..pos + 8].try_into().ok()?);
+    pos += 8;
     let total_dispatched = u64::from_le_bytes(data[pos..pos + 8].try_into().ok()?);
 
     Some(WorkerInfo {
@@ -641,10 +709,14 @@ fn write_str(buf: &mut Vec<u8>, s: &str) {
 }
 
 fn read_str(data: &[u8], pos: &mut usize) -> Option<String> {
-    if *pos + 2 > data.len() { return None; }
+    if *pos + 2 > data.len() {
+        return None;
+    }
     let len = u16::from_le_bytes(data[*pos..*pos + 2].try_into().ok()?) as usize;
     *pos += 2;
-    if *pos + len > data.len() { return None; }
+    if *pos + len > data.len() {
+        return None;
+    }
     let s = String::from_utf8(data[*pos..*pos + len].to_vec()).ok()?;
     *pos += len;
     Some(s)
@@ -845,9 +917,7 @@ mod tests {
     fn test_durable_worker_registry() {
         let dir = std::env::temp_dir().join("velo_worker_registry_test");
         let _ = std::fs::remove_dir_all(&dir);
-        let jm = Arc::new(
-            KeyedJournalManager::new(dir.to_str().unwrap(), 64).unwrap(),
-        );
+        let jm = Arc::new(KeyedJournalManager::new(dir.to_str().unwrap(), 64).unwrap());
 
         // Register workers and persist
         let mut reg = WorkerRegistry::new();

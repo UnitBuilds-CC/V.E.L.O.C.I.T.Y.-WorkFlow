@@ -157,7 +157,10 @@ impl ShutdownController {
     pub fn initiate_shutdown(&self) {
         let already = self.shutdown_flag.swap(true, Ordering::AcqRel);
         if !already {
-            let mut started = self.shutdown_started.lock().unwrap_or_else(|e| e.into_inner());
+            let mut started = self
+                .shutdown_started
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
             *started = Some(Instant::now());
         }
     }
@@ -183,7 +186,9 @@ impl ShutdownController {
             }
             let remaining = deadline - now;
             // Recover guard + timeout result from poisoned mutex (avoids panic on poison).
-            let (new_guard, _) = self.drain_condvar.wait_timeout(guard, remaining)
+            let (new_guard, _) = self
+                .drain_condvar
+                .wait_timeout(guard, remaining)
                 .unwrap_or_else(|e| e.into_inner());
             guard = new_guard;
             if self.all_drained() {
@@ -218,7 +223,10 @@ impl ShutdownController {
     pub fn shutdown_status(&self) -> ShutdownStatus {
         let registered = self.registered.lock().unwrap_or_else(|e| e.into_inner());
         let drained = self.drained.lock().unwrap_or_else(|e| e.into_inner());
-        let started = self.shutdown_started.lock().unwrap_or_else(|e| e.into_inner());
+        let started = self
+            .shutdown_started
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
 
         let remaining: Vec<String> = registered.difference(&drained).cloned().collect();
 
@@ -270,12 +278,22 @@ impl ShutdownController {
 
     /// Returns the list of all registered component names.
     pub fn registered_components(&self) -> Vec<String> {
-        self.registered.lock().unwrap_or_else(|e| e.into_inner()).iter().cloned().collect()
+        self.registered
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .cloned()
+            .collect()
     }
 
     /// Returns the list of components that have drained.
     pub fn drained_components(&self) -> Vec<String> {
-        self.drained.lock().unwrap_or_else(|e| e.into_inner()).iter().cloned().collect()
+        self.drained
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .cloned()
+            .collect()
     }
 
     // ── Internal helpers ──────────────────────────────────────────────────

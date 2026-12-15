@@ -68,7 +68,10 @@ pub fn authenticate_request(
         None => return Err("missing credentials".to_string()),
     };
 
-    let token = match auth.strip_prefix("Bearer ").or_else(|| auth.strip_prefix("bearer ")) {
+    let token = match auth
+        .strip_prefix("Bearer ")
+        .or_else(|| auth.strip_prefix("bearer "))
+    {
         Some(t) => t,
         None => return Err("unsupported authorization scheme".to_string()),
     };
@@ -79,7 +82,12 @@ pub fn authenticate_request(
     }
 
     if !security.jwt_secret.is_empty() {
-        return validate_jwt_hs256(token, &security.jwt_secret, &security.jwt_issuer, &security.jwt_audience);
+        return validate_jwt_hs256(
+            token,
+            &security.jwt_secret,
+            &security.jwt_issuer,
+            &security.jwt_audience,
+        );
     }
 
     Err("invalid credentials".to_string())
@@ -102,12 +110,18 @@ pub fn validate_jwt_hs256(
     audience: &str,
 ) -> Result<String, String> {
     let mut parts = token.split('.');
-    let (header_b64, payload_b64, sig_b64) = match (parts.next(), parts.next(), parts.next(), parts.next()) {
-        (Some(h), Some(p), Some(s), None) if !h.is_empty() && !p.is_empty() && !s.is_empty() => (h, p, s),
-        _ => return Err("malformed JWT".to_string()),
-    };
+    let (header_b64, payload_b64, sig_b64) =
+        match (parts.next(), parts.next(), parts.next(), parts.next()) {
+            (Some(h), Some(p), Some(s), None)
+                if !h.is_empty() && !p.is_empty() && !s.is_empty() =>
+            {
+                (h, p, s)
+            }
+            _ => return Err("malformed JWT".to_string()),
+        };
 
-    let header_bytes = base64url_decode(header_b64).ok_or_else(|| "bad JWT header encoding".to_string())?;
+    let header_bytes =
+        base64url_decode(header_b64).ok_or_else(|| "bad JWT header encoding".to_string())?;
     let header: serde_json::Value =
         serde_json::from_slice(&header_bytes).map_err(|_| "bad JWT header JSON".to_string())?;
     if header.get("alg").and_then(|v| v.as_str()) != Some("HS256") {
@@ -117,11 +131,13 @@ pub fn validate_jwt_hs256(
     let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes())
         .map_err(|_| "invalid JWT secret".to_string())?;
     mac.update(format!("{}.{}", header_b64, payload_b64).as_bytes());
-    let signature = base64url_decode(sig_b64).ok_or_else(|| "bad JWT signature encoding".to_string())?;
+    let signature =
+        base64url_decode(sig_b64).ok_or_else(|| "bad JWT signature encoding".to_string())?;
     mac.verify_slice(&signature)
         .map_err(|_| "invalid JWT signature".to_string())?;
 
-    let payload_bytes = base64url_decode(payload_b64).ok_or_else(|| "bad JWT payload encoding".to_string())?;
+    let payload_bytes =
+        base64url_decode(payload_b64).ok_or_else(|| "bad JWT payload encoding".to_string())?;
     let claims: serde_json::Value =
         serde_json::from_slice(&payload_bytes).map_err(|_| "bad JWT payload JSON".to_string())?;
 
@@ -141,7 +157,10 @@ pub fn validate_jwt_hs256(
         return Err("JWT audience mismatch".to_string());
     }
 
-    let subject = claims.get("sub").and_then(|v| v.as_str()).unwrap_or("unknown");
+    let subject = claims
+        .get("sub")
+        .and_then(|v| v.as_str())
+        .unwrap_or("unknown");
     Ok(format!("jwt:{}", subject))
 }
 
@@ -188,11 +207,9 @@ impl AuthRateLimiter {
         }
         let burst_f = self.burst as f64;
         let now = Instant::now();
-        let (tokens, last) = buckets
-            .entry(key.to_string())
-            .or_insert((burst_f, now));
-        let refilled = (*tokens + now.duration_since(*last).as_secs_f64() * self.refill_rate)
-            .min(burst_f);
+        let (tokens, last) = buckets.entry(key.to_string()).or_insert((burst_f, now));
+        let refilled =
+            (*tokens + now.duration_since(*last).as_secs_f64() * self.refill_rate).min(burst_f);
         *last = now;
         if refilled < 1.0 {
             *tokens = refilled;
@@ -210,7 +227,10 @@ fn credential_key(metadata: &tonic::metadata::MetadataMap) -> String {
         return truncate_for_audit(key);
     }
     if let Some(auth) = metadata.get("authorization").and_then(|v| v.to_str().ok()) {
-        if let Some(token) = auth.strip_prefix("Bearer ").or_else(|| auth.strip_prefix("bearer ")) {
+        if let Some(token) = auth
+            .strip_prefix("Bearer ")
+            .or_else(|| auth.strip_prefix("bearer "))
+        {
             return truncate_for_audit(token);
         }
         return truncate_for_audit(auth);
@@ -345,7 +365,8 @@ mod tests {
     /// Build a real HS256 JWT for tests.
     fn make_jwt(secret: &str, payload_json: &str) -> String {
         fn b64url(data: &[u8]) -> String {
-            const ALPHA: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+            const ALPHA: &[u8] =
+                b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
             let mut out = String::new();
             for chunk in data.chunks(3) {
                 let mut buf = [0u8; 3];
@@ -381,7 +402,9 @@ mod tests {
     fn test_api_key_via_x_api_key() {
         let sec = security(vec!["prod-key-1"], "");
         let map = metadata_with(&[("x-api-key", "prod-key-1")]);
-        assert!(authenticate_request(&sec, &map).unwrap().starts_with("api-key:"));
+        assert!(authenticate_request(&sec, &map)
+            .unwrap()
+            .starts_with("api-key:"));
     }
 
     #[test]
@@ -421,7 +444,9 @@ mod tests {
 
         let expired = make_jwt(secret, r#"{"sub":"user-1","exp":1000}"#);
         let map = metadata_with(&[("authorization", &format!("Bearer {expired}"))]);
-        assert!(authenticate_request(&sec, &map).unwrap_err().contains("expired"));
+        assert!(authenticate_request(&sec, &map)
+            .unwrap_err()
+            .contains("expired"));
     }
 
     #[test]
@@ -435,7 +460,9 @@ mod tests {
         bytes[last + 1] = if bytes[last + 1] == b'A' { b'B' } else { b'A' };
         let token = String::from_utf8(bytes).unwrap();
         let map = metadata_with(&[("authorization", &format!("Bearer {token}"))]);
-        assert!(authenticate_request(&sec, &map).unwrap_err().contains("signature"));
+        assert!(authenticate_request(&sec, &map)
+            .unwrap_err()
+            .contains("signature"));
     }
 
     #[test]
@@ -458,14 +485,18 @@ mod tests {
 
         let bad_iss = make_jwt("secret", r#"{"sub":"u","iss":"other","aud":"workers"}"#);
         let map = metadata_with(&[("authorization", &format!("Bearer {bad_iss}"))]);
-        assert!(authenticate_request(&sec, &map).unwrap_err().contains("issuer"));
+        assert!(authenticate_request(&sec, &map)
+            .unwrap_err()
+            .contains("issuer"));
     }
 
     #[test]
     fn test_unsupported_scheme_denied() {
         let sec = security(vec!["k"], "");
         let map = metadata_with(&[("authorization", "Basic abc")]);
-        assert!(authenticate_request(&sec, &map).unwrap_err().contains("scheme"));
+        assert!(authenticate_request(&sec, &map)
+            .unwrap_err()
+            .contains("scheme"));
     }
 
     // ─── Rate limiting / auditing ────────────────────────────────────────
@@ -476,7 +507,10 @@ mod tests {
         assert!(limiter.record_failure("attacker"));
         assert!(limiter.record_failure("attacker"));
         assert!(limiter.record_failure("attacker"));
-        assert!(!limiter.record_failure("attacker"), "4th failure must be throttled");
+        assert!(
+            !limiter.record_failure("attacker"),
+            "4th failure must be throttled"
+        );
         // A different credential is unaffected.
         assert!(limiter.record_failure("other"));
     }
@@ -509,7 +543,9 @@ mod tests {
         let bad = || {
             let mut req = Request::new(());
             req.metadata_mut().insert(
-                "authorization".parse::<tonic::metadata::AsciiMetadataKey>().unwrap(),
+                "authorization"
+                    .parse::<tonic::metadata::AsciiMetadataKey>()
+                    .unwrap(),
                 "Bearer wrong".parse().unwrap(),
             );
             intercept(req)
@@ -528,7 +564,9 @@ mod tests {
         // A valid key is still accepted while brute force is throttled.
         let mut good = Request::new(());
         good.metadata_mut().insert(
-            "authorization".parse::<tonic::metadata::AsciiMetadataKey>().unwrap(),
+            "authorization"
+                .parse::<tonic::metadata::AsciiMetadataKey>()
+                .unwrap(),
             "Bearer real-key".parse().unwrap(),
         );
         assert!(intercept(good).is_ok());

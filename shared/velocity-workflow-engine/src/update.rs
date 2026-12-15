@@ -140,21 +140,34 @@ impl UpdateStore {
     /// Submit an update and return its ID.
     pub fn submit_update(&self, request: UpdateRequest) -> String {
         let id = request.update_id.clone();
-        self.pending.lock().unwrap_or_else(|e| e.into_inner()).insert(id.clone(), request);
+        self.pending
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(id.clone(), request);
         id
     }
 
     /// Mark an update as completed.
     pub fn complete_update(&self, result: UpdateResult) {
         let id = result.update_id.clone();
-        self.pending.lock().unwrap_or_else(|e| e.into_inner()).remove(&id);
-        self.completed.lock().unwrap_or_else(|e| e.into_inner()).insert(id.clone(), result);
+        self.pending
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&id);
+        self.completed
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(id.clone(), result);
         self.notifier.notify_all();
     }
 
     /// Get the result of a completed update.
     pub fn get_result(&self, update_id: &str) -> Option<UpdateResult> {
-        self.completed.lock().unwrap_or_else(|e| e.into_inner()).get(update_id).cloned()
+        self.completed
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(update_id)
+            .cloned()
     }
 
     /// Wait for an update to complete with a timeout.
@@ -169,7 +182,9 @@ impl UpdateStore {
             }
             let remaining = timeout - start.elapsed();
             // Recover guard + timeout result from poisoned mutex (avoids panic on poison).
-            let result = self.notifier.wait_timeout(guard, remaining)
+            let result = self
+                .notifier
+                .wait_timeout(guard, remaining)
                 .unwrap_or_else(|e| e.into_inner());
             guard = result.0;
         }
@@ -179,17 +194,31 @@ impl UpdateStore {
 
     /// Get a pending update by ID.
     pub fn get_pending(&self, update_id: &str) -> Option<UpdateRequest> {
-        self.pending.lock().unwrap_or_else(|e| e.into_inner()).get(update_id).cloned()
+        self.pending
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(update_id)
+            .cloned()
     }
 
     /// List all pending update IDs.
     pub fn list_pending(&self) -> Vec<String> {
-        self.pending.lock().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect()
+        self.pending
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .cloned()
+            .collect()
     }
 
     /// List all completed update IDs.
     pub fn list_completed(&self) -> Vec<String> {
-        self.completed.lock().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect()
+        self.completed
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .cloned()
+            .collect()
     }
 
     /// Count pending updates.
@@ -199,7 +228,10 @@ impl UpdateStore {
 
     /// Count completed updates.
     pub fn completed_count(&self) -> usize {
-        self.completed.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.completed
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 }
 

@@ -424,7 +424,10 @@ impl CircuitBreakerRegistry {
 
     /// Get the total number of registered workflow types.
     pub fn registered_count(&self) -> usize {
-        self.breakers.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.breakers
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     /// Get global stats.

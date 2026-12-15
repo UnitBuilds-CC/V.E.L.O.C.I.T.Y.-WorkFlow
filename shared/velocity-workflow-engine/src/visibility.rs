@@ -172,32 +172,39 @@ impl VisibilityIndex {
         let key = info.workflow_key;
 
         // Main index
-        self.executions.write().unwrap_or_else(|e| e.into_inner()).insert(key, info.clone());
+        self.executions
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(key, info.clone());
 
         // Status index
         self.by_status
-            .write().unwrap_or_else(|e| e.into_inner())
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
             .entry(info.status as u8)
             .or_default()
             .push(key);
 
         // Namespace index
         self.by_namespace
-            .write().unwrap_or_else(|e| e.into_inner())
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
             .entry(info.namespace_id)
             .or_default()
             .push(key);
 
         // Type index
         self.by_type
-            .write().unwrap_or_else(|e| e.into_inner())
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
             .entry(info.workflow_type_id)
             .or_default()
             .push(key);
 
         // Time index
         self.by_start_time
-            .write().unwrap_or_else(|e| e.into_inner())
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
             .entry(info.start_time_ms)
             .or_default()
             .push(key);
@@ -205,7 +212,8 @@ impl VisibilityIndex {
         // Close time index (if already closed)
         if let Some(ct) = info.close_time_ms {
             self.by_close_time
-                .write().unwrap_or_else(|e| e.into_inner())
+                .write()
+                .unwrap_or_else(|e| e.into_inner())
                 .entry(ct)
                 .or_default()
                 .push(key);
@@ -213,10 +221,15 @@ impl VisibilityIndex {
 
         // Search attribute index
         if !info.search_attributes.is_empty() {
-            let mut idx = self.by_search_attr.write().unwrap_or_else(|e| e.into_inner());
+            let mut idx = self
+                .by_search_attr
+                .write()
+                .unwrap_or_else(|e| e.into_inner());
             for (attr_key, attr_val) in &info.search_attributes {
                 let val_hash = hash_search_attr_value(attr_val);
-                idx.entry((attr_key.clone(), val_hash)).or_default().push(key);
+                idx.entry((attr_key.clone(), val_hash))
+                    .or_default()
+                    .push(key);
             }
         }
     }
@@ -268,7 +281,10 @@ impl VisibilityIndex {
             info.search_attributes.insert(key.clone(), value.clone());
             // Update the search attribute index
             let val_hash = hash_search_attr_value(&value);
-            let mut idx = self.by_search_attr.write().unwrap_or_else(|e| e.into_inner());
+            let mut idx = self
+                .by_search_attr
+                .write()
+                .unwrap_or_else(|e| e.into_inner());
             idx.entry((key, val_hash)).or_default().push(workflow_key);
         }
     }
@@ -334,7 +350,10 @@ impl VisibilityIndex {
         value: &SearchAttributeValue,
     ) -> Vec<WorkflowExecutionInfo> {
         let val_hash = hash_search_attr_value(value);
-        let idx = self.by_search_attr.read().unwrap_or_else(|e| e.into_inner());
+        let idx = self
+            .by_search_attr
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         let executions = self.executions.read().unwrap_or_else(|e| e.into_inner());
         if let Some(keys) = idx.get(&(key.to_string(), val_hash)) {
             keys.iter()
@@ -347,12 +366,19 @@ impl VisibilityIndex {
 
     /// Get a single workflow execution by key.
     pub fn get(&self, workflow_key: u64) -> Option<WorkflowExecutionInfo> {
-        self.executions.read().unwrap_or_else(|e| e.into_inner()).get(&workflow_key).cloned()
+        self.executions
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&workflow_key)
+            .cloned()
     }
 
     /// Get the total number of indexed workflows.
     pub fn count(&self) -> usize {
-        self.executions.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.executions
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     /// Count workflows by status.
@@ -389,12 +415,18 @@ impl VisibilityIndex {
             if let Some(keys) = by_type.get_mut(&info.workflow_type_id) {
                 keys.retain(|k| *k != workflow_key);
             }
-            let mut by_time = self.by_start_time.write().unwrap_or_else(|e| e.into_inner());
+            let mut by_time = self
+                .by_start_time
+                .write()
+                .unwrap_or_else(|e| e.into_inner());
             if let Some(keys) = by_time.get_mut(&info.start_time_ms) {
                 keys.retain(|k| *k != workflow_key);
             }
             if let Some(ct) = info.close_time_ms {
-                let mut by_ct = self.by_close_time.write().unwrap_or_else(|e| e.into_inner());
+                let mut by_ct = self
+                    .by_close_time
+                    .write()
+                    .unwrap_or_else(|e| e.into_inner());
                 if let Some(keys) = by_ct.get_mut(&ct) {
                     keys.retain(|k| *k != workflow_key);
                 }
@@ -534,7 +566,10 @@ impl VisibilityIndex {
 
     /// Get total count of registered workflows.
     pub fn total_count(&self) -> usize {
-        self.executions.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.executions
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 }
 

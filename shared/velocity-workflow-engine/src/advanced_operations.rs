@@ -610,7 +610,11 @@ impl TimeSkipController {
     /// Process any scheduled skips that are due.
     pub fn process_scheduled(&mut self) -> Vec<String> {
         let mut fired = Vec::new();
-        while self.scheduled_skips.front().is_some_and(|(at, _)| *at <= self.skipped) {
+        while self
+            .scheduled_skips
+            .front()
+            .is_some_and(|(at, _)| *at <= self.skipped)
+        {
             if let Some((_, label)) = self.scheduled_skips.pop_front() {
                 fired.push(label);
             }

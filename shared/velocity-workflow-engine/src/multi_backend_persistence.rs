@@ -370,11 +370,17 @@ impl SchemaManager {
     }
 
     pub fn register_migration(&self, migration: Migration) {
-        self.migrations.write().unwrap_or_else(|e| e.into_inner()).push(migration);
+        self.migrations
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(migration);
     }
 
     pub fn pending_migrations(&self) -> Vec<Migration> {
-        let applied = self.applied_versions.read().unwrap_or_else(|e| e.into_inner());
+        let applied = self
+            .applied_versions
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         self.migrations
             .read()
             .unwrap_or_else(|e| e.into_inner())
@@ -398,7 +404,10 @@ impl SchemaManager {
     }
 
     pub fn rollback_last(&self) -> Option<String> {
-        let mut applied = self.applied_versions.write().unwrap_or_else(|e| e.into_inner());
+        let mut applied = self
+            .applied_versions
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         let version = applied.pop()?;
         self.stats
             .migrations_rolled_back
@@ -407,7 +416,11 @@ impl SchemaManager {
     }
 
     pub fn current_version(&self) -> Option<String> {
-        self.applied_versions.read().unwrap_or_else(|e| e.into_inner()).last().cloned()
+        self.applied_versions
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .last()
+            .cloned()
     }
 }
 
@@ -487,16 +500,25 @@ impl PersistenceFailover {
     }
 
     pub fn get_primary(&self) -> usize {
-        *self.current_primary.read().unwrap_or_else(|e| e.into_inner())
+        *self
+            .current_primary
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
     }
 
     pub fn trigger_failover(&self) -> bool {
         let backends = self.backends.read().unwrap_or_else(|e| e.into_inner());
-        let current = *self.current_primary.read().unwrap_or_else(|e| e.into_inner());
+        let current = *self
+            .current_primary
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         for i in 0..backends.len() {
             let idx = (current + i + 1) % backends.len();
             if backends[idx].healthy {
-                *self.current_primary.write().unwrap_or_else(|e| e.into_inner()) = idx;
+                *self
+                    .current_primary
+                    .write()
+                    .unwrap_or_else(|e| e.into_inner()) = idx;
                 self.stats
                     .failovers_triggered
                     .fetch_add(1, Ordering::Relaxed);
@@ -603,11 +625,17 @@ impl DataCompaction {
     }
 
     pub fn add_rule(&self, rule: CompactionRule) {
-        self.compaction_rules.write().unwrap_or_else(|e| e.into_inner()).push(rule);
+        self.compaction_rules
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(rule);
     }
 
     pub fn run_compaction(&self, rule_name: &str) -> CompactionResult {
-        let rules = self.compaction_rules.read().unwrap_or_else(|e| e.into_inner());
+        let rules = self
+            .compaction_rules
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         let rule = match rules.iter().find(|r| r.name == rule_name && r.enabled) {
             Some(r) => r,
             None => {

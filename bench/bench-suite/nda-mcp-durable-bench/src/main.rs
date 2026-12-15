@@ -35,7 +35,8 @@ fn build_tool_request(tool_id: u32, payload: &[u8]) -> Vec<u8> {
         payload_len: payload.len() as u32,
     };
 
-    let mut request_bytes = Vec::with_capacity(std::mem::size_of::<NdaToolRequest>() + payload.len());
+    let mut request_bytes =
+        Vec::with_capacity(std::mem::size_of::<NdaToolRequest>() + payload.len());
     let req_bytes = unsafe {
         std::slice::from_raw_parts(
             &req as *const NdaToolRequest as *const u8,
@@ -89,7 +90,8 @@ fn bench_tool_call(client: &NmcpShmemClient, tool_id: u32, payload: &[u8], itera
     let p50 = latencies[latencies.len() / 2];
     let p99 = latencies[latencies.len() * 99 / 100];
     let mean = latencies.iter().sum::<std::time::Duration>() / iterations as u32;
-    let ops_per_sec = iterations as f64 / latencies.iter().sum::<std::time::Duration>().as_secs_f64();
+    let ops_per_sec =
+        iterations as f64 / latencies.iter().sum::<std::time::Duration>().as_secs_f64();
 
     println!("Benchmarking {} ({} iterations)...", tool_name, iterations);
     println!("  p50:  {:.2}ms", p50.as_secs_f64() * 1000.0);

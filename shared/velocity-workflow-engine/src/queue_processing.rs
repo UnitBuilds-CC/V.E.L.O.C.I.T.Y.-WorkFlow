@@ -147,7 +147,10 @@ impl TransferQueueProcessor {
 
     /// Submit a task to the transfer queue.
     pub fn submit(&self, task: TransferQueueTask) {
-        self.queue.lock().unwrap_or_else(|e| e.into_inner()).push_back(task);
+        self.queue
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push_back(task);
         self.total_submitted.fetch_add(1, Ordering::Relaxed);
     }
 
@@ -183,7 +186,10 @@ impl TransferQueueProcessor {
                         self.total_retried.fetch_add(1, Ordering::Relaxed);
                         let mut retry_task = task.clone();
                         retry_task.attempt += 1;
-                        self.queue.lock().unwrap_or_else(|e| e.into_inner()).push_back(retry_task);
+                        self.queue
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .push_back(retry_task);
                     } else {
                         self.total_dropped.fetch_add(1, Ordering::Relaxed);
                     }
@@ -197,7 +203,10 @@ impl TransferQueueProcessor {
             }
 
             let latency = start.elapsed().as_millis() as u64;
-            self.latencies_ms.lock().unwrap_or_else(|e| e.into_inner()).push(latency);
+            self.latencies_ms
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .push(latency);
             self.last_processed_ms.store(now_ms(), Ordering::Relaxed);
             results.push((task.task_id, result));
         }
@@ -354,10 +363,13 @@ impl TimerQueueProcessor {
 
     /// Schedule a timer task.
     pub fn schedule(&self, task: TimerQueueTask) {
-        self.heap.lock().unwrap_or_else(|e| e.into_inner()).push(TimerTaskEntry {
-            expiry_time_ms: task.expiry_time_ms,
-            task,
-        });
+        self.heap
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(TimerTaskEntry {
+                expiry_time_ms: task.expiry_time_ms,
+                task,
+            });
         self.total_submitted.fetch_add(1, Ordering::Relaxed);
     }
 
@@ -424,7 +436,11 @@ impl TimerQueueProcessor {
 
     /// Get the next timer expiry time.
     pub fn next_expiry(&self) -> Option<u64> {
-        self.heap.lock().unwrap_or_else(|e| e.into_inner()).peek().map(|e| e.expiry_time_ms)
+        self.heap
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .peek()
+            .map(|e| e.expiry_time_ms)
     }
 
     /// Queue depth.
@@ -497,7 +513,10 @@ impl VisibilityQueueProcessor {
     }
 
     pub fn submit(&self, task: VisibilityQueueTask) {
-        self.queue.lock().unwrap_or_else(|e| e.into_inner()).push_back(task);
+        self.queue
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push_back(task);
         self.total_submitted.fetch_add(1, Ordering::Relaxed);
     }
 
@@ -580,7 +599,10 @@ impl ReplicationQueueProcessor {
     }
 
     pub fn submit(&self, task: ReplicationQueueTask) {
-        self.queue.lock().unwrap_or_else(|e| e.into_inner()).push_back(task);
+        self.queue
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push_back(task);
         self.total_submitted.fetch_add(1, Ordering::Relaxed);
     }
 
@@ -661,7 +683,10 @@ impl ArchivalQueueProcessor {
     }
 
     pub fn submit(&self, task: ArchivalQueueTask) {
-        self.queue.lock().unwrap_or_else(|e| e.into_inner()).push_back(task);
+        self.queue
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push_back(task);
         self.total_submitted.fetch_add(1, Ordering::Relaxed);
     }
 
@@ -1021,15 +1046,27 @@ mod tests {
     #[test]
     fn test_queue_processor_lifecycle() {
         let proc = TransferQueueProcessor::new(QueueProcessorConfig::new("test"));
-        assert_eq!(*proc.status.read().unwrap_or_else(|e| e.into_inner()), QueueProcessorStatus::Idle);
+        assert_eq!(
+            *proc.status.read().unwrap_or_else(|e| e.into_inner()),
+            QueueProcessorStatus::Idle
+        );
 
         proc.start();
-        assert_eq!(*proc.status.read().unwrap_or_else(|e| e.into_inner()), QueueProcessorStatus::Running);
+        assert_eq!(
+            *proc.status.read().unwrap_or_else(|e| e.into_inner()),
+            QueueProcessorStatus::Running
+        );
 
         proc.pause();
-        assert_eq!(*proc.status.read().unwrap_or_else(|e| e.into_inner()), QueueProcessorStatus::Paused);
+        assert_eq!(
+            *proc.status.read().unwrap_or_else(|e| e.into_inner()),
+            QueueProcessorStatus::Paused
+        );
 
         proc.stop();
-        assert_eq!(*proc.status.read().unwrap_or_else(|e| e.into_inner()), QueueProcessorStatus::Stopped);
+        assert_eq!(
+            *proc.status.read().unwrap_or_else(|e| e.into_inner()),
+            QueueProcessorStatus::Stopped
+        );
     }
 }

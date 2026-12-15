@@ -175,12 +175,19 @@ impl HSMStateMachine {
 
     /// Get the current state.
     pub fn current_state(&self) -> String {
-        self.current_state.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.current_state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     /// Fire an event and process transitions.
     pub fn fire_event(&self, event: &str) -> TransitionResult {
-        let current = self.current_state.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let current = self
+            .current_state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
 
         // Find matching transition (clone to avoid borrow issues)
         let matched: Option<HSMTransition> = self
@@ -193,16 +200,20 @@ impl HSMStateMachine {
             Some(t) => {
                 let from = current;
                 if !t.is_internal {
-                    *self.current_state.lock().unwrap_or_else(|e| e.into_inner()) = t.target_state.clone();
+                    *self.current_state.lock().unwrap_or_else(|e| e.into_inner()) =
+                        t.target_state.clone();
                 }
                 self.total_transitions.fetch_add(1, Ordering::Relaxed);
-                self.event_log.lock().unwrap_or_else(|e| e.into_inner()).push(EventRecord {
-                    event: event.to_string(),
-                    from_state: from.clone(),
-                    to_state: t.target_state.clone(),
-                    transition_name: t.name.clone(),
-                    timestamp: Instant::now(),
-                });
+                self.event_log
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .push(EventRecord {
+                        event: event.to_string(),
+                        from_state: from.clone(),
+                        to_state: t.target_state.clone(),
+                        transition_name: t.name.clone(),
+                        timestamp: Instant::now(),
+                    });
                 TransitionResult {
                     success: true,
                     from_state: from,
@@ -223,13 +234,21 @@ impl HSMStateMachine {
 
     /// Check if the state machine is in a final state.
     pub fn is_final(&self) -> bool {
-        let current = self.current_state.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let current = self
+            .current_state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
         self.states.get(&current).is_some_and(|s| s.is_final)
     }
 
     /// Get all available transitions from the current state.
     pub fn available_transitions(&self) -> Vec<String> {
-        let current = self.current_state.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let current = self
+            .current_state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
         self.transitions
             .iter()
             .filter(|t| t.source_state == current)
@@ -247,7 +266,10 @@ impl HSMStateMachine {
         self.transitions.len()
     }
     pub fn event_history(&self) -> Vec<EventRecord> {
-        self.event_log.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.event_log
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 }
 
@@ -296,7 +318,10 @@ impl HierarchicalStateMachine {
 
         // If transitioned to a state with a child machine, initialize it
         if result.success {
-            let children = self.child_machines.read().unwrap_or_else(|e| e.into_inner());
+            let children = self
+                .child_machines
+                .read()
+                .unwrap_or_else(|e| e.into_inner());
             if let Some(child) = children.get(&result.to_state) {
                 child.initialize();
             }
@@ -325,7 +350,10 @@ impl HierarchicalStateMachine {
             return false;
         }
         let current = self.root_machine.current_state();
-        let children = self.child_machines.read().unwrap_or_else(|e| e.into_inner());
+        let children = self
+            .child_machines
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         if let Some(child) = children.get(&current) {
             child.is_final()
         } else {
@@ -359,7 +387,10 @@ impl HSMRegistry {
 
     /// Register a state machine.
     pub fn register(&self, hsm: HierarchicalStateMachine) {
-        self.machines.write().unwrap_or_else(|e| e.into_inner()).insert(hsm.name.clone(), hsm);
+        self.machines
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(hsm.name.clone(), hsm);
         self.total_registered.fetch_add(1, Ordering::Relaxed);
     }
 
@@ -385,7 +416,10 @@ impl HSMRegistry {
         self.total_registered.load(Ordering::Relaxed)
     }
     pub fn machine_count(&self) -> usize {
-        self.machines.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.machines
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 }
 

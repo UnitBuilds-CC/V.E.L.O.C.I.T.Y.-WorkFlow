@@ -171,9 +171,18 @@ impl TcpReplicationServer {
                     .set_read_timeout(Some(Duration::from_millis(self.config.read_timeout_ms)));
                 let _ = stream
                     .set_write_timeout(Some(Duration::from_millis(self.config.write_timeout_ms)));
-                self.connected_peers.lock().unwrap_or_else(|e| e.into_inner()).push(addr);
-                self.stats.write().unwrap_or_else(|e| e.into_inner()).connections_accepted += 1;
-                self.stats.write().unwrap_or_else(|e| e.into_inner()).connections_active += 1;
+                self.connected_peers
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .push(addr);
+                self.stats
+                    .write()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .connections_accepted += 1;
+                self.stats
+                    .write()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .connections_active += 1;
                 Some((addr, stream))
             }
             Err(_) => None,
@@ -192,8 +201,14 @@ impl TcpReplicationServer {
         };
         let encoded = frame.encode();
         let written = stream.write(&encoded)?;
-        self.stats.write().unwrap_or_else(|e| e.into_inner()).frames_sent += 1;
-        self.stats.write().unwrap_or_else(|e| e.into_inner()).bytes_sent += written as u64;
+        self.stats
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .frames_sent += 1;
+        self.stats
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .bytes_sent += written as u64;
         Ok(())
     }
 
@@ -210,9 +225,18 @@ impl TcpReplicationServer {
         };
         let encoded = frame.encode();
         let written = stream.write(&encoded)?;
-        self.stats.write().unwrap_or_else(|e| e.into_inner()).frames_sent += 1;
-        self.stats.write().unwrap_or_else(|e| e.into_inner()).bytes_sent += written as u64;
-        self.stats.write().unwrap_or_else(|e| e.into_inner()).tasks_sent += tasks.len() as u64;
+        self.stats
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .frames_sent += 1;
+        self.stats
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .bytes_sent += written as u64;
+        self.stats
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .tasks_sent += tasks.len() as u64;
         Ok(written)
     }
 
@@ -233,7 +257,10 @@ impl TcpReplicationServer {
         // 64 MiB is a generous upper bound for any replication payload.
         const MAX_FRAME_SIZE: usize = 64 * 1024 * 1024;
         if payload_len > MAX_FRAME_SIZE {
-            tracing::warn!("Rejecting oversized replication frame: {} bytes", payload_len);
+            tracing::warn!(
+                "Rejecting oversized replication frame: {} bytes",
+                payload_len
+            );
             return None;
         }
 
@@ -245,8 +272,14 @@ impl TcpReplicationServer {
             }
         }
 
-        self.stats.write().unwrap_or_else(|e| e.into_inner()).frames_received += 1;
-        self.stats.write().unwrap_or_else(|e| e.into_inner()).bytes_received += (9 + payload_len) as u64;
+        self.stats
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .frames_received += 1;
+        self.stats
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .bytes_received += (9 + payload_len) as u64;
 
         Some(WireFrame {
             frame_type,
@@ -256,20 +289,32 @@ impl TcpReplicationServer {
 
     /// Enqueue a task for outgoing delivery.
     pub fn enqueue_outgoing(&self, task: ReplicationTask) {
-        self.outgoing_tasks.lock().unwrap_or_else(|e| e.into_inner()).push_back(task);
+        self.outgoing_tasks
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push_back(task);
     }
 
     /// Drain outgoing tasks for delivery.
     pub fn drain_outgoing(&self, max_count: usize) -> Vec<ReplicationTask> {
-        let mut tasks = self.outgoing_tasks.lock().unwrap_or_else(|e| e.into_inner());
+        let mut tasks = self
+            .outgoing_tasks
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let count = max_count.min(tasks.len());
         tasks.drain(..count).collect()
     }
 
     /// Push received tasks into the incoming queue.
     pub fn push_incoming(&self, tasks: Vec<ReplicationTask>) {
-        let mut incoming = self.incoming_tasks.lock().unwrap_or_else(|e| e.into_inner());
-        self.stats.write().unwrap_or_else(|e| e.into_inner()).tasks_received += tasks.len() as u64;
+        let mut incoming = self
+            .incoming_tasks
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        self.stats
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .tasks_received += tasks.len() as u64;
         for task in tasks {
             incoming.push_back(task);
         }
@@ -277,7 +322,10 @@ impl TcpReplicationServer {
 
     /// Drain incoming tasks for local processing.
     pub fn drain_incoming(&self, max_count: usize) -> Vec<ReplicationTask> {
-        let mut tasks = self.incoming_tasks.lock().unwrap_or_else(|e| e.into_inner());
+        let mut tasks = self
+            .incoming_tasks
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let count = max_count.min(tasks.len());
         tasks.drain(..count).collect()
     }
@@ -289,7 +337,10 @@ impl TcpReplicationServer {
 
     /// Get connected peer addresses.
     pub fn connected_peers(&self) -> Vec<SocketAddr> {
-        self.connected_peers.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.connected_peers
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     /// Get the bound address (if bound).
@@ -446,17 +497,24 @@ pub fn decode_tasks(data: &[u8]) -> Vec<ReplicationTask> {
             break;
         } // minimum task size
 
-        let task_id = u64::from_be_bytes(data[offset..offset + 8].try_into().ok().unwrap_or_default());
+        let task_id =
+            u64::from_be_bytes(data[offset..offset + 8].try_into().ok().unwrap_or_default());
         offset += 8;
-        let source_cluster_id = u64::from_be_bytes(data[offset..offset + 8].try_into().ok().unwrap_or_default());
+        let source_cluster_id =
+            u64::from_be_bytes(data[offset..offset + 8].try_into().ok().unwrap_or_default());
         offset += 8;
-        let target_cluster_id = u64::from_be_bytes(data[offset..offset + 8].try_into().ok().unwrap_or_default());
+        let target_cluster_id =
+            u64::from_be_bytes(data[offset..offset + 8].try_into().ok().unwrap_or_default());
         offset += 8;
-        let workflow_key = u64::from_be_bytes(data[offset..offset + 8].try_into().ok().unwrap_or_default());
+        let workflow_key =
+            u64::from_be_bytes(data[offset..offset + 8].try_into().ok().unwrap_or_default());
         offset += 8;
-        let event_type = u32::from_be_bytes(data[offset..offset + 4].try_into().ok().unwrap_or_default());
+        let event_type =
+            u32::from_be_bytes(data[offset..offset + 4].try_into().ok().unwrap_or_default());
         offset += 4;
-        let payload_len = u32::from_be_bytes(data[offset..offset + 4].try_into().ok().unwrap_or_default()) as usize;
+        let payload_len =
+            u32::from_be_bytes(data[offset..offset + 4].try_into().ok().unwrap_or_default())
+                as usize;
         offset += 4;
 
         if offset + payload_len + 32 > data.len() {
@@ -465,15 +523,19 @@ pub fn decode_tasks(data: &[u8]) -> Vec<ReplicationTask> {
 
         let payload = data[offset..offset + payload_len].to_vec();
         offset += payload_len;
-        let failover_version = u64::from_be_bytes(data[offset..offset + 8].try_into().ok().unwrap_or_default());
+        let failover_version =
+            u64::from_be_bytes(data[offset..offset + 8].try_into().ok().unwrap_or_default());
         offset += 8;
         let task_type_byte = data[offset];
         offset += 1;
-        let first_event_id = u64::from_be_bytes(data[offset..offset + 8].try_into().ok().unwrap_or_default());
+        let first_event_id =
+            u64::from_be_bytes(data[offset..offset + 8].try_into().ok().unwrap_or_default());
         offset += 8;
-        let last_event_id = u64::from_be_bytes(data[offset..offset + 8].try_into().ok().unwrap_or_default());
+        let last_event_id =
+            u64::from_be_bytes(data[offset..offset + 8].try_into().ok().unwrap_or_default());
         offset += 8;
-        let created_ms = u64::from_be_bytes(data[offset..offset + 8].try_into().ok().unwrap_or_default());
+        let created_ms =
+            u64::from_be_bytes(data[offset..offset + 8].try_into().ok().unwrap_or_default());
         offset += 8;
 
         let task_type = match task_type_byte {

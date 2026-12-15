@@ -50,14 +50,18 @@ pub struct AuthedChannel {
 impl AuthedChannel {
     fn new(channel: Channel, credential: Option<&str>) -> Result<Self, VelocityError> {
         let header = match credential {
-            Some(cred) => Some(
-                format!("Bearer {cred}")
-                    .parse()
-                    .map_err(|_| VelocityError::new(errors::ErrorKind::Internal, "invalid auth credential".to_string()))?,
-            ),
+            Some(cred) => Some(format!("Bearer {cred}").parse().map_err(|_| {
+                VelocityError::new(
+                    errors::ErrorKind::Internal,
+                    "invalid auth credential".to_string(),
+                )
+            })?),
             None => None,
         };
-        Ok(Self { inner: channel, header })
+        Ok(Self {
+            inner: channel,
+            header,
+        })
     }
 }
 
@@ -356,14 +360,20 @@ impl GrpcClient {
                 return Ok(status);
             }
             if std::time::Instant::now() >= deadline {
-                return Err(errors::timeout("wait_for_completion", timeout.as_millis() as u64));
+                return Err(errors::timeout(
+                    "wait_for_completion",
+                    timeout.as_millis() as u64,
+                ));
             }
             tokio::time::sleep(Duration::from_millis(25)).await;
         }
     }
 
     /// Fetch the event history for a workflow execution.
-    pub async fn get_history(&mut self, workflow_id: &str) -> Result<Vec<proto::HistoryEvent>, VelocityError> {
+    pub async fn get_history(
+        &mut self,
+        workflow_id: &str,
+    ) -> Result<Vec<proto::HistoryEvent>, VelocityError> {
         let resp = self
             .inner
             .get_workflow_execution_history(proto::GetWorkflowExecutionHistoryRequest {

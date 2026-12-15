@@ -257,7 +257,9 @@ impl EngineAdapter {
         match self.kind {
             EngineKind::VelocityRuntime => self.velocity_runtime_endpoint(workload_name, iteration),
             EngineKind::VelocityClassic => self.velocity_classic_endpoint(workload_name, iteration),
-            EngineKind::VelocityEmbedded => self.velocity_embedded_endpoint(workload_name, iteration),
+            EngineKind::VelocityEmbedded => {
+                self.velocity_embedded_endpoint(workload_name, iteration)
+            }
             EngineKind::Restate => self.restate_endpoint(workload_name, iteration),
             EngineKind::Dbos => self.dbos_endpoint(workload_name, iteration),
             EngineKind::Temporal => self.temporal_endpoint(workload_name, iteration),
@@ -269,13 +271,22 @@ impl EngineAdapter {
         let base = &self.base_url;
         match workload {
             "simple_workflow" => (format!("{}/bench/simple_workflow", base), b"{}".to_vec()),
-            "multi_step" => (format!("{}/bench/multi_step", base), serde_json::to_vec(&serde_json::json!({"steps": 100})).unwrap()),
-            "stateful" => (format!("{}/keyed_bench/key-{}/stateful", base, iter % 10), b"{}".to_vec()),
+            "multi_step" => (
+                format!("{}/bench/multi_step", base),
+                serde_json::to_vec(&serde_json::json!({"steps": 100})).unwrap(),
+            ),
+            "stateful" => (
+                format!("{}/keyed_bench/key-{}/stateful", base, iter % 10),
+                b"{}".to_vec(),
+            ),
             "durable_promise" => (format!("{}/bench/durablePromise", base), b"{}".to_vec()),
             "payload" => (format!("{}/bench/payload", base), b"{}".to_vec()),
             "echo" => (format!("{}/bench/echo", base), b"{}".to_vec()),
             "cold_start" => (format!("{}/bench/cold_start", base), b"{}".to_vec()),
-            "concurrent" => (format!("{}/bench/concurrent", base), serde_json::to_vec(&serde_json::json!({"id": iter})).unwrap()),
+            "concurrent" => (
+                format!("{}/bench/concurrent", base),
+                serde_json::to_vec(&serde_json::json!({"id": iter})).unwrap(),
+            ),
             _ => (format!("{}/bench/invoke", base), b"{}".to_vec()),
         }
     }
@@ -285,13 +296,19 @@ impl EngineAdapter {
         let base = &self.base_url;
         match workload {
             "simple_workflow" => (format!("{}/bench/simple_workflow", base), b"{}".to_vec()),
-            "multi_step" => (format!("{}/bench/multi_step", base), serde_json::to_vec(&serde_json::json!({"steps": 100})).unwrap()),
+            "multi_step" => (
+                format!("{}/bench/multi_step", base),
+                serde_json::to_vec(&serde_json::json!({"steps": 100})).unwrap(),
+            ),
             "stateful" => (format!("{}/bench/stateful", base), b"{}".to_vec()),
             "durable_promise" => (format!("{}/bench/durable_promise", base), b"{}".to_vec()),
             "payload" => (format!("{}/bench/payload", base), b"{}".to_vec()),
             "echo" => (format!("{}/bench/echo", base), b"{}".to_vec()),
             "cold_start" => (format!("{}/bench/cold_start", base), b"{}".to_vec()),
-            "concurrent" => (format!("{}/bench/concurrent", base), serde_json::to_vec(&serde_json::json!({"id": iter})).unwrap()),
+            "concurrent" => (
+                format!("{}/bench/concurrent", base),
+                serde_json::to_vec(&serde_json::json!({"id": iter})).unwrap(),
+            ),
             _ => (format!("{}/bench/simple_workflow", base), b"{}".to_vec()),
         }
     }
@@ -312,13 +329,25 @@ impl EngineAdapter {
         let base = &self.base_url;
         match workload {
             "simple_workflow" => (format!("{}/bench/default/simple", base), b"{}".to_vec()),
-            "multi_step" => (format!("{}/bench/default/multiStep", base), serde_json::to_vec(&serde_json::json!({"steps": 100})).unwrap()),
-            "stateful" => (format!("{}/keyed_bench/default/stateful", base), b"{}".to_vec()),
-            "durable_promise" => (format!("{}/bench/default/durablePromise", base), b"{}".to_vec()),
+            "multi_step" => (
+                format!("{}/bench/default/multiStep", base),
+                serde_json::to_vec(&serde_json::json!({"steps": 100})).unwrap(),
+            ),
+            "stateful" => (
+                format!("{}/keyed_bench/default/stateful", base),
+                b"{}".to_vec(),
+            ),
+            "durable_promise" => (
+                format!("{}/bench/default/durablePromise", base),
+                b"{}".to_vec(),
+            ),
             "payload" => (format!("{}/bench/default/payload", base), b"{}".to_vec()),
             "echo" => (format!("{}/bench/default/echo", base), b"{}".to_vec()),
             "cold_start" => (format!("{}/bench/default/coldStart", base), b"{}".to_vec()),
-            "concurrent" => (format!("{}/concurrent_bench/default/execute", base), serde_json::to_vec(&serde_json::json!({"id": iter})).unwrap()),
+            "concurrent" => (
+                format!("{}/concurrent_bench/default/execute", base),
+                serde_json::to_vec(&serde_json::json!({"id": iter})).unwrap(),
+            ),
             _ => (format!("{}/bench/default/invoke", base), b"{}".to_vec()),
         }
     }
@@ -328,13 +357,19 @@ impl EngineAdapter {
         let base = &self.base_url;
         match workload {
             "simple_workflow" => (format!("{}/bench/simple_workflow", base), b"{}".to_vec()),
-            "multi_step" => (format!("{}/bench/multi_step", base), serde_json::to_vec(&serde_json::json!({"steps": 100})).unwrap()),
+            "multi_step" => (
+                format!("{}/bench/multi_step", base),
+                serde_json::to_vec(&serde_json::json!({"steps": 100})).unwrap(),
+            ),
             "stateful" => (format!("{}/bench/stateful", base), b"{}".to_vec()),
             "durable_promise" => (format!("{}/bench/durable_promise", base), b"{}".to_vec()),
             "payload" => (format!("{}/bench/payload", base), b"{}".to_vec()),
             "echo" => (format!("{}/bench/echo", base), b"{}".to_vec()),
             "cold_start" => (format!("{}/bench/cold_start", base), b"{}".to_vec()),
-            "concurrent" => (format!("{}/bench/concurrent", base), serde_json::to_vec(&serde_json::json!({"id": iter})).unwrap()),
+            "concurrent" => (
+                format!("{}/bench/concurrent", base),
+                serde_json::to_vec(&serde_json::json!({"id": iter})).unwrap(),
+            ),
             _ => (format!("{}/bench/simple_workflow", base), b"{}".to_vec()),
         }
     }
@@ -346,7 +381,12 @@ impl EngineAdapter {
     }
 
     /// Execute a single HTTP request for a workload.
-    async fn execute_one(&self, workload_name: &str, iteration: u64, payload_override: Option<&[u8]>) -> (u64, bool, u64) {
+    async fn execute_one(
+        &self,
+        workload_name: &str,
+        iteration: u64,
+        payload_override: Option<&[u8]>,
+    ) -> (u64, bool, u64) {
         let (url, mut body) = self.get_endpoint(workload_name, iteration);
 
         if let Some(payload) = payload_override {
@@ -354,7 +394,9 @@ impl EngineAdapter {
         }
 
         let start = Instant::now();
-        match self.client.post(&url)
+        match self
+            .client
+            .post(&url)
             .header("content-type", "application/json")
             .body(body)
             .send()
@@ -435,7 +477,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     print_banner();
 
     // Parse engines
-    let engines: Vec<EngineKind> = cli.engines.split(',')
+    let engines: Vec<EngineKind> = cli
+        .engines
+        .split(',')
         .filter_map(|s| EngineKind::from_str(s))
         .collect();
 
@@ -448,8 +492,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Select workloads
     let mut workloads = if cli.workload.is_some() {
-        let names: Vec<String> = cli.workload.as_ref().unwrap().split(',').map(|s| s.trim().to_string()).collect();
-        UniversalWorkload::all().into_iter().filter(|w| names.contains(&w.name)).collect()
+        let names: Vec<String> = cli
+            .workload
+            .as_ref()
+            .unwrap()
+            .split(',')
+            .map(|s| s.trim().to_string())
+            .collect();
+        UniversalWorkload::all()
+            .into_iter()
+            .filter(|w| names.contains(&w.name))
+            .collect()
     } else {
         UniversalWorkload::all()
     };
@@ -467,7 +520,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
-    tracing::info!("Running {} workloads × {} engines × {} runs", workloads.len(), engines.len(), cli.runs);
+    tracing::info!(
+        "Running {} workloads × {} engines × {} runs",
+        workloads.len(),
+        engines.len(),
+        cli.runs
+    );
 
     // Connect to engines
     let mut adapters: HashMap<EngineKind, EngineAdapter> = HashMap::new();
@@ -507,13 +565,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             for run_idx in 0..cli.runs {
                 if cli.runs > 1 {
-                    tracing::info!("  [{}/{}] Run {}/{}", engine, workload.name, run_idx + 1, cli.runs);
+                    tracing::info!(
+                        "  [{}/{}] Run {}/{}",
+                        engine,
+                        workload.name,
+                        run_idx + 1,
+                        cli.runs
+                    );
                 }
 
                 let result = run_workload(adapter, workload, run_idx).await;
                 tracing::info!(
                     "  {}: {:.1} ops/s, p99={}µs, fail={}, mem={:.1}MB",
-                    engine, result.ops_per_sec, result.p99_us, result.failed_ops, result.memory_mb
+                    engine,
+                    result.ops_per_sec,
+                    result.p99_us,
+                    result.failed_ops,
+                    result.memory_mb
                 );
                 all_results.push(result);
             }
@@ -539,7 +607,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 // ─── Workload Runner ────────────────────────────────────────────────────────
 
-async fn run_workload(adapter: &EngineAdapter, workload: &UniversalWorkload, run_idx: usize) -> BenchResult {
+async fn run_workload(
+    adapter: &EngineAdapter,
+    workload: &UniversalWorkload,
+    run_idx: usize,
+) -> BenchResult {
     let mut latencies: Vec<u64> = Vec::new();
     let mut success_count: u64 = 0;
     let mut fail_count: u64 = 0;
@@ -555,7 +627,9 @@ async fn run_workload(adapter: &EngineAdapter, workload: &UniversalWorkload, run
             Duration::from_secs(30) // default 30s for concurrent
         };
 
-        while start.elapsed() < duration && iteration < workload.operations * workload.concurrency as u64 {
+        while start.elapsed() < duration
+            && iteration < workload.operations * workload.concurrency as u64
+        {
             let mut handles = Vec::new();
             for c in 0..workload.concurrency {
                 let eng = adapter.kind;
@@ -627,12 +701,16 @@ async fn run_workload(adapter: &EngineAdapter, workload: &UniversalWorkload, run
     };
 
     let percentile = |p: f64| -> u64 {
-        if latencies.is_empty() { return 0; }
+        if latencies.is_empty() {
+            return 0;
+        }
         let idx = ((latencies.len() as f64) * p / 100.0).min(latencies.len() as f64 - 1.0) as usize;
         latencies[idx]
     };
 
-    let mean_latency = if latencies.is_empty() { 0 } else {
+    let mean_latency = if latencies.is_empty() {
+        0
+    } else {
         (latencies.iter().map(|&l| l as f64).sum::<f64>() / latencies.len() as f64) as u64
     };
 
@@ -688,22 +766,31 @@ struct WorkloadAvg {
     total_fail: u64,
 }
 
-fn generate_report(results: &[BenchResult], engines: &[EngineKind], profile: &str) -> UniversalReport {
+fn generate_report(
+    results: &[BenchResult],
+    engines: &[EngineKind],
+    profile: &str,
+) -> UniversalReport {
     let mut per_workload_avg = Vec::new();
 
     // Group by (workload, engine)
     let mut groups: HashMap<(String, String), Vec<&BenchResult>> = HashMap::new();
     for r in results {
-        groups.entry((r.workload.clone(), r.engine.to_string()))
+        groups
+            .entry((r.workload.clone(), r.engine.to_string()))
             .or_default()
             .push(r);
     }
 
     for ((workload, engine), group_results) in &groups {
-        let avg_ops = group_results.iter().map(|r| r.ops_per_sec).sum::<f64>() / group_results.len() as f64;
-        let avg_p50 = (group_results.iter().map(|r| r.p50_us as f64).sum::<f64>() / group_results.len() as f64) as u64;
-        let avg_p99 = (group_results.iter().map(|r| r.p99_us as f64).sum::<f64>() / group_results.len() as f64) as u64;
-        let avg_p999 = (group_results.iter().map(|r| r.p999_us as f64).sum::<f64>() / group_results.len() as f64) as u64;
+        let avg_ops =
+            group_results.iter().map(|r| r.ops_per_sec).sum::<f64>() / group_results.len() as f64;
+        let avg_p50 = (group_results.iter().map(|r| r.p50_us as f64).sum::<f64>()
+            / group_results.len() as f64) as u64;
+        let avg_p99 = (group_results.iter().map(|r| r.p99_us as f64).sum::<f64>()
+            / group_results.len() as f64) as u64;
+        let avg_p999 = (group_results.iter().map(|r| r.p999_us as f64).sum::<f64>()
+            / group_results.len() as f64) as u64;
         let total_success = group_results.iter().map(|r| r.success_ops).sum();
         let total_fail = group_results.iter().map(|r| r.failed_ops).sum();
 
@@ -720,11 +807,14 @@ fn generate_report(results: &[BenchResult], engines: &[EngineKind], profile: &st
     }
 
     // Sort by workload then engine
-    per_workload_avg.sort_by(|a, b| {
-        a.workload.cmp(&b.workload).then(a.engine.cmp(&b.engine))
-    });
+    per_workload_avg.sort_by(|a, b| a.workload.cmp(&b.workload).then(a.engine.cmp(&b.engine)));
 
-    let workload_names: Vec<String> = results.iter().map(|r| r.workload.clone()).collect::<std::collections::HashSet<_>>().into_iter().collect();
+    let workload_names: Vec<String> = results
+        .iter()
+        .map(|r| r.workload.clone())
+        .collect::<std::collections::HashSet<_>>()
+        .into_iter()
+        .collect();
 
     UniversalReport {
         timestamp: chrono::Utc::now().to_rfc3339(),
@@ -760,16 +850,40 @@ fn write_output(cli: &Cli, report: &UniversalReport) -> Result<(), Box<dyn std::
         let csv_path = format!("{}.csv", cli.output);
         let mut wtr = csv::Writer::from_path(&csv_path)?;
         wtr.write_record([
-            "workload", "engine", "run", "ops_sec", "p50_us", "p95_us", "p99_us", "p999_us",
-            "mean_us", "min_us", "max_us", "memory_mb", "total_ops", "success_ops", "failed_ops", "duration_ms",
+            "workload",
+            "engine",
+            "run",
+            "ops_sec",
+            "p50_us",
+            "p95_us",
+            "p99_us",
+            "p999_us",
+            "mean_us",
+            "min_us",
+            "max_us",
+            "memory_mb",
+            "total_ops",
+            "success_ops",
+            "failed_ops",
+            "duration_ms",
         ])?;
         for r in &report.results {
             wtr.write_record(&[
-                &r.workload, &r.engine.to_string(), &r.run_index.to_string(),
-                &format!("{:.1}", r.ops_per_sec), &r.p50_us.to_string(), &r.p95_us.to_string(),
-                &r.p99_us.to_string(), &r.p999_us.to_string(), &r.mean_us.to_string(),
-                &r.min_us.to_string(), &r.max_us.to_string(), &format!("{:.1}", r.memory_mb),
-                &r.total_ops.to_string(), &r.success_ops.to_string(), &r.failed_ops.to_string(),
+                &r.workload,
+                &r.engine.to_string(),
+                &r.run_index.to_string(),
+                &format!("{:.1}", r.ops_per_sec),
+                &r.p50_us.to_string(),
+                &r.p95_us.to_string(),
+                &r.p99_us.to_string(),
+                &r.p999_us.to_string(),
+                &r.mean_us.to_string(),
+                &r.min_us.to_string(),
+                &r.max_us.to_string(),
+                &format!("{:.1}", r.memory_mb),
+                &r.total_ops.to_string(),
+                &r.success_ops.to_string(),
+                &r.failed_ops.to_string(),
                 &r.duration_ms.to_string(),
             ])?;
         }
@@ -782,21 +896,36 @@ fn write_output(cli: &Cli, report: &UniversalReport) -> Result<(), Box<dyn std::
 
 fn generate_markdown(report: &UniversalReport) -> String {
     let mut md = String::new();
-    md.push_str(&format!("# Universal Benchmark: {} Engines\n\n", report.engines.join(" vs ")));
+    md.push_str(&format!(
+        "# Universal Benchmark: {} Engines\n\n",
+        report.engines.join(" vs ")
+    ));
     md.push_str(&format!("**Date:** {}\n\n", report.timestamp));
-    md.push_str(&format!("**Profile:** {} | **Workloads:** {} | **Engines:** {}\n\n",
-        report.profile, report.summary.workload_count, report.summary.engine_count));
+    md.push_str(&format!(
+        "**Profile:** {} | **Workloads:** {} | **Engines:** {}\n\n",
+        report.profile, report.summary.workload_count, report.summary.engine_count
+    ));
 
     // Summary table
     md.push_str("## Per-Workload Averages\n\n");
-    md.push_str("| Workload | Engine | ops/s | p50 (µs) | p99 (µs) | p999 (µs) | Success | Fail |\n");
-    md.push_str("|----------|--------|------:|---------:|---------:|----------:|--------:|-----:|\n");
+    md.push_str(
+        "| Workload | Engine | ops/s | p50 (µs) | p99 (µs) | p999 (µs) | Success | Fail |\n",
+    );
+    md.push_str(
+        "|----------|--------|------:|---------:|---------:|----------:|--------:|-----:|\n",
+    );
 
     for avg in &report.summary.per_workload_avg {
         md.push_str(&format!(
             "| {} | {} | {:.1} | {} | {} | {} | {} | {} |\n",
-            avg.workload, avg.engine, avg.avg_ops_sec, avg.avg_p50_us, avg.avg_p99_us, avg.avg_p999_us,
-            avg.total_success, avg.total_fail
+            avg.workload,
+            avg.engine,
+            avg.avg_ops_sec,
+            avg.avg_p50_us,
+            avg.avg_p99_us,
+            avg.avg_p999_us,
+            avg.total_success,
+            avg.total_fail
         ));
     }
 
@@ -809,7 +938,10 @@ fn generate_markdown(report: &UniversalReport) -> String {
         let eng1 = &report.engines[0];
         let eng2 = &report.engines[1];
 
-        let workload_names: Vec<String> = report.summary.per_workload_avg.iter()
+        let workload_names: Vec<String> = report
+            .summary
+            .per_workload_avg
+            .iter()
             .map(|a| a.workload.clone())
             .collect::<std::collections::HashSet<_>>()
             .into_iter()
@@ -819,18 +951,38 @@ fn generate_markdown(report: &UniversalReport) -> String {
         let mut eng2_wins = 0;
 
         for wl_name in &workload_names {
-            let eng1_avg = report.summary.per_workload_avg.iter()
+            let eng1_avg = report
+                .summary
+                .per_workload_avg
+                .iter()
                 .find(|a| a.workload == *wl_name && a.engine == *eng1)
                 .map(|a| a.avg_ops_sec)
                 .unwrap_or(0.0);
-            let eng2_avg = report.summary.per_workload_avg.iter()
+            let eng2_avg = report
+                .summary
+                .per_workload_avg
+                .iter()
                 .find(|a| a.workload == *wl_name && a.engine == *eng2)
                 .map(|a| a.avg_ops_sec)
                 .unwrap_or(0.0);
 
-            let delta = if eng2_avg > 0.0 { ((eng1_avg - eng2_avg) / eng2_avg) * 100.0 } else { 0.0 };
-            let winner = if delta > 5.0 { eng1.clone() } else if delta < -5.0 { eng2.clone() } else { "tie".to_string() };
-            if delta > 5.0 { eng1_wins += 1; } else if delta < -5.0 { eng2_wins += 1; }
+            let delta = if eng2_avg > 0.0 {
+                ((eng1_avg - eng2_avg) / eng2_avg) * 100.0
+            } else {
+                0.0
+            };
+            let winner = if delta > 5.0 {
+                eng1.clone()
+            } else if delta < -5.0 {
+                eng2.clone()
+            } else {
+                "tie".to_string()
+            };
+            if delta > 5.0 {
+                eng1_wins += 1;
+            } else if delta < -5.0 {
+                eng2_wins += 1;
+            }
 
             md.push_str(&format!(
                 "| {} | {:.1} | {:.1} | {:+.1}% | {} |\n",
@@ -838,7 +990,10 @@ fn generate_markdown(report: &UniversalReport) -> String {
             ));
         }
 
-        md.push_str(&format!("\n**{} wins: {} | {} wins: {}**\n", eng1, eng1_wins, eng2, eng2_wins));
+        md.push_str(&format!(
+            "\n**{} wins: {} | {} wins: {}**\n",
+            eng1, eng1_wins, eng2, eng2_wins
+        ));
     }
 
     md
@@ -849,16 +1004,29 @@ fn print_summary(report: &UniversalReport, engines: &[EngineKind]) {
     tracing::info!("╔══════════════════════════════════════════════════════════╗");
     tracing::info!("║  UNIVERSAL BENCHMARK SUMMARY                            ║");
     tracing::info!("╠══════════════════════════════════════════════════════════╣");
-    tracing::info!("║  Engines: {:<48} ║", engines.iter().map(|e| e.to_string()).collect::<Vec<_>>().join(", "));
-    tracing::info!("║  Workloads: {:<3} | Total runs: {:<3}                      ║",
-        report.summary.workload_count, report.summary.total_runs);
+    tracing::info!(
+        "║  Engines: {:<48} ║",
+        engines
+            .iter()
+            .map(|e| e.to_string())
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+    tracing::info!(
+        "║  Workloads: {:<3} | Total runs: {:<3}                      ║",
+        report.summary.workload_count,
+        report.summary.total_runs
+    );
     tracing::info!("╠══════════════════════════════════════════════════════════╣");
 
     if engines.len() == 2 {
         let eng1 = &engines[0].to_string();
         let eng2 = &engines[1].to_string();
 
-        let workload_names: Vec<String> = report.summary.per_workload_avg.iter()
+        let workload_names: Vec<String> = report
+            .summary
+            .per_workload_avg
+            .iter()
             .map(|a| a.workload.clone())
             .collect::<std::collections::HashSet<_>>()
             .into_iter()
@@ -870,25 +1038,50 @@ fn print_summary(report: &UniversalReport, engines: &[EngineKind]) {
         let mut comparable = 0;
 
         for wl_name in &workload_names {
-            let e1 = report.summary.per_workload_avg.iter()
+            let e1 = report
+                .summary
+                .per_workload_avg
+                .iter()
                 .find(|a| a.workload == *wl_name && a.engine == *eng1)
-                .map(|a| a.avg_ops_sec).unwrap_or(0.0);
-            let e2 = report.summary.per_workload_avg.iter()
+                .map(|a| a.avg_ops_sec)
+                .unwrap_or(0.0);
+            let e2 = report
+                .summary
+                .per_workload_avg
+                .iter()
                 .find(|a| a.workload == *wl_name && a.engine == *eng2)
-                .map(|a| a.avg_ops_sec).unwrap_or(0.0);
+                .map(|a| a.avg_ops_sec)
+                .unwrap_or(0.0);
 
             if e1 > 0.0 && e2 > 0.0 {
                 comparable += 1;
                 let delta = ((e1 - e2) / e2) * 100.0;
                 total_delta += delta;
-                if delta > 5.0 { eng1_wins += 1; } else if delta < -5.0 { eng2_wins += 1; }
+                if delta > 5.0 {
+                    eng1_wins += 1;
+                } else if delta < -5.0 {
+                    eng2_wins += 1;
+                }
             }
         }
 
-        let avg_delta = if comparable > 0 { total_delta / comparable as f64 } else { 0.0 };
+        let avg_delta = if comparable > 0 {
+            total_delta / comparable as f64
+        } else {
+            0.0
+        };
 
-        tracing::info!("║  {} wins: {:>3}  |  {} wins: {:>3}                  ║", eng1, eng1_wins, eng2, eng2_wins);
-        tracing::info!("║  Avg throughput delta: {:+.1}%                              ║", avg_delta);
+        tracing::info!(
+            "║  {} wins: {:>3}  |  {} wins: {:>3}                  ║",
+            eng1,
+            eng1_wins,
+            eng2,
+            eng2_wins
+        );
+        tracing::info!(
+            "║  Avg throughput delta: {:+.1}%                              ║",
+            avg_delta
+        );
     }
 
     tracing::info!("╚══════════════════════════════════════════════════════════╝");

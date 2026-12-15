@@ -313,7 +313,12 @@ impl NotificationHub {
     }
 
     pub fn unsubscribe(&self, subscriber: &SubscriberId) {
-        if let Some(sub) = self.subscriptions.write().unwrap_or_else(|e| e.into_inner()).remove(subscriber) {
+        if let Some(sub) = self
+            .subscriptions
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(subscriber)
+        {
             sub.deactivate();
             self.stats
                 .subscribers_removed
@@ -384,11 +389,18 @@ impl NotificationHub {
     }
 
     pub fn subscriber_count(&self) -> usize {
-        self.subscriptions.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.subscriptions
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     pub fn get_subscription(&self, subscriber: &SubscriberId) -> Option<Arc<Subscription>> {
-        self.subscriptions.read().unwrap_or_else(|e| e.into_inner()).get(subscriber).cloned()
+        self.subscriptions
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(subscriber)
+            .cloned()
     }
 
     // Time skipping

@@ -36,7 +36,10 @@ impl DbosClient {
         }
 
         tracing::info!("Connected to DBOS at {}", base_url);
-        Ok(Self { client, base_url: base_url.trim_end_matches('/').to_string() })
+        Ok(Self {
+            client,
+            base_url: base_url.trim_end_matches('/').to_string(),
+        })
     }
 
     /// Run a workload operation. Returns latency in microseconds.

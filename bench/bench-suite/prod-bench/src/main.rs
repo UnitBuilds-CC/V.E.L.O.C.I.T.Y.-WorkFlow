@@ -13,26 +13,29 @@ use serde::{Deserialize, Serialize};
 use std::time::Instant;
 use tracing::{error, info, warn};
 
-mod velocity_client;
-mod velocity_embedded_client;
-mod velocity_classic_client;
 mod dbos_client;
 mod restate_client;
 mod temporal_client;
+mod velocity_classic_client;
+mod velocity_client;
+mod velocity_embedded_client;
 mod workloads;
 
-use velocity_client::VelocityClient;
-use velocity_embedded_client::VelocityEmbeddedClient;
-use velocity_classic_client::VelocityClassicClient;
 use dbos_client::DbosClient;
 use restate_client::RestateClient;
 use temporal_client::TemporalClient;
+use velocity_classic_client::VelocityClassicClient;
+use velocity_client::VelocityClient;
+use velocity_embedded_client::VelocityEmbeddedClient;
 use workloads::WorkloadDef;
 
 // ─── CLI ─────────────────────────────────────────────────────────────────────
 
 #[derive(Parser)]
-#[command(name = "prod-bench", about = "Production benchmark: Velocity vs DBOS vs Restate")]
+#[command(
+    name = "prod-bench",
+    about = "Production benchmark: Velocity vs DBOS vs Restate"
+)]
 struct Cli {
     /// Comma-separated engines to benchmark: velocity,velocity-embedded,velocity-classic,dbos,restate,temporal,all
     #[arg(long, default_value = "all")]
@@ -51,11 +54,19 @@ struct Cli {
     velocity_url: String,
 
     /// Velocity Embedded HTTP address (PostgreSQL-backed)
-    #[arg(long, env = "VELOCITY_EMBEDDED_URL", default_value = "http://localhost:8082")]
+    #[arg(
+        long,
+        env = "VELOCITY_EMBEDDED_URL",
+        default_value = "http://localhost:8082"
+    )]
     velocity_embedded_url: String,
 
     /// Velocity Binary HTTP address (Temporal-compatible)
-    #[arg(long, env = "VELOCITY_CLASSIC_URL", default_value = "http://localhost:8083")]
+    #[arg(
+        long,
+        env = "VELOCITY_CLASSIC_URL",
+        default_value = "http://localhost:8083"
+    )]
     velocity_classic_url: String,
 
     /// DBOS HTTP address
@@ -138,7 +149,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .collect::<Vec<_>>();
 
     let engines: Vec<&str> = if cli.engines == "all" {
-        vec!["velocity", "velocity-embedded", "velocity-classic", "dbos", "restate", "temporal"]
+        vec![
+            "velocity",
+            "velocity-embedded",
+            "velocity-classic",
+            "dbos",
+            "restate",
+            "temporal",
+        ]
     } else {
         cli.engines.split(',').map(|s| s.trim()).collect()
     };
@@ -175,7 +193,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             Err(e) => {
                 error!("Velocity Server connection failed: {}", e);
-                warn!("Skipping Velocity Server — is the server running at {}?", cli.velocity_url);
+                warn!(
+                    "Skipping Velocity Server — is the server running at {}?",
+                    cli.velocity_url
+                );
             }
         }
         info!("");
@@ -207,7 +228,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             Err(e) => {
                 error!("Velocity Embedded connection failed: {}", e);
-                warn!("Skipping Velocity Embedded — is the server running at {}?", cli.velocity_embedded_url);
+                warn!(
+                    "Skipping Velocity Embedded — is the server running at {}?",
+                    cli.velocity_embedded_url
+                );
             }
         }
         info!("");
@@ -239,7 +263,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             Err(e) => {
                 error!("Velocity Binary connection failed: {}", e);
-                warn!("Skipping Velocity Binary — is the server running at {}?", cli.velocity_classic_url);
+                warn!(
+                    "Skipping Velocity Binary — is the server running at {}?",
+                    cli.velocity_classic_url
+                );
             }
         }
         info!("");
@@ -271,7 +298,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             Err(e) => {
                 error!("DBOS connection failed: {}", e);
-                warn!("Skipping DBOS — is the DBOS server running at {}?", cli.dbos_url);
+                warn!(
+                    "Skipping DBOS — is the DBOS server running at {}?",
+                    cli.dbos_url
+                );
             }
         }
         info!("");
@@ -303,7 +333,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             Err(e) => {
                 error!("Restate connection failed: {}", e);
-                warn!("Skipping Restate — is the Restate server running at {}?", cli.restate_url);
+                warn!(
+                    "Skipping Restate — is the Restate server running at {}?",
+                    cli.restate_url
+                );
             }
         }
         info!("");
@@ -335,7 +368,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             Err(e) => {
                 error!("Temporal connection failed: {}", e);
-                warn!("Skipping Temporal — is the Temporal server running at {}?", cli.temporal_url);
+                warn!(
+                    "Skipping Temporal — is the Temporal server running at {}?",
+                    cli.temporal_url
+                );
             }
         }
         info!("");
@@ -397,8 +433,16 @@ async fn run_velocity_workload(client: &VelocityClient, w: &WorkloadDef) -> Work
     let n = latencies.len();
     let p50 = if n > 0 { latencies[n * 50 / 100] } else { 0.0 };
     let p99 = if n > 0 { latencies[n * 99 / 100] } else { 0.0 };
-    let p999 = if n > 0 { latencies[(n * 999 / 1000).min(n - 1)] } else { 0.0 };
-    let mean = if n > 0 { latencies.iter().sum::<f64>() / n as f64 } else { 0.0 };
+    let p999 = if n > 0 {
+        latencies[(n * 999 / 1000).min(n - 1)]
+    } else {
+        0.0
+    };
+    let mean = if n > 0 {
+        latencies.iter().sum::<f64>() / n as f64
+    } else {
+        0.0
+    };
     let err_rate = if (success + fail) > 0 {
         fail as f64 / (success + fail) as f64 * 100.0
     } else {
@@ -421,7 +465,10 @@ async fn run_velocity_workload(client: &VelocityClient, w: &WorkloadDef) -> Work
     }
 }
 
-async fn run_velocity_embedded_workload(client: &VelocityEmbeddedClient, w: &WorkloadDef) -> WorkloadResult {
+async fn run_velocity_embedded_workload(
+    client: &VelocityEmbeddedClient,
+    w: &WorkloadDef,
+) -> WorkloadResult {
     let count = w.config.workflow_count;
     let concurrency = w.config.concurrency.max(1) as usize;
     let mut latencies: Vec<f64> = Vec::new();
@@ -456,8 +503,16 @@ async fn run_velocity_embedded_workload(client: &VelocityEmbeddedClient, w: &Wor
     let n = latencies.len();
     let p50 = if n > 0 { latencies[n * 50 / 100] } else { 0.0 };
     let p99 = if n > 0 { latencies[n * 99 / 100] } else { 0.0 };
-    let p999 = if n > 0 { latencies[(n * 999 / 1000).min(n - 1)] } else { 0.0 };
-    let mean = if n > 0 { latencies.iter().sum::<f64>() / n as f64 } else { 0.0 };
+    let p999 = if n > 0 {
+        latencies[(n * 999 / 1000).min(n - 1)]
+    } else {
+        0.0
+    };
+    let mean = if n > 0 {
+        latencies.iter().sum::<f64>() / n as f64
+    } else {
+        0.0
+    };
     let err_rate = if (success + fail) > 0 {
         fail as f64 / (success + fail) as f64 * 100.0
     } else {
@@ -480,7 +535,10 @@ async fn run_velocity_embedded_workload(client: &VelocityEmbeddedClient, w: &Wor
     }
 }
 
-async fn run_velocity_classic_workload(client: &VelocityClassicClient, w: &WorkloadDef) -> WorkloadResult {
+async fn run_velocity_classic_workload(
+    client: &VelocityClassicClient,
+    w: &WorkloadDef,
+) -> WorkloadResult {
     let count = w.config.workflow_count;
     let concurrency = w.config.concurrency.max(1) as usize;
     let mut latencies: Vec<f64> = Vec::new();
@@ -515,8 +573,16 @@ async fn run_velocity_classic_workload(client: &VelocityClassicClient, w: &Workl
     let n = latencies.len();
     let p50 = if n > 0 { latencies[n * 50 / 100] } else { 0.0 };
     let p99 = if n > 0 { latencies[n * 99 / 100] } else { 0.0 };
-    let p999 = if n > 0 { latencies[(n * 999 / 1000).min(n - 1)] } else { 0.0 };
-    let mean = if n > 0 { latencies.iter().sum::<f64>() / n as f64 } else { 0.0 };
+    let p999 = if n > 0 {
+        latencies[(n * 999 / 1000).min(n - 1)]
+    } else {
+        0.0
+    };
+    let mean = if n > 0 {
+        latencies.iter().sum::<f64>() / n as f64
+    } else {
+        0.0
+    };
     let err_rate = if (success + fail) > 0 {
         fail as f64 / (success + fail) as f64 * 100.0
     } else {
@@ -571,8 +637,16 @@ async fn run_dbos_workload(client: &DbosClient, w: &WorkloadDef) -> WorkloadResu
     let n = latencies.len();
     let p50 = if n > 0 { latencies[n * 50 / 100] } else { 0.0 };
     let p99 = if n > 0 { latencies[n * 99 / 100] } else { 0.0 };
-    let p999 = if n > 0 { latencies[(n * 999 / 1000).min(n - 1)] } else { 0.0 };
-    let mean = if n > 0 { latencies.iter().sum::<f64>() / n as f64 } else { 0.0 };
+    let p999 = if n > 0 {
+        latencies[(n * 999 / 1000).min(n - 1)]
+    } else {
+        0.0
+    };
+    let mean = if n > 0 {
+        latencies.iter().sum::<f64>() / n as f64
+    } else {
+        0.0
+    };
     let err_rate = if (success + fail) > 0 {
         fail as f64 / (success + fail) as f64 * 100.0
     } else {
@@ -627,8 +701,16 @@ async fn run_restate_workload(client: &RestateClient, w: &WorkloadDef) -> Worklo
     let n = latencies.len();
     let p50 = if n > 0 { latencies[n * 50 / 100] } else { 0.0 };
     let p99 = if n > 0 { latencies[n * 99 / 100] } else { 0.0 };
-    let p999 = if n > 0 { latencies[(n * 999 / 1000).min(n - 1)] } else { 0.0 };
-    let mean = if n > 0 { latencies.iter().sum::<f64>() / n as f64 } else { 0.0 };
+    let p999 = if n > 0 {
+        latencies[(n * 999 / 1000).min(n - 1)]
+    } else {
+        0.0
+    };
+    let mean = if n > 0 {
+        latencies.iter().sum::<f64>() / n as f64
+    } else {
+        0.0
+    };
     let err_rate = if (success + fail) > 0 {
         fail as f64 / (success + fail) as f64 * 100.0
     } else {
@@ -683,8 +765,16 @@ async fn run_temporal_workload(client: &TemporalClient, w: &WorkloadDef) -> Work
     let n = latencies.len();
     let p50 = if n > 0 { latencies[n * 50 / 100] } else { 0.0 };
     let p99 = if n > 0 { latencies[n * 99 / 100] } else { 0.0 };
-    let p999 = if n > 0 { latencies[(n * 999 / 1000).min(n - 1)] } else { 0.0 };
-    let mean = if n > 0 { latencies.iter().sum::<f64>() / n as f64 } else { 0.0 };
+    let p999 = if n > 0 {
+        latencies[(n * 999 / 1000).min(n - 1)]
+    } else {
+        0.0
+    };
+    let mean = if n > 0 {
+        latencies.iter().sum::<f64>() / n as f64
+    } else {
+        0.0
+    };
     let err_rate = if (success + fail) > 0 {
         fail as f64 / (success + fail) as f64 * 100.0
     } else {
@@ -716,7 +806,13 @@ fn format_markdown(results: &[EngineResult]) -> String {
     out.push_str(&chrono::Utc::now().to_rfc3339());
     out.push_str("  \n");
     out.push_str("**Engines:** ");
-    out.push_str(&results.iter().map(|r| r.engine.as_str()).collect::<Vec<_>>().join(", "));
+    out.push_str(
+        &results
+            .iter()
+            .map(|r| r.engine.as_str())
+            .collect::<Vec<_>>()
+            .join(", "),
+    );
     out.push_str("  \n**Mode:** Production (real APIs, real persistence)\n\n");
 
     // Summary table
@@ -730,7 +826,11 @@ fn format_markdown(results: &[EngineResult]) -> String {
             / r.workloads.len().max(1) as f64;
         let avg_err: f64 = r.workloads.iter().map(|w| w.error_rate_pct).sum::<f64>()
             / r.workloads.len().max(1) as f64;
-        let ok_count = r.workloads.iter().filter(|w| w.error_rate_pct < 1.0).count();
+        let ok_count = r
+            .workloads
+            .iter()
+            .filter(|w| w.error_rate_pct < 1.0)
+            .count();
         out.push_str(&format!(
             "| {} | {:.1} | {:.0} | {:.1}% | {}/{} |\n",
             r.engine,
@@ -744,7 +844,11 @@ fn format_markdown(results: &[EngineResult]) -> String {
 
     // Per-workload comparison
     out.push_str("\n## Per-Workload Comparison\n\n");
-    let all_names: Vec<&str> = results[0].workloads.iter().map(|w| w.name.as_str()).collect();
+    let all_names: Vec<&str> = results[0]
+        .workloads
+        .iter()
+        .map(|w| w.name.as_str())
+        .collect();
 
     for name in &all_names {
         out.push_str(&format!("### {}\n\n", name));
@@ -775,14 +879,23 @@ fn format_json(results: &[EngineResult]) -> String {
 }
 
 fn format_csv(results: &[EngineResult]) -> String {
-    let mut out = String::from("engine,workload,ops_per_sec,p50_us,p99_us,p999_us,mean_us,success,fail,error_rate_pct\n");
+    let mut out = String::from(
+        "engine,workload,ops_per_sec,p50_us,p99_us,p999_us,mean_us,success,fail,error_rate_pct\n",
+    );
     for r in results {
         for w in &r.workloads {
             out.push_str(&format!(
                 "{},{},{:.1},{:.0},{:.0},{:.0},{:.0},{},{},{:.2}\n",
-                r.engine, w.name, w.ops_per_second, w.latency_p50_us,
-                w.latency_p99_us, w.latency_p999_us, w.latency_mean_us,
-                w.successful_operations, w.failed_operations, w.error_rate_pct
+                r.engine,
+                w.name,
+                w.ops_per_second,
+                w.latency_p50_us,
+                w.latency_p99_us,
+                w.latency_p999_us,
+                w.latency_mean_us,
+                w.successful_operations,
+                w.failed_operations,
+                w.error_rate_pct
             ));
         }
     }

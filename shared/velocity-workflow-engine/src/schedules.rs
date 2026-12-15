@@ -241,29 +241,32 @@ impl ScheduleManager {
     ) -> u64 {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let now = now_ms();
-        self.schedules.lock().unwrap_or_else(|e| e.into_inner()).insert(
-            id,
-            ScheduleEntry {
-                schedule_id: id,
-                calendar_spec: spec,
-                workflow_type_id,
-                namespace_id,
-                task_queue_hash,
-                overlap_policy: overlap,
-                jitter_seconds: jitter,
-                state: ScheduleState::Active,
-                remaining_actions: 0,
-                start_time_ms: now,
-                end_time_ms: None,
-                last_action_time_ms: 0,
-                next_action_time_ms: 0,
-                action_count: 0,
-                running_workflow_keys: Vec::new(),
-                notes: String::new(),
-                search_attributes: HashMap::new(),
-                created_at_ms: now,
-            },
-        );
+        self.schedules
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(
+                id,
+                ScheduleEntry {
+                    schedule_id: id,
+                    calendar_spec: spec,
+                    workflow_type_id,
+                    namespace_id,
+                    task_queue_hash,
+                    overlap_policy: overlap,
+                    jitter_seconds: jitter,
+                    state: ScheduleState::Active,
+                    remaining_actions: 0,
+                    start_time_ms: now,
+                    end_time_ms: None,
+                    last_action_time_ms: 0,
+                    next_action_time_ms: 0,
+                    action_count: 0,
+                    running_workflow_keys: Vec::new(),
+                    notes: String::new(),
+                    search_attributes: HashMap::new(),
+                    created_at_ms: now,
+                },
+            );
         id
     }
 
@@ -317,21 +320,34 @@ impl ScheduleManager {
 
     pub fn delete(&self, schedule_id: u64) -> bool {
         self.schedules
-            .lock().unwrap_or_else(|e| e.into_inner())
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
             .remove(&schedule_id)
             .is_some()
     }
 
     pub fn get(&self, schedule_id: u64) -> Option<ScheduleEntry> {
-        self.schedules.lock().unwrap_or_else(|e| e.into_inner()).get(&schedule_id).cloned()
+        self.schedules
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&schedule_id)
+            .cloned()
     }
 
     pub fn list(&self) -> Vec<ScheduleEntry> {
-        self.schedules.lock().unwrap_or_else(|e| e.into_inner()).values().cloned().collect()
+        self.schedules
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .values()
+            .cloned()
+            .collect()
     }
 
     pub fn count(&self) -> usize {
-        self.schedules.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.schedules
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     pub fn update_overlap_policy(&self, schedule_id: u64, policy: OverlapPolicy) -> bool {
@@ -420,14 +436,17 @@ impl ScheduleManager {
         // Record the action
         let action_id = self.next_action_id.fetch_add(1, Ordering::Relaxed);
         let now = now_ms();
-        self.actions.lock().unwrap_or_else(|e| e.into_inner()).push(ScheduleAction {
-            action_id,
-            schedule_id,
-            workflow_key,
-            started_at_ms: now,
-            completed_at_ms: None,
-            success: false,
-        });
+        self.actions
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(ScheduleAction {
+                action_id,
+                schedule_id,
+                workflow_key,
+                started_at_ms: now,
+                completed_at_ms: None,
+                success: false,
+            });
 
         entry.running_workflow_keys.push(workflow_key);
         entry.last_action_time_ms = now;
@@ -459,7 +478,8 @@ impl ScheduleManager {
     /// Search schedules by namespace.
     pub fn list_by_namespace(&self, namespace_id: u64) -> Vec<ScheduleEntry> {
         self.schedules
-            .lock().unwrap_or_else(|e| e.into_inner())
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
             .values()
             .filter(|e| e.namespace_id == namespace_id)
             .cloned()
@@ -469,7 +489,8 @@ impl ScheduleManager {
     /// Search schedules by state.
     pub fn list_by_state(&self, state: ScheduleState) -> Vec<ScheduleEntry> {
         self.schedules
-            .lock().unwrap_or_else(|e| e.into_inner())
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
             .values()
             .filter(|e| e.state == state)
             .cloned()
@@ -479,7 +500,8 @@ impl ScheduleManager {
     /// Search schedules by search attribute.
     pub fn search_by_attribute(&self, key: &str, value: &str) -> Vec<ScheduleEntry> {
         self.schedules
-            .lock().unwrap_or_else(|e| e.into_inner())
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
             .values()
             .filter(|e| e.search_attributes.get(key).is_some_and(|v| v == value))
             .cloned()
@@ -489,7 +511,8 @@ impl ScheduleManager {
     /// Get action history for a schedule.
     pub fn get_actions(&self, schedule_id: u64) -> Vec<ScheduleAction> {
         self.actions
-            .lock().unwrap_or_else(|e| e.into_inner())
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
             .iter()
             .filter(|a| a.schedule_id == schedule_id)
             .cloned()
@@ -499,7 +522,8 @@ impl ScheduleManager {
     /// Count of completed actions for a schedule.
     pub fn action_count(&self, schedule_id: u64) -> u64 {
         self.schedules
-            .lock().unwrap_or_else(|e| e.into_inner())
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
             .get(&schedule_id)
             .map_or(0, |e| e.action_count)
     }
@@ -507,7 +531,8 @@ impl ScheduleManager {
     /// Count of currently running workflows for a schedule.
     pub fn running_count(&self, schedule_id: u64) -> usize {
         self.schedules
-            .lock().unwrap_or_else(|e| e.into_inner())
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
             .get(&schedule_id)
             .map_or(0, |e| e.running_workflow_keys.len())
     }

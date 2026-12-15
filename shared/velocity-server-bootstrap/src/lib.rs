@@ -17,9 +17,9 @@
 //! - [`audit`] — Structured audit logging
 //! - [`tracing_setup`] — Distributed tracing with optional OpenTelemetry/OTLP export
 
+pub mod audit;
 pub mod auth;
 pub mod rate_limit;
-pub mod audit;
 pub mod tracing_setup;
 
 use std::sync::atomic::AtomicU64;
@@ -30,15 +30,15 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::TcpListener;
 
 use velocity_nmcp_protocol::{NmcpDispatch, NmcpShmemServer, NmcpWebSocketServer};
-use velocity_workflow_engine::engine::{WorkflowEngine, WorkflowStatus};
 #[cfg(feature = "postgres")]
 use velocity_workflow_engine::db_adapter::DatabaseConfig;
+use velocity_workflow_engine::engine::{WorkflowEngine, WorkflowStatus};
 #[cfg(feature = "postgres")]
 use velocity_workflow_engine::LivePostgresAdapter;
 
+use audit::AuditLogger;
 use auth::{AuthConfig, AuthResult, HttpRequestHeaders};
 use rate_limit::RateLimiter;
-use audit::AuditLogger;
 
 /// Combined AsyncRead + AsyncWrite trait for use in trait objects.
 trait AsyncReadWrite: AsyncRead + AsyncWrite + Unpin + Send {}
@@ -48,7 +48,10 @@ impl<T: AsyncRead + AsyncWrite + Unpin + Send> AsyncReadWrite for T {}
 ///
 /// Returns `None` if either path is empty (TLS disabled).
 /// Used for both the HTTP health endpoint and WebSocket NMCP endpoint.
-pub fn load_tls_config(cert_path: &str, key_path: &str) -> Result<tokio_rustls::TlsAcceptor, String> {
+pub fn load_tls_config(
+    cert_path: &str,
+    key_path: &str,
+) -> Result<tokio_rustls::TlsAcceptor, String> {
     if cert_path.is_empty() || key_path.is_empty() {
         return Err("TLS cert and key paths must not be empty".into());
     }
@@ -125,20 +128,25 @@ pub fn load_mtls_config(
         .collect();
 
     if ca_certs.is_empty() {
-        return Err(format!("No valid CA certificates found in '{}'", ca_cert_path));
+        return Err(format!(
+            "No valid CA certificates found in '{}'",
+            ca_cert_path
+        ));
     }
 
     // Build root cert store from CA
     let mut root_store = tokio_rustls::rustls::RootCertStore::empty();
     for ca_cert in ca_certs {
-        root_store.add(ca_cert)
+        root_store
+            .add(ca_cert)
             .map_err(|e| format!("Failed to add CA cert to root store: {}", e))?;
     }
 
     // Require client certificates
-    let client_verifier = tokio_rustls::rustls::server::WebPkiClientVerifier::builder(Arc::new(root_store))
-        .build()
-        .map_err(|e| format!("Failed to build client verifier: {}", e))?;
+    let client_verifier =
+        tokio_rustls::rustls::server::WebPkiClientVerifier::builder(Arc::new(root_store))
+            .build()
+            .map_err(|e| format!("Failed to build client verifier: {}", e))?;
 
     let config = tokio_rustls::rustls::ServerConfig::builder()
         .with_client_cert_verifier(client_verifier)
@@ -174,8 +182,7 @@ pub fn bootstrap_engine(
     let engine = if wal_path.is_empty() {
         WorkflowEngine::new()
     } else {
-        let e = WorkflowEngine::with_wal(wal_path, wal_max_size)
-            .expect("Failed to initialize WAL");
+        let e = WorkflowEngine::with_wal(wal_path, wal_max_size).expect("Failed to initialize WAL");
         match e.recover_from_wal() {
             Ok((records, workflows)) => {
                 if records > 0 {
@@ -245,13 +252,18 @@ pub fn bootstrap_engine(
                 pg_enabled = true;
             }
             Err(e) => {
-                tracing::warn!("Failed to connect to PostgreSQL (continuing without DB): {}", e);
+                tracing::warn!(
+                    "Failed to connect to PostgreSQL (continuing without DB): {}",
+                    e
+                );
             }
         }
     }
     #[cfg(not(feature = "postgres"))]
     if postgres_conn.is_some() {
-        tracing::warn!("PostgreSQL persistence requested but server was built without 'postgres' feature");
+        tracing::warn!(
+            "PostgreSQL persistence requested but server was built without 'postgres' feature"
+        );
     }
 
     // ── Initialize timers (parity with the gRPC spine) ────────────────────
@@ -365,10 +377,13 @@ async fn graceful_shutdown<D: NmcpDispatch>(
     let poll_interval = tokio::time::Duration::from_millis(100);
 
     loop {
-        let running = workflow_map.iter().filter(|entry| {
-            let key = *entry.value();
-            engine.get_status(key) == WorkflowStatus::Running
-        }).count();
+        let running = workflow_map
+            .iter()
+            .filter(|entry| {
+                let key = *entry.value();
+                engine.get_status(key) == WorkflowStatus::Running
+            })
+            .count();
 
         if running == 0 {
             tracing::info!("[2/5] All workflows drained");
@@ -536,7 +551,10 @@ pub struct HttpEndpointConfig {
 
 impl HttpEndpointConfig {
     /// Create a minimal config (no auth, no rate limiting, no audit).
-    pub fn simple(metrics_token: Option<String>, tls_acceptor: Option<tokio_rustls::TlsAcceptor>) -> Self {
+    pub fn simple(
+        metrics_token: Option<String>,
+        tls_acceptor: Option<tokio_rustls::TlsAcceptor>,
+    ) -> Self {
         Self {
             metrics_token,
             auth_config: None,
@@ -593,9 +611,17 @@ pub async fn run_http_health_with_config(
         .map_err(|e| format!("Health HTTP bind failed: {}", e))?;
 
     if let Ok(addr) = listener.local_addr() {
-        let scheme = if config.tls_acceptor.is_some() { "https" } else { "http" };
+        let scheme = if config.tls_acceptor.is_some() {
+            "https"
+        } else {
+            "http"
+        };
         tracing::info!("Health HTTP: {}://{}/health", scheme, addr);
-        if config.auth_config.as_ref().map_or(false, |a| a.is_enabled()) {
+        if config
+            .auth_config
+            .as_ref()
+            .map_or(false, |a| a.is_enabled())
+        {
             tracing::info!("Health HTTP: API authentication enabled");
         }
         if config.rate_limiter.is_some() {
@@ -623,14 +649,15 @@ pub async fn run_http_health_with_config(
         let client_ip = peer_addr.ip().to_string();
         tokio::spawn(async move {
             // Optionally wrap with TLS
-            let mut stream: Box<dyn AsyncReadWrite> = if let Some(ref acceptor) = endpoint_config.tls_acceptor {
-                match acceptor.accept(stream).await {
-                    Ok(tls_stream) => Box::new(tls_stream),
-                    Err(_) => return,
-                }
-            } else {
-                Box::new(stream)
-            };
+            let mut stream: Box<dyn AsyncReadWrite> =
+                if let Some(ref acceptor) = endpoint_config.tls_acceptor {
+                    match acceptor.accept(stream).await {
+                        Ok(tls_stream) => Box::new(tls_stream),
+                        Err(_) => return,
+                    }
+                } else {
+                    Box::new(stream)
+                };
 
             let mut buf = [0u8; 4096];
             let n = match stream.read(&mut buf).await {
@@ -652,7 +679,8 @@ pub async fn run_http_health_with_config(
                     let body = serde_json::json!({
                         "error": "rate limit exceeded",
                         "retry_after": result.retry_after_secs,
-                    }).to_string();
+                    })
+                    .to_string();
                     let response = format!(
                         "HTTP/1.1 429 Too Many Requests\r\nContent-Type: application/json\r\nContent-Length: {}\r\nRetry-After: {}\r\nX-RateLimit-Limit: {}\r\nX-RateLimit-Remaining: 0\r\n{}Connection: close\r\n\r\n{}",
                         body.len(),
@@ -711,12 +739,23 @@ pub async fn run_http_health_with_config(
                         if let Some(ref audit) = endpoint_config.audit_logger {
                             audit.auth_failure(&reason, Some(&client_ip));
                         }
-                        let body = serde_json::json!({"error": "unauthorized", "detail": reason}).to_string();
-                        return send_response(&mut stream, "401 Unauthorized", "application/json", &body).await;
+                        let body = serde_json::json!({"error": "unauthorized", "detail": reason})
+                            .to_string();
+                        return send_response(
+                            &mut stream,
+                            "401 Unauthorized",
+                            "application/json",
+                            &body,
+                        )
+                        .await;
                     }
                 }
             } else {
-                ("404 Not Found", "application/json", serde_json::json!({"error": "not found"}).to_string())
+                (
+                    "404 Not Found",
+                    "application/json",
+                    serde_json::json!({"error": "not found"}).to_string(),
+                )
             };
 
             send_response(&mut stream, status, content_type, &body).await;
@@ -786,7 +825,12 @@ X-Content-Type-Options: nosniff\r\n\
 X-Frame-Options: DENY\r\n\
 Cache-Control: no-store\r\n";
 
-async fn send_response(stream: &mut dyn AsyncReadWrite, status: &str, content_type: &str, body: &str) {
+async fn send_response(
+    stream: &mut dyn AsyncReadWrite,
+    status: &str,
+    content_type: &str,
+    body: &str,
+) {
     let response = format!(
         "HTTP/1.1 {}\r\nContent-Type: {}\r\nContent-Length: {}\r\n{}Connection: close\r\n\r\n{}",
         status,
@@ -847,14 +891,20 @@ mod tests {
 
         // Create a dummy NMCP server (won't actually run)
         let router = Arc::new(DummyRouter);
-        let shmem = Arc::new(NmcpShmemServer::new(router.clone(), format!("/tmp/velocity-test-shutdown-{}.nmcp", std::process::id())));
+        let shmem = Arc::new(NmcpShmemServer::new(
+            router.clone(),
+            format!("/tmp/velocity-test-shutdown-{}.nmcp", std::process::id()),
+        ));
         let ws = NmcpWebSocketServer::new(router, "127.0.0.1:0".to_string());
 
         // Run graceful shutdown directly (no workflows running)
         graceful_shutdown(&ws, &shmem, &engine, &workflow_map).await;
 
         // Should complete without error — engine is shut down
-        let _ = std::fs::remove_file(format!("/tmp/velocity-test-shutdown-{}.nmcp", std::process::id()));
+        let _ = std::fs::remove_file(format!(
+            "/tmp/velocity-test-shutdown-{}.nmcp",
+            std::process::id()
+        ));
     }
 
     #[tokio::test]
@@ -869,7 +919,10 @@ mod tests {
         workflow_map.insert("wf-test".to_string(), key);
 
         let router = Arc::new(DummyRouter);
-        let shmem = Arc::new(NmcpShmemServer::new(router.clone(), format!("/tmp/velocity-test-shutdown2-{}.nmcp", std::process::id())));
+        let shmem = Arc::new(NmcpShmemServer::new(
+            router.clone(),
+            format!("/tmp/velocity-test-shutdown2-{}.nmcp", std::process::id()),
+        ));
         let ws = NmcpWebSocketServer::new(router, "127.0.0.1:0".to_string());
 
         // This will timeout after 30s in production, but for the test
@@ -885,13 +938,19 @@ mod tests {
 
         graceful_shutdown(&ws, &shmem, &engine, &workflow_map).await;
 
-        let _ = std::fs::remove_file(format!("/tmp/velocity-test-shutdown2-{}.nmcp", std::process::id()));
+        let _ = std::fs::remove_file(format!(
+            "/tmp/velocity-test-shutdown2-{}.nmcp",
+            std::process::id()
+        ));
     }
 
     /// Dummy router for tests (dispatches nothing).
     struct DummyRouter;
     impl NmcpDispatch for DummyRouter {
-        fn dispatch(&self, _frame: &velocity_nmcp_protocol::NmcpFrame) -> velocity_nmcp_protocol::NmcpFrame {
+        fn dispatch(
+            &self,
+            _frame: &velocity_nmcp_protocol::NmcpFrame,
+        ) -> velocity_nmcp_protocol::NmcpFrame {
             velocity_nmcp_protocol::NmcpFrame::error_response(0, 503, "shutting down")
         }
     }

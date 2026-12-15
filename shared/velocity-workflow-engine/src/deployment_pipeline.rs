@@ -250,7 +250,10 @@ impl DeploymentPipeline {
     ) -> u64 {
         let deployment_id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let previous_build_id = {
-            let active = self.active_by_type.read().unwrap_or_else(|e| e.into_inner());
+            let active = self
+                .active_by_type
+                .read()
+                .unwrap_or_else(|e| e.into_inner());
             let dep_id = active.get(workflow_type).copied();
             drop(active);
             dep_id.and_then(|id| {
@@ -546,14 +549,25 @@ impl DeploymentPipeline {
     /// Fast check: are there any active deployments at all?
     /// Zero-alloc — avoids `format!()` when no deployments exist (common case).
     pub fn has_active_deployments(&self) -> bool {
-        !self.active_by_type.read().unwrap_or_else(|e| e.into_inner()).is_empty()
+        !self
+            .active_by_type
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_empty()
     }
 
     /// Get the active deployment for a workflow type.
     pub fn get_active_deployment(&self, workflow_type: &str) -> Option<WorkflowDeployment> {
-        let active = self.active_by_type.read().unwrap_or_else(|e| e.into_inner());
+        let active = self
+            .active_by_type
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         let dep_id = active.get(workflow_type)?;
-        self.deployments.read().unwrap_or_else(|e| e.into_inner()).get(dep_id).cloned()
+        self.deployments
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(dep_id)
+            .cloned()
     }
 
     /// Get the audit log for a deployment.
@@ -569,7 +583,10 @@ impl DeploymentPipeline {
 
     /// Get total deployment count.
     pub fn deployment_count(&self) -> usize {
-        self.deployments.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.deployments
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     /// Get pipeline stats.
@@ -583,12 +600,15 @@ impl DeploymentPipeline {
     }
 
     fn log_audit(&self, deployment_id: u64, action: DeploymentAuditAction, details: String) {
-        self.audit_log.write().unwrap_or_else(|e| e.into_inner()).push(DeploymentAuditEntry {
-            timestamp_ms: now_ms(),
-            deployment_id,
-            action,
-            details,
-        });
+        self.audit_log
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(DeploymentAuditEntry {
+                timestamp_ms: now_ms(),
+                deployment_id,
+                action,
+                details,
+            });
     }
 }
 

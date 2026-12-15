@@ -4,8 +4,8 @@
 //! ergonomic API for workflow lifecycle management — start, step, signal,
 //! query, cancel, and status inspection.
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
 
 use velocity_workflow_engine::engine::{WorkflowEngine, WorkflowStatus};
 
@@ -150,7 +150,8 @@ impl VelocityClient {
         );
 
         if key != 0 {
-            self.interceptors.invoke_workflow_start(workflow_type_id, key);
+            self.interceptors
+                .invoke_workflow_start(workflow_type_id, key);
         }
         key
     }
@@ -174,7 +175,8 @@ impl VelocityClient {
             Some(input),
         );
         if key != 0 {
-            self.interceptors.invoke_workflow_start(workflow_type_id, key);
+            self.interceptors
+                .invoke_workflow_start(workflow_type_id, key);
         }
         key
     }
@@ -183,22 +185,34 @@ impl VelocityClient {
     ///
     /// # Errors
     /// Returns `VelocityError` if the workflow key is invalid.
-    pub fn complete_step(&self, workflow_key: u64, step: u32, result: Vec<u8>) -> Result<(), VelocityError> {
+    pub fn complete_step(
+        &self,
+        workflow_key: u64,
+        step: u32,
+        result: Vec<u8>,
+    ) -> Result<(), VelocityError> {
         self.engine.complete_step(workflow_key, step, result);
         Ok(())
     }
 
     /// Deliver a signal to a running workflow.
     pub fn signal_workflow(&self, workflow_key: u64, signal_id: u64, payload: Vec<u8>) {
-        let _ = self.engine.signal_workflow(workflow_key, signal_id, payload);
-        self.interceptors.invoke_workflow_signal(workflow_key, signal_id);
+        let _ = self
+            .engine
+            .signal_workflow(workflow_key, signal_id, payload);
+        self.interceptors
+            .invoke_workflow_signal(workflow_key, signal_id);
     }
 
     /// Query a workflow's registered query handler.
     ///
     /// Returns the raw bytes from the query registry, or an error if the
     /// query is not registered.
-    pub fn query_workflow(&self, workflow_key: u64, query_id: u64) -> Result<Vec<u8>, VelocityError> {
+    pub fn query_workflow(
+        &self,
+        workflow_key: u64,
+        query_id: u64,
+    ) -> Result<Vec<u8>, VelocityError> {
         let _registry = self.engine.query_registry();
         // The query registry tracks registered queries per workflow.
         // For now, return an empty result if the workflow exists.
@@ -222,7 +236,10 @@ impl VelocityClient {
     }
 
     /// Describe a workflow (status + step progress).
-    pub fn describe_workflow(&self, workflow_key: u64) -> Result<WorkflowDescription, VelocityError> {
+    pub fn describe_workflow(
+        &self,
+        workflow_key: u64,
+    ) -> Result<WorkflowDescription, VelocityError> {
         let status = self.engine.get_status(workflow_key);
         if status == WorkflowStatus::Void {
             return Err(errors::workflow_not_found(workflow_key));
@@ -242,7 +259,12 @@ impl VelocityClient {
     ///
     /// This iterates the visibility index and collects workflow keys.
     pub fn list_workflows(&self) -> Vec<u64> {
-        self.engine.visibility().list_all().iter().map(|w| w.workflow_key).collect()
+        self.engine
+            .visibility()
+            .list_all()
+            .iter()
+            .map(|w| w.workflow_key)
+            .collect()
     }
 
     // ─── Worker Poll/Respond Methods ──────────────────────────────────────
@@ -253,7 +275,13 @@ impl VelocityClient {
     /// The task dict contains: workflow_key, workflow_type, step_index, task_token.
     pub fn poll_workflow_task(&self, _task_queue_hash: u64) -> Option<WorkflowTaskInfo> {
         // Check the engine's task queue for pending workflow tasks
-        let keys: Vec<u64> = self.engine.visibility().list_all().iter().map(|w| w.workflow_key).collect();
+        let keys: Vec<u64> = self
+            .engine
+            .visibility()
+            .list_all()
+            .iter()
+            .map(|w| w.workflow_key)
+            .collect();
         for key in keys {
             let status = self.engine.get_status(key);
             if status == WorkflowStatus::Running {
@@ -272,9 +300,14 @@ impl VelocityClient {
     }
 
     /// Complete a workflow task by reporting the result to the engine.
-    pub fn complete_workflow_task(&self, task_token: u64, result: Vec<u8>) -> Result<(), VelocityError> {
+    pub fn complete_workflow_task(
+        &self,
+        task_token: u64,
+        result: Vec<u8>,
+    ) -> Result<(), VelocityError> {
         if let Some(d) = self.engine.describe_workflow(task_token) {
-            self.engine.complete_step(task_token, d.completed_steps, result);
+            self.engine
+                .complete_step(task_token, d.completed_steps, result);
             Ok(())
         } else {
             Err(crate::errors::workflow_not_found(task_token))
@@ -295,14 +328,21 @@ impl VelocityClient {
     }
 
     /// Report successful completion of an activity task.
-    pub fn complete_activity_task(&self, _task_token: u64, _result: Vec<u8>) -> Result<(), VelocityError> {
+    pub fn complete_activity_task(
+        &self,
+        _task_token: u64,
+        _result: Vec<u8>,
+    ) -> Result<(), VelocityError> {
         // In embedded mode, activity results are returned directly.
         Ok(())
     }
 
     /// Report failure of an activity task.
     pub fn fail_activity_task(&self, task_token: u64, reason: &str) -> Result<(), VelocityError> {
-        Err(crate::errors::internal(&format!("Activity task {} failed: {}", task_token, reason)))
+        Err(crate::errors::internal(&format!(
+            "Activity task {} failed: {}",
+            task_token, reason
+        )))
     }
 
     /// Shut down the engine (flushes WAL, stops timers / task queue).

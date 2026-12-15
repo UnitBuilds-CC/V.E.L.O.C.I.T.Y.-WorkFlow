@@ -8,8 +8,8 @@
 
 // Re-export shared shmem types from the protocol crate.
 pub use velocity_nmcp_protocol::shmem::{
-    ShmemBuffer, NmcpShmemServer, NmcpShmemClient,
-    SHMEM_BUFFER_SIZE, MAX_REQ_PAYLOAD, MAX_RES_PAYLOAD,
+    NmcpShmemClient, NmcpShmemServer, ShmemBuffer, MAX_REQ_PAYLOAD, MAX_RES_PAYLOAD,
+    SHMEM_BUFFER_SIZE,
 };
 
 // ─── Tests ───────────────────────────────────────────────────────────────────
@@ -18,10 +18,10 @@ pub use velocity_nmcp_protocol::shmem::{
 mod tests {
     use super::*;
     use crate::nmcp_router::{ClassicFrameTypes, NmcpFrame, NmcpFrameRouter};
+    use dashmap::DashMap;
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::sync::Arc;
     use std::time::Duration;
-    use dashmap::DashMap;
     use velocity_workflow_engine::engine::WorkflowEngine;
 
     #[test]
@@ -79,7 +79,9 @@ mod tests {
 
         // Client: send health check
         let client = NmcpShmemClient::new(path.to_string());
-        let resp = client.call(ClassicFrameTypes::HEALTH_CHECK, b"{}".to_vec()).unwrap();
+        let resp = client
+            .call(ClassicFrameTypes::HEALTH_CHECK, b"{}".to_vec())
+            .unwrap();
         let body: serde_json::Value = serde_json::from_slice(&resp.payload).unwrap();
         assert_eq!(body["success"], true);
         assert_eq!(body["data"]["transport"], "nmcp");
@@ -91,7 +93,9 @@ mod tests {
             2,
             serde_json::to_vec(&start_body).unwrap(),
         );
-        let resp = client.call(ClassicFrameTypes::START_WORKFLOW, start_frame.payload).unwrap();
+        let resp = client
+            .call(ClassicFrameTypes::START_WORKFLOW, start_frame.payload)
+            .unwrap();
         let body: serde_json::Value = serde_json::from_slice(&resp.payload).unwrap();
         assert_eq!(body["success"], true);
         assert_eq!(body["data"]["status"], "COMPLETED");

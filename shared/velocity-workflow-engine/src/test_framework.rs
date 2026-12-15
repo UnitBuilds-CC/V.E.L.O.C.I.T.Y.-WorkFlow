@@ -187,7 +187,8 @@ impl TestWorkflowEnvironment {
 
     /// Send a signal to a workflow.
     pub fn signal_workflow(&self, workflow_key: u64, signal_name_id: u64, payload: Vec<u8>) {
-        let _ = self.engine
+        let _ = self
+            .engine
             .signal_workflow(workflow_key, signal_name_id, payload);
     }
 

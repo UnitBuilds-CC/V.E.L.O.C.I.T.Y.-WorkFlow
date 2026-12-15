@@ -897,11 +897,18 @@ impl BranchManager {
     }
 
     pub fn get_branch(&self, branch_id: &str) -> Option<ReplicationBranch> {
-        self.branches.read().unwrap_or_else(|e| e.into_inner()).get(branch_id).cloned()
+        self.branches
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(branch_id)
+            .cloned()
     }
 
     pub fn delete_branch(&self, branch_id: &str) {
-        self.branches.write().unwrap_or_else(|e| e.into_inner()).remove(branch_id);
+        self.branches
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(branch_id);
     }
 
     pub fn fork_branch(
@@ -928,7 +935,10 @@ impl BranchManager {
     }
 
     pub fn total_branches(&self) -> usize {
-        self.branches.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.branches
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 }
 
@@ -1136,7 +1146,11 @@ impl BufferEventFlusher {
         max_event_id: i64,
     ) -> Vec<ReplicatedEvent> {
         let mut flushed = Vec::new();
-        while state.buffered_events.front().is_some_and(|event| event.event_id <= max_event_id) {
+        while state
+            .buffered_events
+            .front()
+            .is_some_and(|event| event.event_id <= max_event_id)
+        {
             if let Some(event) = state.buffered_events.pop_front() {
                 flushed.push(event);
             }

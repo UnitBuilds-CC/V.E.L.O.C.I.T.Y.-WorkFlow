@@ -227,10 +227,13 @@ impl PriorityTaskQueue {
 
     pub fn enqueue(&self, task: Task) {
         let seq = self.sequence.fetch_add(1, Ordering::Relaxed);
-        self.heap.write().unwrap_or_else(|e| e.into_inner()).push(PriorityQueueEntry {
-            task,
-            sequence: seq,
-        });
+        self.heap
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(PriorityQueueEntry {
+                task,
+                sequence: seq,
+            });
         self.stats.enqueued.fetch_add(1, Ordering::Relaxed);
         let size = self.heap.read().unwrap_or_else(|e| e.into_inner()).len() as u64;
         self.stats.current_size.store(size, Ordering::Relaxed);
@@ -255,7 +258,10 @@ impl PriorityTaskQueue {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.heap.read().unwrap_or_else(|e| e.into_inner()).is_empty()
+        self.heap
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_empty()
     }
 
     pub fn stats(&self) -> &TaskQueueStats {
@@ -334,7 +340,10 @@ impl TaskScheduler {
     }
 
     pub fn register_executor(&self, category: TaskCategory, executor: Arc<dyn TaskExecutor>) {
-        self.executors.write().unwrap_or_else(|e| e.into_inner()).insert(category, executor);
+        self.executors
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(category, executor);
     }
 
     pub fn submit_task(&self, task: Task) {

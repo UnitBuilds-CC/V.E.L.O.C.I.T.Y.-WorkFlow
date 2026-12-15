@@ -456,8 +456,20 @@ impl WorkflowDependencyGraph {
 
     /// Get the total number of nodes (workflows) in the graph.
     pub fn node_count(&self) -> usize {
-        let out_keys: HashSet<u64> = self.outgoing.read().unwrap_or_else(|e| e.into_inner()).keys().copied().collect();
-        let in_keys: HashSet<u64> = self.incoming.read().unwrap_or_else(|e| e.into_inner()).keys().copied().collect();
+        let out_keys: HashSet<u64> = self
+            .outgoing
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .copied()
+            .collect();
+        let in_keys: HashSet<u64> = self
+            .incoming
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .copied()
+            .collect();
         out_keys.union(&in_keys).count()
     }
 

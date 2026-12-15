@@ -131,10 +131,22 @@ async fn grpc_e2e_activity_loop_completes_workflow() {
         .await
         .expect("history");
     let types: Vec<String> = history.iter().map(|e| e.event_type.clone()).collect();
-    assert!(types.iter().any(|t| t == "WorkflowStarted"), "types: {types:?}");
-    assert!(types.iter().any(|t| t == "ActivityScheduled"), "types: {types:?}");
-    assert!(types.iter().any(|t| t == "ActivityCompleted"), "types: {types:?}");
-    assert!(types.iter().any(|t| t == "WorkflowCompleted"), "types: {types:?}");
+    assert!(
+        types.iter().any(|t| t == "WorkflowStarted"),
+        "types: {types:?}"
+    );
+    assert!(
+        types.iter().any(|t| t == "ActivityScheduled"),
+        "types: {types:?}"
+    );
+    assert!(
+        types.iter().any(|t| t == "ActivityCompleted"),
+        "types: {types:?}"
+    );
+    assert!(
+        types.iter().any(|t| t == "WorkflowCompleted"),
+        "types: {types:?}"
+    );
 
     worker_handle.abort();
     let _ = engine; // engine is kept alive for the duration of the test
@@ -181,7 +193,10 @@ async fn grpc_e2e_signal_re_drives_workflow_to_completion() {
     // Let the worker consume the initial workflow task before signalling.
     tokio::time::sleep(Duration::from_millis(500)).await;
     assert_eq!(
-        client.get_status(&handle.workflow_id).await.expect("status"),
+        client
+            .get_status(&handle.workflow_id)
+            .await
+            .expect("status"),
         WorkflowStatus::Running
     );
 
@@ -214,11 +229,7 @@ async fn grpc_e2e_timer_re_drives_workflow_to_completion() {
     worker.register_workflow(
         WF_TYPE,
         Arc::new(|task| {
-            if task
-                .history_event_types
-                .iter()
-                .any(|t| t == "TimerFired")
-            {
+            if task.history_event_types.iter().any(|t| t == "TimerFired") {
                 vec![WorkflowDecision::Complete(b"timed".to_vec())]
             } else {
                 vec![WorkflowDecision::StartTimer {
@@ -367,7 +378,10 @@ async fn grpc_e2e_query_delivered_to_worker_and_answered() {
     // Let the worker consume the initial workflow task before querying.
     tokio::time::sleep(Duration::from_millis(500)).await;
     assert_eq!(
-        client.get_status(&handle.workflow_id).await.expect("status"),
+        client
+            .get_status(&handle.workflow_id)
+            .await
+            .expect("status"),
         WorkflowStatus::Running
     );
 
@@ -379,7 +393,10 @@ async fn grpc_e2e_query_delivered_to_worker_and_answered() {
 
     // The workflow must still be running after the query.
     assert_eq!(
-        client.get_status(&handle.workflow_id).await.expect("status"),
+        client
+            .get_status(&handle.workflow_id)
+            .await
+            .expect("status"),
         WorkflowStatus::Running
     );
 
@@ -445,7 +462,10 @@ async fn grpc_e2e_update_dispatched_to_running_workflow() {
         .await
         .expect("history");
     let types: Vec<String> = history.iter().map(|e| e.event_type.clone()).collect();
-    assert!(types.iter().any(|t| t == "UpdateReceived"), "types: {types:?}");
+    assert!(
+        types.iter().any(|t| t == "UpdateReceived"),
+        "types: {types:?}"
+    );
 
     worker_handle.abort();
     let _ = engine;
@@ -476,7 +496,10 @@ async fn spawn_server_with_auth(port: u16, api_key: &str) -> Arc<WorkflowEngine>
 /// Wait until the server accepts TCP connections.
 async fn wait_for_port(port: u16) {
     for _ in 0..40 {
-        if tokio::net::TcpStream::connect(("127.0.0.1", port)).await.is_ok() {
+        if tokio::net::TcpStream::connect(("127.0.0.1", port))
+            .await
+            .is_ok()
+        {
             return;
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
@@ -535,10 +558,14 @@ async fn grpc_e2e_auth_accepts_valid_key_end_to_end() {
     assert!(handle.workflow_key > 0);
 
     // An authenticated worker completes the workflow over the network.
-    let mut worker = GrpcWorker::connect_with_auth(&endpoint, "default", "auth-queue", Some("prod-secret-key"))
-        .await
-        .expect("worker connect");
-    worker.register_workflow(21, Arc::new(|_| vec![WorkflowDecision::Complete(b"ok".to_vec())]));
+    let mut worker =
+        GrpcWorker::connect_with_auth(&endpoint, "default", "auth-queue", Some("prod-secret-key"))
+            .await
+            .expect("worker connect");
+    worker.register_workflow(
+        21,
+        Arc::new(|_| vec![WorkflowDecision::Complete(b"ok".to_vec())]),
+    );
     let worker_handle = tokio::spawn(async move {
         let _ = worker.run().await;
     });
@@ -577,7 +604,10 @@ async fn grpc_e2e_brute_force_is_rate_limited() {
             }
         }
     }
-    assert!(throttled, "brute force must be throttled after the burst bucket");
+    assert!(
+        throttled,
+        "brute force must be throttled after the burst bucket"
+    );
 
     // A valid credential is unaffected by the attacker's throttling.
     let mut legit = GrpcClient::connect_with_auth(&endpoint, "prod-secret-key")
@@ -613,7 +643,8 @@ async fn spawn_server_with_tls(
             key_pem: key,
             client_ca_pem: None,
         };
-        let _ = grpc_server::run_server_with_security(server_engine, addr, security, Some(tls)).await;
+        let _ =
+            grpc_server::run_server_with_security(server_engine, addr, security, Some(tls)).await;
     });
     engine
 }
@@ -621,11 +652,9 @@ async fn spawn_server_with_tls(
 #[tokio::test]
 async fn grpc_e2e_tls_end_to_end() {
     // Self-signed cert for localhost + 127.0.0.1 (rcgen).
-    let certified = rcgen::generate_simple_self_signed(vec![
-        "localhost".to_string(),
-        "127.0.0.1".to_string(),
-    ])
-    .expect("generate self-signed cert");
+    let certified =
+        rcgen::generate_simple_self_signed(vec!["localhost".to_string(), "127.0.0.1".to_string()])
+            .expect("generate self-signed cert");
     let cert_pem = certified.cert.pem();
     let key_pem = certified.key_pair.serialize_pem();
 
@@ -636,12 +665,9 @@ async fn grpc_e2e_tls_end_to_end() {
     let endpoint = format!("https://localhost:{port}");
 
     // A plain (no-TLS) client cannot talk to the TLS endpoint.
-    let mut plain = GrpcClient::connect_with_auth(
-        format!("http://localhost:{port}"),
-        "tls-key",
-    )
-    .await
-    .expect("tcp connect");
+    let mut plain = GrpcClient::connect_with_auth(format!("http://localhost:{port}"), "tls-key")
+        .await
+        .expect("tcp connect");
     assert!(
         plain.register_namespace("default").await.is_err(),
         "plaintext connection to a TLS server must fail"
@@ -677,7 +703,10 @@ async fn grpc_e2e_tls_end_to_end() {
     )
     .await
     .expect("worker tls connect");
-    worker.register_workflow(31, Arc::new(|_| vec![WorkflowDecision::Complete(b"secure".to_vec())]));
+    worker.register_workflow(
+        31,
+        Arc::new(|_| vec![WorkflowDecision::Complete(b"secure".to_vec())]),
+    );
     let worker_handle = tokio::spawn(async move {
         let _ = worker.run().await;
     });

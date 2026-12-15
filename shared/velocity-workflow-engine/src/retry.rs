@@ -176,7 +176,13 @@ impl RetryExecutor {
         }
         // The loop always returns on the last attempt, so this is unreachable.
         // Provide a fallback to avoid a panic point.
-        Err((VelocityError::InternalError { context: "retry_executor".into(), source: "retry loop exhausted unexpectedly".into() }, stats))
+        Err((
+            VelocityError::InternalError {
+                context: "retry_executor".into(),
+                source: "retry loop exhausted unexpectedly".into(),
+            },
+            stats,
+        ))
     }
 
     /// Convenience: execute with `std::thread::sleep` as the sleep function.
@@ -296,7 +302,10 @@ impl CircuitBreaker {
         self.total_calls.fetch_add(1, Ordering::Relaxed);
         self.total_failures.fetch_add(1, Ordering::Relaxed);
         {
-            let mut t = self.last_failure_time.lock().unwrap_or_else(|e| e.into_inner());
+            let mut t = self
+                .last_failure_time
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
             *t = Instant::now();
         }
 
@@ -313,7 +322,10 @@ impl CircuitBreaker {
                 *state = CircuitState::Open;
                 self.half_open_calls.store(0, Ordering::Relaxed);
                 {
-                    let mut t = self.last_failure_time.lock().unwrap_or_else(|e| e.into_inner());
+                    let mut t = self
+                        .last_failure_time
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner());
                     *t = Instant::now();
                 }
             }
@@ -387,7 +399,10 @@ impl CircuitBreaker {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         if *state == CircuitState::Open {
             let elapsed = {
-                let t = self.last_failure_time.lock().unwrap_or_else(|e| e.into_inner());
+                let t = self
+                    .last_failure_time
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner());
                 t.elapsed()
             };
             if elapsed >= Duration::from_millis(self.config.recovery_timeout_ms) {

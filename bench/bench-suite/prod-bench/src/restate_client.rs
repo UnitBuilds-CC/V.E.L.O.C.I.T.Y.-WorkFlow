@@ -41,7 +41,10 @@ impl RestateClient {
             }
         }
 
-        Ok(Self { client, base_url: base_url.trim_end_matches('/').to_string() })
+        Ok(Self {
+            client,
+            base_url: base_url.trim_end_matches('/').to_string(),
+        })
     }
 
     /// Run a workload operation. Returns latency in microseconds.
@@ -118,7 +121,10 @@ impl RestateClient {
         if !resp.status().is_success() {
             let status = resp.status();
             let body = resp.text().await.unwrap_or_default();
-            return Err(format!("Restate bench/{}/{} failed: {} — {}", key, handler, status, body));
+            return Err(format!(
+                "Restate bench/{}/{} failed: {} — {}",
+                key, handler, status, body
+            ));
         }
         Ok(())
     }

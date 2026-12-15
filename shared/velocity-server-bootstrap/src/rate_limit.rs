@@ -86,13 +86,16 @@ impl RateLimiter {
     pub fn check_detailed(&self, client_id: &str) -> RateLimitResult {
         let now = Instant::now();
 
-        let mut entry = self.buckets.entry(client_id.to_string()).or_insert_with(|| {
-            self.active_clients.fetch_add(1, Ordering::Relaxed);
-            TokenBucket {
-                tokens: self.max_tokens,
-                last_refill: now,
-            }
-        });
+        let mut entry = self
+            .buckets
+            .entry(client_id.to_string())
+            .or_insert_with(|| {
+                self.active_clients.fetch_add(1, Ordering::Relaxed);
+                TokenBucket {
+                    tokens: self.max_tokens,
+                    last_refill: now,
+                }
+            });
 
         let bucket = entry.value_mut();
 
@@ -143,7 +146,8 @@ impl RateLimiter {
         for key in to_remove {
             self.buckets.remove(&key);
         }
-        self.active_clients.fetch_sub(count as u64, Ordering::Relaxed);
+        self.active_clients
+            .fetch_sub(count as u64, Ordering::Relaxed);
         count
     }
 

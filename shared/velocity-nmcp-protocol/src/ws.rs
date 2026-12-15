@@ -8,7 +8,9 @@ use std::sync::Arc;
 
 use futures_util::{SinkExt, StreamExt};
 use tokio::net::TcpListener;
-use tokio_tungstenite::tungstenite::handshake::server::{Callback, ErrorResponse, Request, Response};
+use tokio_tungstenite::tungstenite::handshake::server::{
+    Callback, ErrorResponse, Request, Response,
+};
 use tokio_tungstenite::tungstenite::http::{header, HeaderValue, StatusCode};
 use tokio_tungstenite::tungstenite::Message;
 
@@ -50,7 +52,10 @@ impl Callback for AuthCallback {
             .headers()
             .get(header::AUTHORIZATION)
             .and_then(|v| v.to_str().ok())
-            .and_then(|v| v.strip_prefix("Bearer ").or_else(|| v.strip_prefix("bearer ")))
+            .and_then(|v| {
+                v.strip_prefix("Bearer ")
+                    .or_else(|| v.strip_prefix("bearer "))
+            })
             .map(|t| matches(t))
             .unwrap_or(false)
             || request
@@ -69,7 +74,8 @@ impl Callback for AuthCallback {
                 remote = %request.uri(),
                 "NMCP WebSocket handshake rejected: missing or invalid API key"
             );
-            let mut resp = ErrorResponse::new(Some("unauthorized: valid API key required".to_string()));
+            let mut resp =
+                ErrorResponse::new(Some("unauthorized: valid API key required".to_string()));
             *resp.status_mut() = StatusCode::UNAUTHORIZED;
             Err(resp)
         }
@@ -143,7 +149,11 @@ impl<D: NmcpDispatch> NmcpWebSocketServer<D> {
             .map_err(|e| format!("WebSocket bind failed: {}", e))?;
 
         if let Ok(addr) = listener.local_addr() {
-            let scheme = if self.tls_acceptor.is_some() { "wss" } else { "ws" };
+            let scheme = if self.tls_acceptor.is_some() {
+                "wss"
+            } else {
+                "ws"
+            };
             println!("  NMCP WebSocket: {}://{}", scheme, addr);
         }
 
@@ -268,11 +278,7 @@ impl NmcpWebSocketClient {
     }
 
     /// Send a request and receive a response.
-    pub async fn call(
-        &self,
-        frame_type: u32,
-        payload: Vec<u8>,
-    ) -> Result<NmcpFrame, String> {
+    pub async fn call(&self, frame_type: u32, payload: Vec<u8>) -> Result<NmcpFrame, String> {
         let seq = self.next_seq.fetch_add(1, Ordering::Relaxed);
         let request_frame = NmcpFrame::new(frame_type, seq, payload);
 
@@ -338,7 +344,10 @@ mod tests {
         });
         // Wait until the server is accepting TCP connections.
         for _ in 0..50 {
-            if tokio::net::TcpStream::connect(("127.0.0.1", port)).await.is_ok() {
+            if tokio::net::TcpStream::connect(("127.0.0.1", port))
+                .await
+                .is_ok()
+            {
                 break;
             }
             tokio::time::sleep(std::time::Duration::from_millis(20)).await;

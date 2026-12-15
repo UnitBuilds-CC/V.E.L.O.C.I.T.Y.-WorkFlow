@@ -419,7 +419,10 @@ impl HardwareAbstractionLayer {
 
     /// Remove all parity/Merkle data for a workflow (called on archive/terminate).
     pub fn cleanup_workflow(&self, workflow_key: u64) {
-        self.parity_store.write().unwrap_or_else(|e| e.into_inner()).remove(workflow_key);
+        self.parity_store
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(workflow_key);
     }
 
     // ── Statistics ────────────────────────────────────────────────────────

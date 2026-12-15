@@ -200,7 +200,10 @@ impl ShardContext {
             .or_insert_with(|| MutableState::new(workflow_key, workflow_id, run_id))
             .clone();
         if is_new {
-            self.stats.write().unwrap_or_else(|e| e.into_inner()).workflow_count += 1;
+            self.stats
+                .write()
+                .unwrap_or_else(|e| e.into_inner())
+                .workflow_count += 1;
         }
         state
     }
@@ -224,7 +227,12 @@ impl ShardContext {
 
     /// Remove mutable state for a workflow.
     pub fn remove_state(&self, workflow_key: u64) -> bool {
-        let removed = self.states.write().unwrap_or_else(|e| e.into_inner()).remove(&workflow_key).is_some();
+        let removed = self
+            .states
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&workflow_key)
+            .is_some();
         if removed {
             let mut stats = self.stats.write().unwrap_or_else(|e| e.into_inner());
             stats.workflow_count = stats.workflow_count.saturating_sub(1);
@@ -234,7 +242,11 @@ impl ShardContext {
 
     /// Get mutable state for a workflow.
     pub fn get_state(&self, workflow_key: u64) -> Option<MutableState> {
-        self.states.read().unwrap_or_else(|e| e.into_inner()).get(&workflow_key).cloned()
+        self.states
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&workflow_key)
+            .cloned()
     }
 
     /// Enqueue a transfer task.
@@ -255,28 +267,46 @@ impl ShardContext {
             created_at: Instant::now(),
             retry_count: 0,
         };
-        self.transfer_tasks.lock().unwrap_or_else(|e| e.into_inner()).push_back(task);
-        self.stats.write().unwrap_or_else(|e| e.into_inner()).pending_transfer_tasks += 1;
+        self.transfer_tasks
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push_back(task);
+        self.stats
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .pending_transfer_tasks += 1;
         task_id
     }
 
     /// Dequeue transfer tasks.
     pub fn dequeue_transfers(&self, max_count: usize) -> Vec<TransferTask> {
-        let mut tasks = self.transfer_tasks.lock().unwrap_or_else(|e| e.into_inner());
+        let mut tasks = self
+            .transfer_tasks
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let count = max_count.min(tasks.len());
         let result: Vec<TransferTask> = tasks.drain(..count).collect();
-        self.stats.write().unwrap_or_else(|e| e.into_inner()).pending_transfer_tasks = tasks.len() as u64;
+        self.stats
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .pending_transfer_tasks = tasks.len() as u64;
         result
     }
 
     /// Get the number of pending transfer tasks.
     pub fn pending_transfer_count(&self) -> usize {
-        self.transfer_tasks.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.transfer_tasks
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     /// Get shard ownership info.
     pub fn ownership(&self) -> ShardOwnership {
-        self.ownership.read().unwrap_or_else(|e| e.into_inner()).clone()
+        self.ownership
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     /// Get shard statistics.

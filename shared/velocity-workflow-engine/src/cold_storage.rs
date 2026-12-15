@@ -70,7 +70,10 @@ impl FileColdStorage {
         // Update index
         let mut rec = record;
         rec.file_path = file_path.to_string_lossy().to_string();
-        self.index.write().unwrap_or_else(|e| e.into_inner()).insert(rec.workflow_key, rec);
+        self.index
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(rec.workflow_key, rec);
 
         Ok(())
     }
@@ -78,7 +81,12 @@ impl FileColdStorage {
     /// Retrieve an archived workflow from cold storage.
     pub fn retrieve(&self, workflow_key: u64) -> io::Result<Option<ColdStorageRecord>> {
         // Check in-memory index first
-        if let Some(rec) = self.index.read().unwrap_or_else(|e| e.into_inner()).get(&workflow_key) {
+        if let Some(rec) = self
+            .index
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&workflow_key)
+        {
             return Ok(Some(rec.clone()));
         }
 
@@ -102,7 +110,12 @@ impl FileColdStorage {
 
     /// List all archived workflow keys.
     pub fn list_keys(&self) -> Vec<u64> {
-        self.index.read().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect()
+        self.index
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .cloned()
+            .collect()
     }
 
     /// List archived workflows by namespace.
@@ -123,7 +136,11 @@ impl FileColdStorage {
 
     /// Delete an archived workflow from cold storage.
     pub fn delete(&self, workflow_key: u64) -> io::Result<bool> {
-        let record = self.index.write().unwrap_or_else(|e| e.into_inner()).remove(&workflow_key);
+        let record = self
+            .index
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&workflow_key);
         if let Some(rec) = record {
             let path = PathBuf::from(&rec.file_path);
             if path.exists() {
@@ -205,23 +222,33 @@ impl FileColdStorage {
 
         let mut pos = 5; // Skip magic + version
         let workflow_key = u64::from_le_bytes(
-            data[pos..pos + 8].try_into().map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?
+            data[pos..pos + 8]
+                .try_into()
+                .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?,
         );
         pos += 8;
         let workflow_id = u64::from_le_bytes(
-            data[pos..pos + 8].try_into().map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?
+            data[pos..pos + 8]
+                .try_into()
+                .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?,
         );
         pos += 8;
         let run_id = u64::from_le_bytes(
-            data[pos..pos + 8].try_into().map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?
+            data[pos..pos + 8]
+                .try_into()
+                .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?,
         );
         pos += 8;
         let workflow_type_id = u64::from_le_bytes(
-            data[pos..pos + 8].try_into().map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?
+            data[pos..pos + 8]
+                .try_into()
+                .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?,
         );
         pos += 8;
         let namespace_id = u64::from_le_bytes(
-            data[pos..pos + 8].try_into().map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?
+            data[pos..pos + 8]
+                .try_into()
+                .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?,
         );
         pos += 8;
         let status = match data[pos] {
@@ -236,7 +263,9 @@ impl FileColdStorage {
         };
         pos += 1;
         let archived_at_ms = u64::from_le_bytes(
-            data[pos..pos + 8].try_into().map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?
+            data[pos..pos + 8]
+                .try_into()
+                .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?,
         );
         pos += 8;
 
@@ -249,7 +278,9 @@ impl FileColdStorage {
         let mut step_results = HashMap::new();
         if pos + 4 <= data.len() {
             let step_count = u32::from_le_bytes(
-                data[pos..pos + 4].try_into().map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?
+                data[pos..pos + 4]
+                    .try_into()
+                    .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?,
             ) as usize;
             pos += 4;
             for _ in 0..step_count {
@@ -257,7 +288,9 @@ impl FileColdStorage {
                     break;
                 }
                 let step = u32::from_le_bytes(
-                    data[pos..pos + 4].try_into().map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?
+                    data[pos..pos + 4]
+                        .try_into()
+                        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?,
                 );
                 pos += 4;
                 let (step_data, new_pos) = self.read_opt_bytes(data, pos);
@@ -272,7 +305,9 @@ impl FileColdStorage {
         let mut event_history = Vec::new();
         if pos + 4 <= data.len() {
             let event_count = u32::from_le_bytes(
-                data[pos..pos + 4].try_into().map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?
+                data[pos..pos + 4]
+                    .try_into()
+                    .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?,
             ) as usize;
             pos += 4;
             for _ in 0..event_count {
@@ -280,7 +315,9 @@ impl FileColdStorage {
                     break;
                 }
                 let event_type = u64::from_le_bytes(
-                    data[pos..pos + 8].try_into().map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?
+                    data[pos..pos + 8]
+                        .try_into()
+                        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?,
                 );
                 pos += 8;
                 let (payload, new_pos) = self.read_opt_bytes(data, pos);
@@ -321,7 +358,8 @@ impl FileColdStorage {
         if pos + 4 > data.len() {
             return (None, pos);
         }
-        let len = u32::from_le_bytes(data[pos..pos + 4].try_into().ok().unwrap_or_default()) as usize;
+        let len =
+            u32::from_le_bytes(data[pos..pos + 4].try_into().ok().unwrap_or_default()) as usize;
         let new_pos = pos + 4 + len;
         if len == 0 || new_pos > data.len() {
             (None, pos + 4)
@@ -555,7 +593,12 @@ fn deserialize_record_binary(data: &[u8]) -> io::Result<ColdStorageRecord> {
                     "truncated u64",
                 ));
             }
-            let v = u64::from_le_bytes(self.data[self.pos..self.pos + 8].try_into().ok().unwrap_or_default());
+            let v = u64::from_le_bytes(
+                self.data[self.pos..self.pos + 8]
+                    .try_into()
+                    .ok()
+                    .unwrap_or_default(),
+            );
             self.pos += 8;
             Ok(v)
         }
@@ -566,7 +609,12 @@ fn deserialize_record_binary(data: &[u8]) -> io::Result<ColdStorageRecord> {
                     "truncated u32",
                 ));
             }
-            let v = u32::from_le_bytes(self.data[self.pos..self.pos + 4].try_into().ok().unwrap_or_default());
+            let v = u32::from_le_bytes(
+                self.data[self.pos..self.pos + 4]
+                    .try_into()
+                    .ok()
+                    .unwrap_or_default(),
+            );
             self.pos += 4;
             Ok(v)
         }
@@ -764,8 +812,8 @@ impl S3Adapter {
         // Signing key
         type HmacSha256 = Hmac<Sha256>;
         let k_date = {
-            let mut mac =
-                HmacSha256::new_from_slice(format!("AWS4{}", self.secret_key).as_bytes()).expect("HMAC accepts any key length");
+            let mut mac = HmacSha256::new_from_slice(format!("AWS4{}", self.secret_key).as_bytes())
+                .expect("HMAC accepts any key length");
             mac.update(date_short.as_bytes());
             mac.finalize().into_bytes()
         };
@@ -775,18 +823,21 @@ impl S3Adapter {
             mac.finalize().into_bytes()
         };
         let k_service = {
-            let mut mac = HmacSha256::new_from_slice(&k_region).expect("HMAC accepts any key length");
+            let mut mac =
+                HmacSha256::new_from_slice(&k_region).expect("HMAC accepts any key length");
             mac.update(service.as_bytes());
             mac.finalize().into_bytes()
         };
         let signing_key = {
-            let mut mac = HmacSha256::new_from_slice(&k_service).expect("HMAC accepts any key length");
+            let mut mac =
+                HmacSha256::new_from_slice(&k_service).expect("HMAC accepts any key length");
             mac.update(b"aws4_request");
             mac.finalize().into_bytes()
         };
 
         let signature = hex::encode({
-            let mut mac = HmacSha256::new_from_slice(&signing_key).expect("HMAC accepts any key length");
+            let mut mac =
+                HmacSha256::new_from_slice(&signing_key).expect("HMAC accepts any key length");
             mac.update(string_to_sign.as_bytes());
             mac.finalize().into_bytes()
         });

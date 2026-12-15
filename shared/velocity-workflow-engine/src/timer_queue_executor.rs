@@ -92,7 +92,10 @@ impl TimerQueueProcessor {
             state: TimerTaskState::Pending,
             version: 0,
         };
-        self.tasks.write().unwrap_or_else(|e| e.into_inner()).insert((fire_at, task_id), task);
+        self.tasks
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert((fire_at, task_id), task);
         self.stats.tasks_created.fetch_add(1, Ordering::Relaxed);
         task_id
     }
@@ -111,7 +114,10 @@ impl TimerQueueProcessor {
                 fired.push(task);
             }
         }
-        self.fired.write().unwrap_or_else(|e| e.into_inner()).extend(fired.clone());
+        self.fired
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .extend(fired.clone());
         fired
     }
 
@@ -207,7 +213,10 @@ impl TimeoutDetector {
     }
 
     pub fn detect_timeouts(&self, current_time: i64) -> Vec<TimeoutInfo> {
-        let mut timeouts = self.workflow_timeouts.write().unwrap_or_else(|e| e.into_inner());
+        let mut timeouts = self
+            .workflow_timeouts
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         let mut detected = Vec::new();
         for info in timeouts.values_mut() {
             if !info.detected && info.timeout_at <= current_time {
@@ -259,15 +268,18 @@ impl BackoffTimerManager {
         let backoff_ms = (initial_interval_ms as f64 * coefficient.powi(attempt as i32 - 1))
             .min(max_interval_ms as f64) as u64;
         let retry_at = now + backoff_ms as i64;
-        self.backoffs.write().unwrap_or_else(|e| e.into_inner()).insert(
-            workflow_key.to_string(),
-            BackoffEntry {
-                workflow_key: workflow_key.to_string(),
-                retry_at,
-                attempt,
-                backoff_ms,
-            },
-        );
+        self.backoffs
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(
+                workflow_key.to_string(),
+                BackoffEntry {
+                    workflow_key: workflow_key.to_string(),
+                    retry_at,
+                    attempt,
+                    backoff_ms,
+                },
+            );
         retry_at
     }
 
@@ -282,10 +294,16 @@ impl BackoffTimerManager {
     }
 
     pub fn remove_backoff(&self, workflow_key: &str) {
-        self.backoffs.write().unwrap_or_else(|e| e.into_inner()).remove(workflow_key);
+        self.backoffs
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(workflow_key);
     }
     pub fn pending_count(&self) -> usize {
-        self.backoffs.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.backoffs
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 }
 

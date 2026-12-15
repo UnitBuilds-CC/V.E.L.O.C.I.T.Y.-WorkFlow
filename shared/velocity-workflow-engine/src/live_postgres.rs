@@ -27,7 +27,13 @@ mod inner {
 
     // ─── Channel-based work dispatch ──────────────────────────────────────
 
-    type BoxFuture = Box<dyn FnOnce(Arc<TokioMutex<Client>>) -> std::pin::Pin<Box<dyn std::future::Future<Output = DatabaseResult<()>> + Send>> + Send>;
+    type BoxFuture = Box<
+        dyn FnOnce(
+                Arc<TokioMutex<Client>>,
+            ) -> std::pin::Pin<
+                Box<dyn std::future::Future<Output = DatabaseResult<()>> + Send>,
+            > + Send,
+    >;
 
     /// Maximum number of steps to buffer during PG outage.
     const STEP_BUFFER_CAPACITY: usize = 10_000;
@@ -62,8 +68,7 @@ mod inner {
             let connected = Arc::new(AtomicBool::new(false));
             let connected_clone = connected.clone();
 
-            let (ready_tx, ready_rx) =
-                std::sync::mpsc::channel::<Result<(), DatabaseError>>();
+            let (ready_tx, ready_rx) = std::sync::mpsc::channel::<Result<(), DatabaseError>>();
             let (task_tx, task_rx) = std::sync::mpsc::channel::<PgTask>();
 
             let bg = thread::Builder::new()
@@ -219,11 +224,9 @@ mod inner {
                     DatabaseError::ConnectionError(format!("spawn pg thread: {}", e))
                 })?;
 
-            ready_rx
-                .recv()
-                .map_err(|_| {
-                    DatabaseError::ConnectionError("pg thread died during init".into())
-                })??;
+            ready_rx.recv().map_err(|_| {
+                DatabaseError::ConnectionError("pg thread died during init".into())
+            })??;
 
             Ok(Self {
                 tx: task_tx,
@@ -235,7 +238,12 @@ mod inner {
         /// Send a task that returns () to the background thread and wait for the result.
         fn run_task(
             &self,
-            task: impl FnOnce(Arc<TokioMutex<Client>>) -> std::pin::Pin<Box<dyn std::future::Future<Output = DatabaseResult<()>> + Send>> + Send + 'static,
+            task: impl FnOnce(
+                    Arc<TokioMutex<Client>>,
+                ) -> std::pin::Pin<
+                    Box<dyn std::future::Future<Output = DatabaseResult<()>> + Send>,
+                > + Send
+                + 'static,
         ) -> DatabaseResult<()> {
             let (reply_tx, reply_rx) = std::sync::mpsc::channel();
             self.tx
@@ -244,9 +252,7 @@ mod inner {
                     reply: reply_tx,
                 })
                 .map_err(|_| DatabaseError::NotConnected)?;
-            reply_rx
-                .recv()
-                .map_err(|_| DatabaseError::NotConnected)?
+            reply_rx.recv().map_err(|_| DatabaseError::NotConnected)?
         }
 
         /// Reconnect to PostgreSQL with exponential backoff, buffering step writes
@@ -270,7 +276,12 @@ mod inner {
                 // Buffer incoming tasks during reconnection
                 while let Ok(task) = task_rx.try_recv() {
                     match task {
-                        PgTask::BufferedStep { workflow_key, step_number, result_data, reply } => {
+                        PgTask::BufferedStep {
+                            workflow_key,
+                            step_number,
+                            result_data,
+                            reply,
+                        } => {
                             if step_buffer.len() < STEP_BUFFER_CAPACITY {
                                 step_buffer.push((workflow_key, step_number, result_data));
                             }
@@ -307,10 +318,10 @@ mod inner {
 
                             let c = new_client.clone().lock_owned().await;
                             for (wk, sn, rd) in &step_buffer {
-                                if let Err(e) = c.execute(
-                                    crate::db_adapter::sql::APPEND_STEP,
-                                    &[wk, sn, rd],
-                                ).await {
+                                if let Err(e) = c
+                                    .execute(crate::db_adapter::sql::APPEND_STEP, &[wk, sn, rd])
+                                    .await
+                                {
                                     eprintln!(
                                         "[velocity-pg] failed to replay buffered step: {}",
                                         e
@@ -318,10 +329,7 @@ mod inner {
                                 }
                             }
 
-                            eprintln!(
-                                "[velocity-pg] drained {} buffered steps",
-                                count
-                            );
+                            eprintln!("[velocity-pg] drained {} buffered steps", count);
                         }
 
                         connected.store(true, Ordering::SeqCst);
@@ -383,24 +391,34 @@ mod inner {
                 Box::pin(async move {
                     let client = client_arc.lock_owned().await;
                     let c = &*client;
-                    c
-                        .execute(
-                            crate::db_adapter::sql::UPSERT_WORKFLOW,
-                            &[
-                                &k, &wf_id, &run_id, &wf_type, &ns_id,
-                                &ns_name.as_str(),
-                                &tq, &cur, &tot,
-                                &merkle.as_slice(), &bitmask.as_slice(),
-                                &status_code,
-                                &step_results, &signal_buffer, &update_buffer,
-                                &input, &result,
-                                &parent, &child_keys,
-                                &seq,
-                                &1i32,
-                            ],
-                        )
-                        .await
-                        .map_err(|e| DatabaseError::QueryError(e.to_string()))?;
+                    c.execute(
+                        crate::db_adapter::sql::UPSERT_WORKFLOW,
+                        &[
+                            &k,
+                            &wf_id,
+                            &run_id,
+                            &wf_type,
+                            &ns_id,
+                            &ns_name.as_str(),
+                            &tq,
+                            &cur,
+                            &tot,
+                            &merkle.as_slice(),
+                            &bitmask.as_slice(),
+                            &status_code,
+                            &step_results,
+                            &signal_buffer,
+                            &update_buffer,
+                            &input,
+                            &result,
+                            &parent,
+                            &child_keys,
+                            &seq,
+                            &1i32,
+                        ],
+                    )
+                    .await
+                    .map_err(|e| DatabaseError::QueryError(e.to_string()))?;
                     Ok(())
                 })
             })
@@ -470,7 +488,8 @@ mod inner {
                         )
                         .await
                         .map_err(|e| DatabaseError::QueryError(e.to_string()))?;
-                    *result_arc.lock().unwrap_or_else(|e| e.into_inner()) = rows.iter().map(row_to_record).collect();
+                    *result_arc.lock().unwrap_or_else(|e| e.into_inner()) =
+                        rows.iter().map(row_to_record).collect();
                     Ok(())
                 })
             })?;
@@ -551,10 +570,8 @@ mod inner {
 
         fn save_search_attributes(&self, key: u64, attrs: &SearchAttributes) -> DatabaseResult<()> {
             let k = key as i64;
-            let entries: Vec<(String, SearchAttributeValue)> = attrs
-                .iter()
-                .map(|(n, v)| (n.clone(), v.clone()))
-                .collect();
+            let entries: Vec<(String, SearchAttributeValue)> =
+                attrs.iter().map(|(n, v)| (n.clone(), v.clone())).collect();
 
             self.run_task(move |client_arc| {
                 Box::pin(async move {
@@ -567,44 +584,164 @@ mod inner {
                         let tc = val.type_code();
                         match val {
                             SearchAttributeValue::Text(s) => {
-                                c.execute(crate::db_adapter::sql::UPSERT_SEARCH_ATTR,
-                                    &[&k, &name.as_str(), &tc, &Some(s.as_str()), &None::<i64>, &None::<f64>, &None::<bool>, &None::<&str>, &None::<&[u8]>, &None::<Vec<String>>, &None::<Vec<i64>>])
-                                    .await.map_err(|e| DatabaseError::QueryError(e.to_string()))?;
+                                c.execute(
+                                    crate::db_adapter::sql::UPSERT_SEARCH_ATTR,
+                                    &[
+                                        &k,
+                                        &name.as_str(),
+                                        &tc,
+                                        &Some(s.as_str()),
+                                        &None::<i64>,
+                                        &None::<f64>,
+                                        &None::<bool>,
+                                        &None::<&str>,
+                                        &None::<&[u8]>,
+                                        &None::<Vec<String>>,
+                                        &None::<Vec<i64>>,
+                                    ],
+                                )
+                                .await
+                                .map_err(|e| DatabaseError::QueryError(e.to_string()))?;
                             }
                             SearchAttributeValue::Integer(i) => {
-                                c.execute(crate::db_adapter::sql::UPSERT_SEARCH_ATTR,
-                                    &[&k, &name.as_str(), &tc, &None::<&str>, &Some(*i), &None::<f64>, &None::<bool>, &None::<&str>, &None::<&[u8]>, &None::<Vec<String>>, &None::<Vec<i64>>])
-                                    .await.map_err(|e| DatabaseError::QueryError(e.to_string()))?;
+                                c.execute(
+                                    crate::db_adapter::sql::UPSERT_SEARCH_ATTR,
+                                    &[
+                                        &k,
+                                        &name.as_str(),
+                                        &tc,
+                                        &None::<&str>,
+                                        &Some(*i),
+                                        &None::<f64>,
+                                        &None::<bool>,
+                                        &None::<&str>,
+                                        &None::<&[u8]>,
+                                        &None::<Vec<String>>,
+                                        &None::<Vec<i64>>,
+                                    ],
+                                )
+                                .await
+                                .map_err(|e| DatabaseError::QueryError(e.to_string()))?;
                             }
                             SearchAttributeValue::Float(f) => {
-                                c.execute(crate::db_adapter::sql::UPSERT_SEARCH_ATTR,
-                                    &[&k, &name.as_str(), &tc, &None::<&str>, &None::<i64>, &Some(*f), &None::<bool>, &None::<&str>, &None::<&[u8]>, &None::<Vec<String>>, &None::<Vec<i64>>])
-                                    .await.map_err(|e| DatabaseError::QueryError(e.to_string()))?;
+                                c.execute(
+                                    crate::db_adapter::sql::UPSERT_SEARCH_ATTR,
+                                    &[
+                                        &k,
+                                        &name.as_str(),
+                                        &tc,
+                                        &None::<&str>,
+                                        &None::<i64>,
+                                        &Some(*f),
+                                        &None::<bool>,
+                                        &None::<&str>,
+                                        &None::<&[u8]>,
+                                        &None::<Vec<String>>,
+                                        &None::<Vec<i64>>,
+                                    ],
+                                )
+                                .await
+                                .map_err(|e| DatabaseError::QueryError(e.to_string()))?;
                             }
                             SearchAttributeValue::Bool(b) => {
-                                c.execute(crate::db_adapter::sql::UPSERT_SEARCH_ATTR,
-                                    &[&k, &name.as_str(), &tc, &None::<&str>, &None::<i64>, &None::<f64>, &Some(*b), &None::<&str>, &None::<&[u8]>, &None::<Vec<String>>, &None::<Vec<i64>>])
-                                    .await.map_err(|e| DatabaseError::QueryError(e.to_string()))?;
+                                c.execute(
+                                    crate::db_adapter::sql::UPSERT_SEARCH_ATTR,
+                                    &[
+                                        &k,
+                                        &name.as_str(),
+                                        &tc,
+                                        &None::<&str>,
+                                        &None::<i64>,
+                                        &None::<f64>,
+                                        &Some(*b),
+                                        &None::<&str>,
+                                        &None::<&[u8]>,
+                                        &None::<Vec<String>>,
+                                        &None::<Vec<i64>>,
+                                    ],
+                                )
+                                .await
+                                .map_err(|e| DatabaseError::QueryError(e.to_string()))?;
                             }
                             SearchAttributeValue::Bytes(b) => {
-                                c.execute(crate::db_adapter::sql::UPSERT_SEARCH_ATTR,
-                                    &[&k, &name.as_str(), &tc, &None::<&str>, &None::<i64>, &None::<f64>, &None::<bool>, &None::<&str>, &Some(b.as_slice()), &None::<Vec<String>>, &None::<Vec<i64>>])
-                                    .await.map_err(|e| DatabaseError::QueryError(e.to_string()))?;
+                                c.execute(
+                                    crate::db_adapter::sql::UPSERT_SEARCH_ATTR,
+                                    &[
+                                        &k,
+                                        &name.as_str(),
+                                        &tc,
+                                        &None::<&str>,
+                                        &None::<i64>,
+                                        &None::<f64>,
+                                        &None::<bool>,
+                                        &None::<&str>,
+                                        &Some(b.as_slice()),
+                                        &None::<Vec<String>>,
+                                        &None::<Vec<i64>>,
+                                    ],
+                                )
+                                .await
+                                .map_err(|e| DatabaseError::QueryError(e.to_string()))?;
                             }
                             SearchAttributeValue::TextArray(a) => {
-                                c.execute(crate::db_adapter::sql::UPSERT_SEARCH_ATTR,
-                                    &[&k, &name.as_str(), &tc, &None::<&str>, &None::<i64>, &None::<f64>, &None::<bool>, &None::<&str>, &None::<&[u8]>, &Some(a.clone()), &None::<Vec<i64>>])
-                                    .await.map_err(|e| DatabaseError::QueryError(e.to_string()))?;
+                                c.execute(
+                                    crate::db_adapter::sql::UPSERT_SEARCH_ATTR,
+                                    &[
+                                        &k,
+                                        &name.as_str(),
+                                        &tc,
+                                        &None::<&str>,
+                                        &None::<i64>,
+                                        &None::<f64>,
+                                        &None::<bool>,
+                                        &None::<&str>,
+                                        &None::<&[u8]>,
+                                        &Some(a.clone()),
+                                        &None::<Vec<i64>>,
+                                    ],
+                                )
+                                .await
+                                .map_err(|e| DatabaseError::QueryError(e.to_string()))?;
                             }
                             SearchAttributeValue::IntArray(a) => {
-                                c.execute(crate::db_adapter::sql::UPSERT_SEARCH_ATTR,
-                                    &[&k, &name.as_str(), &tc, &None::<&str>, &None::<i64>, &None::<f64>, &None::<bool>, &None::<&str>, &None::<&[u8]>, &None::<Vec<String>>, &Some(a.clone())])
-                                    .await.map_err(|e| DatabaseError::QueryError(e.to_string()))?;
+                                c.execute(
+                                    crate::db_adapter::sql::UPSERT_SEARCH_ATTR,
+                                    &[
+                                        &k,
+                                        &name.as_str(),
+                                        &tc,
+                                        &None::<&str>,
+                                        &None::<i64>,
+                                        &None::<f64>,
+                                        &None::<bool>,
+                                        &None::<&str>,
+                                        &None::<&[u8]>,
+                                        &None::<Vec<String>>,
+                                        &Some(a.clone()),
+                                    ],
+                                )
+                                .await
+                                .map_err(|e| DatabaseError::QueryError(e.to_string()))?;
                             }
                             SearchAttributeValue::DateTime(s) => {
-                                c.execute(crate::db_adapter::sql::UPSERT_SEARCH_ATTR,
-                                    &[&k, &name.as_str(), &tc, &None::<&str>, &None::<i64>, &None::<f64>, &None::<bool>, &Some(s.as_str()), &None::<&[u8]>, &None::<Vec<String>>, &None::<Vec<i64>>])
-                                    .await.map_err(|e| DatabaseError::QueryError(e.to_string()))?;
+                                c.execute(
+                                    crate::db_adapter::sql::UPSERT_SEARCH_ATTR,
+                                    &[
+                                        &k,
+                                        &name.as_str(),
+                                        &tc,
+                                        &None::<&str>,
+                                        &None::<i64>,
+                                        &None::<f64>,
+                                        &None::<bool>,
+                                        &Some(s.as_str()),
+                                        &None::<&[u8]>,
+                                        &None::<Vec<String>>,
+                                        &None::<Vec<i64>>,
+                                    ],
+                                )
+                                .await
+                                .map_err(|e| DatabaseError::QueryError(e.to_string()))?;
                             }
                         }
                     }
@@ -662,11 +799,7 @@ mod inner {
             Ok(data)
         }
 
-        fn update_workflow_status(
-            &self,
-            key: u64,
-            status: WorkflowStatus,
-        ) -> DatabaseResult<()> {
+        fn update_workflow_status(&self, key: u64, status: WorkflowStatus) -> DatabaseResult<()> {
             let k = key as i64;
             let s = status_to_i16(status);
             self.run_task(move |client_arc| {
@@ -700,7 +833,8 @@ mod inner {
                         .query_one(crate::db_adapter::sql::COUNT_WORKFLOWS, &[&ns, &sc])
                         .await
                         .map_err(|e| DatabaseError::QueryError(e.to_string()))?;
-                    *result_arc.lock().unwrap_or_else(|e| e.into_inner()) = row.get::<_, i64>(0) as u64;
+                    *result_arc.lock().unwrap_or_else(|e| e.into_inner()) =
+                        row.get::<_, i64>(0) as u64;
                     Ok(())
                 })
             })?;
@@ -717,7 +851,12 @@ mod inner {
             "LivePostgresAdapter"
         }
 
-        fn save_step(&self, workflow_key: u64, step_number: u32, result_data: Option<&[u8]>) -> DatabaseResult<()> {
+        fn save_step(
+            &self,
+            workflow_key: u64,
+            step_number: u32,
+            result_data: Option<&[u8]>,
+        ) -> DatabaseResult<()> {
             let wk = workflow_key as i64;
             let sn = step_number as i32;
             let rd = result_data.map(|d| d.to_vec());
@@ -734,20 +873,14 @@ mod inner {
                         reply: reply_tx,
                     })
                     .map_err(|_| DatabaseError::NotConnected)?;
-                return reply_rx
-                    .recv()
-                    .map_err(|_| DatabaseError::NotConnected)?;
+                return reply_rx.recv().map_err(|_| DatabaseError::NotConnected)?;
             }
 
             self.run_task(move |client_arc| {
                 Box::pin(async move {
                     let client = client_arc.lock_owned().await;
                     let c = &*client;
-                    c
-                        .execute(
-                            crate::db_adapter::sql::APPEND_STEP,
-                            &[&wk, &sn, &rd],
-                        )
+                    c.execute(crate::db_adapter::sql::APPEND_STEP, &[&wk, &sn, &rd])
                         .await
                         .map_err(|e| DatabaseError::QueryError(e.to_string()))?;
                     Ok(())
@@ -755,7 +888,11 @@ mod inner {
             })
         }
 
-        fn save_steps_batch(&self, workflow_key: u64, steps: &[(u32, Option<Vec<u8>>)]) -> DatabaseResult<()> {
+        fn save_steps_batch(
+            &self,
+            workflow_key: u64,
+            steps: &[(u32, Option<Vec<u8>>)],
+        ) -> DatabaseResult<()> {
             if steps.is_empty() {
                 return Ok(());
             }
@@ -770,7 +907,9 @@ mod inner {
             if steps.len() >= 16 {
                 let mut sql = String::with_capacity(steps.len() * 128);
                 for (i, (step_num, result)) in steps.iter().enumerate() {
-                    if i > 0 { sql.push(';'); }
+                    if i > 0 {
+                        sql.push(';');
+                    }
                     let sn = *step_num as i32;
                     match result {
                         Some(data) => {
@@ -792,7 +931,8 @@ mod inner {
                 self.run_task(move |client_arc| {
                     Box::pin(async move {
                         let client = client_arc.lock_owned().await;
-                        client.batch_execute(&sql)
+                        client
+                            .batch_execute(&sql)
                             .await
                             .map_err(|e| DatabaseError::QueryError(e.to_string()))?;
                         Ok(())
@@ -800,17 +940,17 @@ mod inner {
                 })
             } else {
                 // Multi-row INSERT for small batches (parameterized, single query)
-                let mut sql = String::from("INSERT INTO step_journal (workflow_key, step_number, result_data) VALUES ");
-                let mut params: Vec<Box<dyn tokio_postgres::types::ToSql + Sync + Send>> = Vec::with_capacity(steps.len() * 3);
+                let mut sql = String::from(
+                    "INSERT INTO step_journal (workflow_key, step_number, result_data) VALUES ",
+                );
+                let mut params: Vec<Box<dyn tokio_postgres::types::ToSql + Sync + Send>> =
+                    Vec::with_capacity(steps.len() * 3);
                 for (i, (step_num, result)) in steps.iter().enumerate() {
                     if i > 0 {
                         sql.push_str(", ");
                     }
                     let base = i * 3;
-                    sql.push_str(&format!(
-                        "(${}, ${}, ${})",
-                        base + 1, base + 2, base + 3
-                    ));
+                    sql.push_str(&format!("(${}, ${}, ${})", base + 1, base + 2, base + 3));
                     params.push(Box::new(wk));
                     params.push(Box::new(*step_num as i32));
                     params.push(Box::new(result.clone()));
@@ -820,8 +960,10 @@ mod inner {
                     Box::pin(async move {
                         let client = client_arc.lock_owned().await;
                         let c = &*client;
-                        let param_refs: Vec<&(dyn tokio_postgres::types::ToSql + Sync)> =
-                            params.iter().map(|p| p.as_ref() as &(dyn tokio_postgres::types::ToSql + Sync)).collect();
+                        let param_refs: Vec<&(dyn tokio_postgres::types::ToSql + Sync)> = params
+                            .iter()
+                            .map(|p| p.as_ref() as &(dyn tokio_postgres::types::ToSql + Sync))
+                            .collect();
                         c.execute(&sql, &param_refs)
                             .await
                             .map_err(|e| DatabaseError::QueryError(e.to_string()))?;
@@ -930,7 +1072,11 @@ mod inner {
             input_data: row.get(15),
             result_data: row.get(16),
             parent_key: row.get::<_, Option<i64>>(17).map(|v| v as u64),
-            child_keys: row.get::<_, Vec<i64>>(18).iter().map(|&k| k as u64).collect(),
+            child_keys: row
+                .get::<_, Vec<i64>>(18)
+                .iter()
+                .map(|&k| k as u64)
+                .collect(),
             event_sequence: row.get::<_, i64>(19) as u64,
         }
     }

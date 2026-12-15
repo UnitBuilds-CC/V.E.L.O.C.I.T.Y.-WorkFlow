@@ -77,7 +77,11 @@ impl DatabaseConfig {
     pub fn to_connection_string(&self) -> String {
         let mut s = format!(
             "host={} port={} dbname={} user={} password={} sslmode={}",
-            self.host, self.port, self.database, self.username, self.password,
+            self.host,
+            self.port,
+            self.database,
+            self.username,
+            self.password,
             self.ssl_mode.as_str(),
         );
         if self.connect_timeout_ms > 0 {
@@ -98,7 +102,11 @@ impl DatabaseConfig {
             if let Some((key, val)) = part.split_once('=') {
                 match key {
                     "host" => cfg.host = val.to_string(),
-                    "port" => { if let Ok(p) = val.parse() { cfg.port = p; } }
+                    "port" => {
+                        if let Ok(p) = val.parse() {
+                            cfg.port = p;
+                        }
+                    }
                     "dbname" | "database" => cfg.database = val.to_string(),
                     "user" | "username" => cfg.username = val.to_string(),
                     "password" => cfg.password = val.to_string(),
@@ -402,14 +410,23 @@ pub trait DatabaseAdapter: Send + Sync {
     /// Append a step completion to the journal (append-only, no UPSERT).
     /// This is the per-step durability primitive — called after every step
     /// so crash → resume from last journaled step.
-    fn save_step(&self, workflow_key: u64, step_number: u32, result_data: Option<&[u8]>) -> DatabaseResult<()>;
+    fn save_step(
+        &self,
+        workflow_key: u64,
+        step_number: u32,
+        result_data: Option<&[u8]>,
+    ) -> DatabaseResult<()>;
 
     /// Batch-append multiple step completions to the journal in a single
     /// multi-row INSERT.  This is the hot-path optimization: instead of N
     /// sequential channel round-trips (one per step), we do ONE round-trip
     /// that writes all N steps atomically.  Same durability, 10x fewer
     /// synchronisation points.
-    fn save_steps_batch(&self, workflow_key: u64, steps: &[(u32, Option<Vec<u8>>)]) -> DatabaseResult<()>;
+    fn save_steps_batch(
+        &self,
+        workflow_key: u64,
+        steps: &[(u32, Option<Vec<u8>>)],
+    ) -> DatabaseResult<()>;
 
     /// Load all step journal entries for a workflow (for crash recovery).
     /// Returns a vector of (step_number, result_data) tuples, ordered by step_number.
@@ -784,12 +801,21 @@ impl DatabaseAdapter for PostgresAdapter {
         "PostgresAdapter"
     }
 
-    fn save_step(&self, _workflow_key: u64, _step_number: u32, _result_data: Option<&[u8]>) -> DatabaseResult<()> {
+    fn save_step(
+        &self,
+        _workflow_key: u64,
+        _step_number: u32,
+        _result_data: Option<&[u8]>,
+    ) -> DatabaseResult<()> {
         tracing::warn!("PostgresAdapter::save_step is a no-op stub; use LivePostgresAdapter for durable journal");
         Ok(())
     }
 
-    fn save_steps_batch(&self, _workflow_key: u64, _steps: &[(u32, Option<Vec<u8>>)]) -> DatabaseResult<()> {
+    fn save_steps_batch(
+        &self,
+        _workflow_key: u64,
+        _steps: &[(u32, Option<Vec<u8>>)],
+    ) -> DatabaseResult<()> {
         tracing::warn!("PostgresAdapter::save_steps_batch is a no-op stub; use LivePostgresAdapter for durable journal");
         Ok(())
     }
@@ -1116,7 +1142,12 @@ impl DatabaseAdapter for InMemoryAdapter {
         "InMemoryAdapter"
     }
 
-    fn save_step(&self, workflow_key: u64, step_number: u32, result_data: Option<&[u8]>) -> DatabaseResult<()> {
+    fn save_step(
+        &self,
+        workflow_key: u64,
+        step_number: u32,
+        result_data: Option<&[u8]>,
+    ) -> DatabaseResult<()> {
         if let Ok(mut state) = self.state.write() {
             let steps = state.steps.entry(workflow_key).or_insert_with(Vec::new);
             steps.push((step_number, result_data.map(|d| d.to_vec())));
@@ -1126,7 +1157,11 @@ impl DatabaseAdapter for InMemoryAdapter {
         }
     }
 
-    fn save_steps_batch(&self, workflow_key: u64, steps: &[(u32, Option<Vec<u8>>)]) -> DatabaseResult<()> {
+    fn save_steps_batch(
+        &self,
+        workflow_key: u64,
+        steps: &[(u32, Option<Vec<u8>>)],
+    ) -> DatabaseResult<()> {
         if let Ok(mut state) = self.state.write() {
             let entry = state.steps.entry(workflow_key).or_insert_with(Vec::new);
             entry.extend(steps.iter().cloned());
@@ -1305,11 +1340,20 @@ impl DatabaseAdapter for MysqlAdapter {
     fn adapter_name(&self) -> &str {
         "MysqlAdapter"
     }
-    fn save_step(&self, _workflow_key: u64, _step_number: u32, _result_data: Option<&[u8]>) -> DatabaseResult<()> {
+    fn save_step(
+        &self,
+        _workflow_key: u64,
+        _step_number: u32,
+        _result_data: Option<&[u8]>,
+    ) -> DatabaseResult<()> {
         tracing::warn!("MysqlAdapter::save_step is a no-op stub");
         Ok(())
     }
-    fn save_steps_batch(&self, _workflow_key: u64, _steps: &[(u32, Option<Vec<u8>>)]) -> DatabaseResult<()> {
+    fn save_steps_batch(
+        &self,
+        _workflow_key: u64,
+        _steps: &[(u32, Option<Vec<u8>>)],
+    ) -> DatabaseResult<()> {
         tracing::warn!("MysqlAdapter::save_steps_batch is a no-op stub");
         Ok(())
     }
@@ -1498,11 +1542,20 @@ impl DatabaseAdapter for CassandraAdapter {
     fn adapter_name(&self) -> &str {
         "CassandraAdapter"
     }
-    fn save_step(&self, _workflow_key: u64, _step_number: u32, _result_data: Option<&[u8]>) -> DatabaseResult<()> {
+    fn save_step(
+        &self,
+        _workflow_key: u64,
+        _step_number: u32,
+        _result_data: Option<&[u8]>,
+    ) -> DatabaseResult<()> {
         tracing::warn!("CassandraAdapter::save_step is a no-op stub");
         Ok(())
     }
-    fn save_steps_batch(&self, _workflow_key: u64, _steps: &[(u32, Option<Vec<u8>>)]) -> DatabaseResult<()> {
+    fn save_steps_batch(
+        &self,
+        _workflow_key: u64,
+        _steps: &[(u32, Option<Vec<u8>>)],
+    ) -> DatabaseResult<()> {
         tracing::warn!("CassandraAdapter::save_steps_batch is a no-op stub");
         Ok(())
     }
@@ -1838,12 +1891,21 @@ impl DatabaseAdapter for SqliteAdapter {
         "SqliteAdapter"
     }
 
-    fn save_step(&self, _workflow_key: u64, _step_number: u32, _result_data: Option<&[u8]>) -> DatabaseResult<()> {
+    fn save_step(
+        &self,
+        _workflow_key: u64,
+        _step_number: u32,
+        _result_data: Option<&[u8]>,
+    ) -> DatabaseResult<()> {
         tracing::warn!("SqliteAdapter::save_step is a no-op stub");
         Ok(())
     }
 
-    fn save_steps_batch(&self, _workflow_key: u64, _steps: &[(u32, Option<Vec<u8>>)]) -> DatabaseResult<()> {
+    fn save_steps_batch(
+        &self,
+        _workflow_key: u64,
+        _steps: &[(u32, Option<Vec<u8>>)],
+    ) -> DatabaseResult<()> {
         tracing::warn!("SqliteAdapter::save_steps_batch is a no-op stub");
         Ok(())
     }

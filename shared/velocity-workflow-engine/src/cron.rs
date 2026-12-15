@@ -215,13 +215,20 @@ impl CronScheduler {
             paused: false,
         };
 
-        self.entries.lock().unwrap_or_else(|e| e.into_inner()).insert(id, entry);
+        self.entries
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(id, entry);
         Ok(id)
     }
 
     /// Unregister a cron schedule.
     pub fn unregister(&self, schedule_id: u64) -> bool {
-        self.entries.lock().unwrap_or_else(|e| e.into_inner()).remove(&schedule_id).is_some()
+        self.entries
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&schedule_id)
+            .is_some()
     }
 
     /// Pause or resume a cron schedule.

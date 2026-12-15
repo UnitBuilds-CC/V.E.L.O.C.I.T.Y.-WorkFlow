@@ -66,8 +66,14 @@ impl NamespaceRegistry {
 
     pub fn register(&self, entry: NamespaceEntry) -> Result<(), NamespaceError> {
         let arc = Arc::new(entry.clone());
-        let mut by_id = self.namespaces_by_id.write().unwrap_or_else(|e| e.into_inner());
-        let mut by_name = self.namespaces_by_name.write().unwrap_or_else(|e| e.into_inner());
+        let mut by_id = self
+            .namespaces_by_id
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
+        let mut by_name = self
+            .namespaces_by_name
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         if by_id.contains_key(&entry.id) {
             return Err(NamespaceError::AlreadyExists(entry.id.clone()));
         }
@@ -116,7 +122,10 @@ impl NamespaceRegistry {
         id: &str,
         updater: impl Fn(&mut NamespaceEntry),
     ) -> Result<(), NamespaceError> {
-        let by_id = self.namespaces_by_id.read().unwrap_or_else(|e| e.into_inner());
+        let by_id = self
+            .namespaces_by_id
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         let entry = by_id.get(id).ok_or(NamespaceError::NotFound(id.into()))?;
         let mut new_entry = (**entry).clone();
         updater(&mut new_entry);
@@ -140,12 +149,18 @@ impl NamespaceRegistry {
     }
 
     pub fn delete(&self, id: &str) -> Result<(), NamespaceError> {
-        let mut by_id = self.namespaces_by_id.write().unwrap_or_else(|e| e.into_inner());
+        let mut by_id = self
+            .namespaces_by_id
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         let entry = by_id
             .remove(id)
             .ok_or(NamespaceError::NotFound(id.into()))?;
         let name = entry.name.clone();
-        self.namespaces_by_name.write().unwrap_or_else(|e| e.into_inner()).remove(&name);
+        self.namespaces_by_name
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&name);
         self.notification_version.fetch_add(1, Ordering::Relaxed);
         self.notify(NamespaceChangeEvent::Deleted {
             namespace_id: id.into(),
@@ -170,7 +185,10 @@ impl NamespaceRegistry {
     }
 
     pub fn add_listener(&self, listener: NamespaceChangeListener) {
-        self.listeners.write().unwrap_or_else(|e| e.into_inner()).push(listener);
+        self.listeners
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(listener);
     }
 
     fn notify(&self, event: NamespaceChangeEvent) {
@@ -184,7 +202,10 @@ impl NamespaceRegistry {
     }
 
     pub fn namespace_count(&self) -> usize {
-        self.namespaces_by_id.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.namespaces_by_id
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     pub fn all_namespaces(&self) -> Vec<Arc<NamespaceEntry>> {
@@ -391,7 +412,10 @@ impl FailoverManager {
     }
 
     pub fn active_failover_count(&self) -> usize {
-        self.active_failovers.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.active_failovers
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 }
 
@@ -503,7 +527,10 @@ mod tests {
         let events = Arc::new(RwLock::new(Vec::new()));
         let events_clone = events.clone();
         reg.add_listener(Box::new(move |e| {
-            events_clone.write().unwrap_or_else(|e| e.into_inner()).push(format!("{:?}", e));
+            events_clone
+                .write()
+                .unwrap_or_else(|e| e.into_inner())
+                .push(format!("{:?}", e));
         }));
         reg.register(NamespaceEntry::new("ns-1", "test", "c"))
             .unwrap();

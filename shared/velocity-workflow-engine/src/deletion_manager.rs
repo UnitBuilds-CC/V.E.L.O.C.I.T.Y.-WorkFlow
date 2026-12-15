@@ -147,7 +147,10 @@ impl DeletionManager {
             last_error: None,
             step_results: HashMap::new(),
         };
-        self.records.write().unwrap_or_else(|e| e.into_inner()).insert(id.clone(), record);
+        self.records
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(id.clone(), record);
         self.stats.deletions_started.fetch_add(1, Ordering::Relaxed);
         Ok(id)
     }
@@ -213,12 +216,17 @@ impl DeletionManager {
     }
 
     pub fn get_record(&self, record_id: &str) -> Option<DeletionRecord> {
-        self.records.read().unwrap_or_else(|e| e.into_inner()).get(record_id).cloned()
+        self.records
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(record_id)
+            .cloned()
     }
 
     pub fn pending_deletions(&self) -> Vec<DeletionRecord> {
         self.records
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .values()
             .filter(|r| !r.stage.is_terminal())
             .cloned()
@@ -227,7 +235,8 @@ impl DeletionManager {
 
     pub fn completed_deletions(&self) -> Vec<DeletionRecord> {
         self.records
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .values()
             .filter(|r| r.stage == DeletionStage::CleanupComplete)
             .cloned()
@@ -236,7 +245,8 @@ impl DeletionManager {
 
     pub fn failed_deletions(&self) -> Vec<DeletionRecord> {
         self.records
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .values()
             .filter(|r| r.stage == DeletionStage::Failed)
             .cloned()
@@ -261,7 +271,8 @@ impl DeletionManager {
 
     pub fn active_count(&self) -> usize {
         self.records
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .values()
             .filter(|r| !r.stage.is_terminal())
             .count()

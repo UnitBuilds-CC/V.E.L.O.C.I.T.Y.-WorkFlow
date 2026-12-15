@@ -105,13 +105,20 @@ impl ArchivalQueue {
             max_attempts: 3,
             error: None,
         };
-        self.records.write().unwrap_or_else(|e| e.into_inner()).push_back(record);
+        self.records
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push_back(record);
         self.stats.records_created.fetch_add(1, Ordering::Relaxed);
         id
     }
 
     pub fn process_next(&self) -> Option<ArchivalRecord> {
-        let mut record = self.records.write().unwrap_or_else(|e| e.into_inner()).pop_front()?;
+        let mut record = self
+            .records
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .pop_front()?;
         record.state = ArchivalState::InFlight;
         record.attempt += 1;
         // Simulate successful archival
@@ -196,7 +203,10 @@ impl ArchivalManager {
         size_bytes: u64,
         event_count: u64,
     ) -> Option<String> {
-        let configs = self.namespace_configs.read().unwrap_or_else(|e| e.into_inner());
+        let configs = self
+            .namespace_configs
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         let config = configs.get(namespace_id)?;
         if !config.history_enabled {
             return None;
@@ -224,7 +234,10 @@ impl ArchivalManager {
         workflow_id: &str,
         run_id: &str,
     ) -> Option<String> {
-        let configs = self.namespace_configs.read().unwrap_or_else(|e| e.into_inner());
+        let configs = self
+            .namespace_configs
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         let config = configs.get(namespace_id)?;
         if !config.visibility_enabled {
             return None;

@@ -226,13 +226,23 @@ impl MetricsRegistry {
     }
 
     pub fn inc_counter(&self, name: &str) {
-        if let Some(c) = self.counters.read().unwrap_or_else(|e| e.into_inner()).get(name) {
+        if let Some(c) = self
+            .counters
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(name)
+        {
             c.inc();
         }
     }
 
     pub fn add_counter(&self, name: &str, n: u64) {
-        if let Some(c) = self.counters.read().unwrap_or_else(|e| e.into_inner()).get(name) {
+        if let Some(c) = self
+            .counters
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(name)
+        {
             c.add(n);
         }
     }
@@ -246,17 +256,31 @@ impl MetricsRegistry {
     }
 
     pub fn set_gauge(&self, name: &str, value: i64) {
-        if let Some(g) = self.gauges.read().unwrap_or_else(|e| e.into_inner()).get(name) {
+        if let Some(g) = self
+            .gauges
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(name)
+        {
             g.set(value);
         }
     }
 
     pub fn get_gauge(&self, name: &str) -> i64 {
-        self.gauges.read().unwrap_or_else(|e| e.into_inner()).get(name).map_or(0, |g| g.get())
+        self.gauges
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(name)
+            .map_or(0, |g| g.get())
     }
 
     pub fn observe_histogram(&self, name: &str, value: f64) {
-        if let Some(h) = self.histograms.read().unwrap_or_else(|e| e.into_inner()).get(name) {
+        if let Some(h) = self
+            .histograms
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(name)
+        {
             h.observe(value);
         }
     }
@@ -305,9 +329,16 @@ impl MetricsRegistry {
 
     /// Get the total number of registered metrics.
     pub fn metric_count(&self) -> usize {
-        self.counters.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.counters
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
             + self.gauges.read().unwrap_or_else(|e| e.into_inner()).len()
-            + self.histograms.read().unwrap_or_else(|e| e.into_inner()).len()
+            + self
+                .histograms
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .len()
     }
 
     /// Return a snapshot of all counter names and their current values.

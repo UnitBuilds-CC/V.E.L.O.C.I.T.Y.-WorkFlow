@@ -493,7 +493,10 @@ impl FrontendService {
     }
 
     pub fn add_interceptor(&self, interceptor: Arc<dyn RequestInterceptor>) {
-        self.interceptors.write().unwrap_or_else(|e| e.into_inner()).push(interceptor);
+        self.interceptors
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(interceptor);
     }
 
     pub fn handle_request(&self, request: ApiRequest) -> ApiResponse {
@@ -573,7 +576,12 @@ impl FrontendService {
     }
 
     pub fn registered_methods(&self) -> Vec<String> {
-        self.handlers.read().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect()
+        self.handlers
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .cloned()
+            .collect()
     }
 
     pub fn stats(&self) -> &FrontendStats {
@@ -667,7 +675,10 @@ mod tests {
         let config = FrontendConfig::default();
         let svc = FrontendService::new(config);
         // Replace rate limit interceptor with very low rate
-        svc.interceptors.write().unwrap_or_else(|e| e.into_inner()).clear();
+        svc.interceptors
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
         svc.interceptors
             .write()
             .unwrap()

@@ -247,7 +247,10 @@ impl ShardOwnershipManager {
     pub fn release_shard(&self, shard_id: i32) -> Result<(), LockError> {
         let resource = format!("shard-{}", shard_id);
         self.lock_manager.release(&resource, &self.member_id)?;
-        self.ownership.write().unwrap_or_else(|e| e.into_inner()).remove(&shard_id);
+        self.ownership
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&shard_id);
         Ok(())
     }
 
@@ -264,11 +267,20 @@ impl ShardOwnershipManager {
     }
 
     pub fn owned_shards(&self) -> Vec<i32> {
-        self.ownership.read().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect()
+        self.ownership
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .cloned()
+            .collect()
     }
 
     pub fn get_ownership(&self, shard_id: i32) -> Option<ShardOwnershipInfo> {
-        self.ownership.read().unwrap_or_else(|e| e.into_inner()).get(&shard_id).cloned()
+        self.ownership
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&shard_id)
+            .cloned()
     }
 }
 
@@ -300,7 +312,10 @@ impl LeaderElection {
 
         // Check if current leader's lease has expired
         if let Some(_current_leader) = leader.as_ref() {
-            let heartbeat = self.last_heartbeat.read().unwrap_or_else(|e| e.into_inner());
+            let heartbeat = self
+                .last_heartbeat
+                .read()
+                .unwrap_or_else(|e| e.into_inner());
             if let Some(last) = *heartbeat {
                 if last.elapsed() < self.lease_duration {
                     return Err(LockError::AlreadyLocked(self.election_id.clone()));
@@ -310,7 +325,10 @@ impl LeaderElection {
 
         let new_term = self.term.fetch_add(1, Ordering::Relaxed) + 1;
         *leader = Some(candidate_id.to_string());
-        *self.last_heartbeat.write().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+        *self
+            .last_heartbeat
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
 
         Ok(new_term)
     }
@@ -320,7 +338,10 @@ impl LeaderElection {
         if leader.as_deref() != Some(leader_id) {
             return Err(LockError::NotLeader(self.election_id.clone()));
         }
-        *self.last_heartbeat.write().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+        *self
+            .last_heartbeat
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
         Ok(())
     }
 
@@ -334,7 +355,10 @@ impl LeaderElection {
     }
 
     pub fn get_leader(&self) -> Option<String> {
-        self.leader_id.read().unwrap_or_else(|e| e.into_inner()).clone()
+        self.leader_id
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     pub fn current_term(&self) -> u64 {
@@ -342,7 +366,11 @@ impl LeaderElection {
     }
 
     pub fn is_leader(&self, candidate_id: &str) -> bool {
-        self.leader_id.read().unwrap_or_else(|e| e.into_inner()).as_deref() == Some(candidate_id)
+        self.leader_id
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_deref()
+            == Some(candidate_id)
     }
 }
 

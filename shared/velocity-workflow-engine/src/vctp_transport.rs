@@ -146,23 +146,37 @@ impl VctpTransport {
     /// Register a peer for communication.
     pub fn add_peer(&self, peer_id: u64, address: SocketAddr) {
         let now = self.now_ms();
-        self.peers.write().unwrap_or_else(|e| e.into_inner()).insert(
-            peer_id,
-            VctpPeer {
+        self.peers
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(
                 peer_id,
-                address,
-                last_seen_ms: now,
-                packets_sent: 0,
-                packets_received: 0,
-            },
-        );
-        self.addr_to_peer.write().unwrap_or_else(|e| e.into_inner()).insert(address, peer_id);
+                VctpPeer {
+                    peer_id,
+                    address,
+                    last_seen_ms: now,
+                    packets_sent: 0,
+                    packets_received: 0,
+                },
+            );
+        self.addr_to_peer
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(address, peer_id);
     }
 
     /// Remove a peer.
     pub fn remove_peer(&self, peer_id: u64) {
-        if let Some(peer) = self.peers.write().unwrap_or_else(|e| e.into_inner()).remove(&peer_id) {
-            self.addr_to_peer.write().unwrap_or_else(|e| e.into_inner()).remove(&peer.address);
+        if let Some(peer) = self
+            .peers
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&peer_id)
+        {
+            self.addr_to_peer
+                .write()
+                .unwrap_or_else(|e| e.into_inner())
+                .remove(&peer.address);
         }
     }
 
@@ -215,7 +229,10 @@ impl VctpTransport {
             .track_send(seq, bytes.clone(), self.now_ms());
 
         // Track destination for per-peer retransmission
-        self.seq_dest.write().unwrap_or_else(|e| e.into_inner()).insert(seq, addr);
+        self.seq_dest
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(seq, addr);
 
         // Update stats
         let mut stats = self.stats.write().unwrap_or_else(|e| e.into_inner());
@@ -223,8 +240,18 @@ impl VctpTransport {
         stats.bytes_sent += sent as u64;
 
         // Update peer stats
-        if let Some(peer_addr_id) = self.addr_to_peer.read().unwrap_or_else(|e| e.into_inner()).get(&addr) {
-            if let Some(peer) = self.peers.write().unwrap_or_else(|e| e.into_inner()).get_mut(peer_addr_id) {
+        if let Some(peer_addr_id) = self
+            .addr_to_peer
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&addr)
+        {
+            if let Some(peer) = self
+                .peers
+                .write()
+                .unwrap_or_else(|e| e.into_inner())
+                .get_mut(peer_addr_id)
+            {
                 peer.packets_sent += 1;
                 peer.last_seen_ms = self.now_ms();
             }
@@ -245,7 +272,10 @@ impl VctpTransport {
         self.socket
             .send_to(&bytes, addr)
             .map_err(|e| format!("VCTP ACK send failed: {}", e))?;
-        self.stats.write().unwrap_or_else(|e| e.into_inner()).acks_sent += 1;
+        self.stats
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .acks_sent += 1;
         Ok(())
     }
 
@@ -273,8 +303,14 @@ impl VctpTransport {
                                 .unwrap_or_else(|e| e.into_inner())
                                 .process_ack(ack.ack_sequence, now);
                             // Clean up destination tracking for ACKed packet
-                            self.seq_dest.write().unwrap_or_else(|e| e.into_inner()).remove(&ack.ack_sequence);
-                            self.stats.write().unwrap_or_else(|e| e.into_inner()).acks_received += 1;
+                            self.seq_dest
+                                .write()
+                                .unwrap_or_else(|e| e.into_inner())
+                                .remove(&ack.ack_sequence);
+                            self.stats
+                                .write()
+                                .unwrap_or_else(|e| e.into_inner())
+                                .acks_received += 1;
                             continue;
                         }
                     }
@@ -294,8 +330,18 @@ impl VctpTransport {
                         );
 
                         // Update peer stats
-                        if let Some(&peer_id) = self.addr_to_peer.read().unwrap_or_else(|e| e.into_inner()).get(&src_addr) {
-                            if let Some(peer) = self.peers.write().unwrap_or_else(|e| e.into_inner()).get_mut(&peer_id) {
+                        if let Some(&peer_id) = self
+                            .addr_to_peer
+                            .read()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .get(&src_addr)
+                        {
+                            if let Some(peer) = self
+                                .peers
+                                .write()
+                                .unwrap_or_else(|e| e.into_inner())
+                                .get_mut(&peer_id)
+                            {
                                 peer.packets_received += 1;
                                 peer.last_seen_ms = self.now_ms();
                             }
@@ -307,14 +353,20 @@ impl VctpTransport {
 
                         received.push((packet, src_addr));
                     } else {
-                        self.stats.write().unwrap_or_else(|e| e.into_inner()).checksum_failures += 1;
+                        self.stats
+                            .write()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .checksum_failures += 1;
                     }
                 }
                 Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
                     break; // No more packets
                 }
                 Err(_) => {
-                    self.stats.write().unwrap_or_else(|e| e.into_inner()).packets_dropped += 1;
+                    self.stats
+                        .write()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .packets_dropped += 1;
                     break;
                 }
             }
@@ -327,7 +379,11 @@ impl VctpTransport {
     /// Sends each packet only to its original destination (not all peers).
     pub fn process_retransmissions(&self) -> usize {
         let now = self.now_ms();
-        let retrans = self.retransmit.write().unwrap_or_else(|e| e.into_inner()).get_retransmissions(now);
+        let retrans = self
+            .retransmit
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_retransmissions(now);
         let count = retrans.len();
 
         let seq_dest = self.seq_dest.read().unwrap_or_else(|e| e.into_inner());
@@ -336,31 +392,47 @@ impl VctpTransport {
             if let Some(&addr) = seq_dest.get(&seq) {
                 let _ = self.socket.send_to(&bytes, addr);
             }
-            self.stats.write().unwrap_or_else(|e| e.into_inner()).packets_retransmitted += 1;
+            self.stats
+                .write()
+                .unwrap_or_else(|e| e.into_inner())
+                .packets_retransmitted += 1;
         }
         drop(seq_dest);
 
         // Remove expired packets and their destination mappings
-        let expired = self.retransmit.write().unwrap_or_else(|e| e.into_inner()).remove_expired();
+        let expired = self
+            .retransmit
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove_expired();
         if !expired.is_empty() {
             let mut seq_dest = self.seq_dest.write().unwrap_or_else(|e| e.into_inner());
             for seq in &expired {
                 seq_dest.remove(seq);
             }
         }
-        self.stats.write().unwrap_or_else(|e| e.into_inner()).packets_dropped += expired.len() as u64;
+        self.stats
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .packets_dropped += expired.len() as u64;
 
         count
     }
 
     /// Update congestion control based on recent loss rate.
     pub fn update_congestion(&self, loss_percent: u32) {
-        self.congestion.write().unwrap_or_else(|e| e.into_inner()).update(loss_percent);
+        self.congestion
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .update(loss_percent);
     }
 
     /// Get the current pacing rate in Mbps.
     pub fn pacing_rate_mbps(&self) -> u32 {
-        self.congestion.read().unwrap_or_else(|e| e.into_inner()).pacing_rate_mbps
+        self.congestion
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .pacing_rate_mbps
     }
 
     /// Get transport statistics.
@@ -382,12 +454,18 @@ impl VctpTransport {
 
     /// Get pending (unacked) packet count.
     pub fn pending_count(&self) -> usize {
-        self.retransmit.read().unwrap_or_else(|e| e.into_inner()).pending_count()
+        self.retransmit
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .pending_count()
     }
 
     /// Get the current RTT estimate.
     pub fn rtt_ms(&self) -> u64 {
-        self.retransmit.read().unwrap_or_else(|e| e.into_inner()).rtt_ms()
+        self.retransmit
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .rtt_ms()
     }
 
     /// Shut down the transport.

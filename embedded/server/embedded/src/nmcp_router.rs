@@ -20,8 +20,7 @@ use velocity_workflow_engine::engine::{WorkflowEngine, WorkflowStatus};
 
 // Re-export shared NMCP protocol types from the protocol crate.
 pub use velocity_nmcp_protocol::{
-    NmcpFrame, NmcpRequestBody, NmcpRouterStats, NmcpDispatch,
-    NMCP_MAGIC, NMCP_HEADER_SIZE,
+    NmcpDispatch, NmcpFrame, NmcpRequestBody, NmcpRouterStats, NMCP_HEADER_SIZE, NMCP_MAGIC,
 };
 
 // ─── NMCP Frame Types (shared with classic) ─────────────────────────────────
@@ -122,9 +121,12 @@ impl NmcpFrameRouter {
 
     /// Look up the engine workflow_key for a string workflow_id.
     fn lookup_key(&self, workflow_id: &str) -> Result<u64, NmcpFrame> {
-        self.workflow_map.get(workflow_id).map(|r| *r).ok_or_else(|| {
-            NmcpFrame::error_response(0, 404, &format!("workflow not found: {}", workflow_id))
-        })
+        self.workflow_map
+            .get(workflow_id)
+            .map(|r| *r)
+            .ok_or_else(|| {
+                NmcpFrame::error_response(0, 404, &format!("workflow not found: {}", workflow_id))
+            })
     }
 
     // ─── Handlers ──────────────────────────────────────────────────────────
@@ -137,7 +139,10 @@ impl NmcpFrameRouter {
         };
 
         let wf_id = body.workflow_id.unwrap_or_else(|| {
-            format!("emb-{}", self.workflow_counter.fetch_add(1, Ordering::Relaxed))
+            format!(
+                "emb-{}",
+                self.workflow_counter.fetch_add(1, Ordering::Relaxed)
+            )
         });
         let wf_type = body.workflow_type.as_deref().unwrap_or("Unknown");
 
@@ -192,7 +197,9 @@ impl NmcpFrameRouter {
         };
         let wf_id = match body.workflow_id {
             Some(id) => id,
-            None => return NmcpFrame::error_response(frame.sequence_id, 400, "missing workflow_id"),
+            None => {
+                return NmcpFrame::error_response(frame.sequence_id, 400, "missing workflow_id")
+            }
         };
 
         let workflow_key = match self.lookup_key(&wf_id) {
@@ -225,7 +232,9 @@ impl NmcpFrameRouter {
         };
         let wf_id = match body.workflow_id {
             Some(id) => id,
-            None => return NmcpFrame::error_response(frame.sequence_id, 400, "missing workflow_id"),
+            None => {
+                return NmcpFrame::error_response(frame.sequence_id, 400, "missing workflow_id")
+            }
         };
         let signal_name = body.signal_name.as_deref().unwrap_or("unknown");
         let signal_id = signal_name.len() as u64;
@@ -235,14 +244,13 @@ impl NmcpFrameRouter {
             Err(resp) => return resp,
         };
 
-        let signal_data = serde_json::to_vec(&body.input.unwrap_or(JsonValue::Null))
-            .unwrap_or_default();
-        let _ = self.engine.signal_workflow(workflow_key, signal_id, signal_data);
+        let signal_data =
+            serde_json::to_vec(&body.input.unwrap_or(JsonValue::Null)).unwrap_or_default();
+        let _ = self
+            .engine
+            .signal_workflow(workflow_key, signal_id, signal_data);
 
-        NmcpFrame::json_response(
-            frame.sequence_id,
-            serde_json::json!({ "success": true }),
-        )
+        NmcpFrame::json_response(frame.sequence_id, serde_json::json!({ "success": true }))
     }
 
     fn handle_query(&self, frame: &NmcpFrame) -> NmcpFrame {
@@ -252,7 +260,9 @@ impl NmcpFrameRouter {
         };
         let wf_id = match body.workflow_id {
             Some(id) => id,
-            None => return NmcpFrame::error_response(frame.sequence_id, 400, "missing workflow_id"),
+            None => {
+                return NmcpFrame::error_response(frame.sequence_id, 400, "missing workflow_id")
+            }
         };
         let query_type = body.query_type.unwrap_or_default();
 
@@ -286,7 +296,9 @@ impl NmcpFrameRouter {
         };
         let wf_id = match body.workflow_id {
             Some(id) => id,
-            None => return NmcpFrame::error_response(frame.sequence_id, 400, "missing workflow_id"),
+            None => {
+                return NmcpFrame::error_response(frame.sequence_id, 400, "missing workflow_id")
+            }
         };
 
         let workflow_key = match self.lookup_key(&wf_id) {
@@ -296,14 +308,12 @@ impl NmcpFrameRouter {
 
         let _ = self.engine.complete_workflow(workflow_key, Some(vec![]));
 
-        NmcpFrame::json_response(
-            frame.sequence_id,
-            serde_json::json!({ "success": true }),
-        )
+        NmcpFrame::json_response(frame.sequence_id, serde_json::json!({ "success": true }))
     }
 
     fn handle_list(&self, frame: &NmcpFrame) -> NmcpFrame {
-        let workflows: Vec<JsonValue> = self.workflow_map
+        let workflows: Vec<JsonValue> = self
+            .workflow_map
             .iter()
             .map(|entry| {
                 let id = entry.key().clone();
@@ -337,7 +347,9 @@ impl NmcpFrameRouter {
         };
         let wf_id = match body.workflow_id {
             Some(id) => id,
-            None => return NmcpFrame::error_response(frame.sequence_id, 400, "missing workflow_id"),
+            None => {
+                return NmcpFrame::error_response(frame.sequence_id, 400, "missing workflow_id")
+            }
         };
 
         let workflow_key = match self.lookup_key(&wf_id) {
@@ -347,10 +359,7 @@ impl NmcpFrameRouter {
 
         let _ = self.engine.cancel_workflow(workflow_key);
 
-        NmcpFrame::json_response(
-            frame.sequence_id,
-            serde_json::json!({ "success": true }),
-        )
+        NmcpFrame::json_response(frame.sequence_id, serde_json::json!({ "success": true }))
     }
 
     fn handle_health(&self, frame: &NmcpFrame) -> NmcpFrame {

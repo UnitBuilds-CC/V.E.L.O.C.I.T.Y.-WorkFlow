@@ -283,7 +283,11 @@ impl MutableState {
     }
 
     pub fn get_activity(&self, activity_id: &str) -> Option<ActivityState> {
-        self.activities.read().unwrap_or_else(|e| e.into_inner()).get(activity_id).cloned()
+        self.activities
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(activity_id)
+            .cloned()
     }
 
     pub fn pending_activities(&self) -> Vec<ActivityState> {
@@ -353,7 +357,10 @@ impl MutableState {
         workflow_type: &str,
         namespace_id: &str,
     ) -> Result<(), String> {
-        let mut children = self.child_workflows.write().unwrap_or_else(|e| e.into_inner());
+        let mut children = self
+            .child_workflows
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         if children.contains_key(child_id) {
             return Err(format!("Child {} exists", child_id));
         }
@@ -410,11 +417,17 @@ impl MutableState {
     }
 
     pub fn buffer_event(&self, event: HistoryEvent) {
-        self.buffered_events.write().unwrap_or_else(|e| e.into_inner()).push_back(event);
+        self.buffered_events
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push_back(event);
     }
 
     pub fn drain_buffered_events(&self, max: usize) -> Vec<HistoryEvent> {
-        let mut events = self.buffered_events.write().unwrap_or_else(|e| e.into_inner());
+        let mut events = self
+            .buffered_events
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         let count = max.min(events.len());
         events.drain(..count).collect()
     }
@@ -432,9 +445,17 @@ impl MutableState {
     pub fn compute_checksum(&self) -> WorkflowChecksum {
         let mut checksum = WorkflowChecksum {
             event_count: self.next_event_id.load(Ordering::Relaxed) as u64,
-            activity_count: self.activities.read().unwrap_or_else(|e| e.into_inner()).len() as u64,
+            activity_count: self
+                .activities
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .len() as u64,
             timer_count: self.timers.read().unwrap_or_else(|e| e.into_inner()).len() as u64,
-            child_count: self.child_workflows.read().unwrap_or_else(|e| e.into_inner()).len() as u64,
+            child_count: self
+                .child_workflows
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .len() as u64,
             signal_count: self.signals.read().unwrap_or_else(|e| e.into_inner()).len() as u64,
             ..Default::default()
         };
@@ -452,12 +473,19 @@ impl MutableState {
     }
 
     pub fn get_search_attribute(&self, key: &str) -> Option<SearchAttributeValue> {
-        self.search_attributes.read().unwrap_or_else(|e| e.into_inner()).get(key).cloned()
+        self.search_attributes
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(key)
+            .cloned()
     }
 
     // Memo
     pub fn set_memo(&self, key: &str, value: Vec<u8>) {
-        self.memo.write().unwrap_or_else(|e| e.into_inner()).insert(key.to_string(), value);
+        self.memo
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(key.to_string(), value);
     }
 }
 
@@ -651,7 +679,11 @@ impl QueryRegistry {
     }
 
     pub fn get_query(&self, query_id: &str) -> Option<QueryEntry> {
-        self.queries.read().unwrap_or_else(|e| e.into_inner()).get(query_id).cloned()
+        self.queries
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(query_id)
+            .cloned()
     }
 
     pub fn buffered_queries(&self) -> Vec<QueryEntry> {
@@ -1338,7 +1370,13 @@ mod tests {
     fn test_memo() {
         let ms = make_state();
         ms.set_memo("key1", vec![1, 2, 3]);
-        assert_eq!(ms.memo.read().unwrap_or_else(|e| e.into_inner()).get("key1"), Some(&vec![1, 2, 3]));
+        assert_eq!(
+            ms.memo
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .get("key1"),
+            Some(&vec![1, 2, 3])
+        );
     }
 
     #[test]

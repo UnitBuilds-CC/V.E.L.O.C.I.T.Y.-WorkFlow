@@ -205,7 +205,10 @@ impl ReplicationTransport {
             link.receive_incoming(tasks)
         } else {
             // No link established — buffer in global incoming
-            let mut global = self.global_incoming.write().unwrap_or_else(|e| e.into_inner());
+            let mut global = self
+                .global_incoming
+                .write()
+                .unwrap_or_else(|e| e.into_inner());
             let count = tasks.len();
             for task in tasks {
                 global.push_back(task);
@@ -226,7 +229,10 @@ impl ReplicationTransport {
 
     /// Drain from the global incoming buffer (tasks received before link was established).
     pub fn drain_global_incoming(&self, max_count: usize) -> Vec<ReplicationTask> {
-        let mut global = self.global_incoming.write().unwrap_or_else(|e| e.into_inner());
+        let mut global = self
+            .global_incoming
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         let count = max_count.min(global.len());
         global.drain(..count).collect()
     }
@@ -258,7 +264,10 @@ impl ReplicationTransport {
     /// Total pending incoming tasks across all links.
     pub fn total_pending_incoming(&self) -> usize {
         let links = self.links.read().unwrap_or_else(|e| e.into_inner());
-        let global = self.global_incoming.read().unwrap_or_else(|e| e.into_inner());
+        let global = self
+            .global_incoming
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         links.values().map(|l| l.incoming.len()).sum::<usize>() + global.len()
     }
 }

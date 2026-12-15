@@ -41,23 +41,31 @@ impl PatchRegistry {
         let id = *id_lock;
         *id_lock += 1;
         drop(id_lock);
-        self.patches.lock().unwrap_or_else(|e| e.into_inner()).insert(
-            id,
-            WorkflowPatch {
-                patch_id: id,
-                workflow_type_id,
-                version_marker: version_marker.to_string(),
-                min_version,
-                max_version,
-                description: description.to_string(),
-                is_active: true,
-            },
-        );
+        self.patches
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(
+                id,
+                WorkflowPatch {
+                    patch_id: id,
+                    workflow_type_id,
+                    version_marker: version_marker.to_string(),
+                    min_version,
+                    max_version,
+                    description: description.to_string(),
+                    is_active: true,
+                },
+            );
         id
     }
 
     pub fn deactivate_patch(&self, patch_id: u64) -> bool {
-        if let Some(p) = self.patches.lock().unwrap_or_else(|e| e.into_inner()).get_mut(&patch_id) {
+        if let Some(p) = self
+            .patches
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_mut(&patch_id)
+        {
             p.is_active = false;
             true
         } else {
@@ -66,7 +74,11 @@ impl PatchRegistry {
     }
 
     pub fn get_patch(&self, patch_id: u64) -> Option<WorkflowPatch> {
-        self.patches.lock().unwrap_or_else(|e| e.into_inner()).get(&patch_id).cloned()
+        self.patches
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&patch_id)
+            .cloned()
     }
 
     /// Find the active patch for a given workflow type and version.

@@ -112,7 +112,10 @@ impl WorkflowExecutionContext {
 
     /// Load the context (transition from Created to Loaded).
     pub fn load(&self) -> bool {
-        let mut state = self.context_state.write().unwrap_or_else(|e| e.into_inner());
+        let mut state = self
+            .context_state
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         if *state == ContextState::Created {
             *state = ContextState::Loaded;
             true
@@ -123,7 +126,10 @@ impl WorkflowExecutionContext {
 
     /// Lock the context for exclusive access.
     pub fn lock_context(&self, lock_id: &str) -> bool {
-        let mut state = self.context_state.write().unwrap_or_else(|e| e.into_inner());
+        let mut state = self
+            .context_state
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         if *state != ContextState::Loaded && *state != ContextState::Processing {
             return false;
         }
@@ -131,7 +137,11 @@ impl WorkflowExecutionContext {
         let mut current_lock = self.lock_id.lock().unwrap_or_else(|e| e.into_inner());
         if current_lock.is_some() {
             // Check if lock is expired
-            if let Some(acquired_at) = *self.lock_acquired_at.lock().unwrap_or_else(|e| e.into_inner()) {
+            if let Some(acquired_at) = *self
+                .lock_acquired_at
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+            {
                 if acquired_at.elapsed() < Duration::from_millis(self.lock_timeout_ms) {
                     return false; // Lock is still valid
                 }
@@ -139,7 +149,10 @@ impl WorkflowExecutionContext {
         }
 
         *current_lock = Some(lock_id.to_string());
-        *self.lock_acquired_at.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
+        *self
+            .lock_acquired_at
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = Some(Instant::now());
         *state = ContextState::Locked;
         true
     }
@@ -150,8 +163,14 @@ impl WorkflowExecutionContext {
         if let Some(ref current) = *current_lock {
             if current == lock_id {
                 *current_lock = None;
-                *self.lock_acquired_at.lock().unwrap_or_else(|e| e.into_inner()) = None;
-                let mut state = self.context_state.write().unwrap_or_else(|e| e.into_inner());
+                *self
+                    .lock_acquired_at
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner()) = None;
+                let mut state = self
+                    .context_state
+                    .write()
+                    .unwrap_or_else(|e| e.into_inner());
                 *state = ContextState::Loaded;
                 return true;
             }
@@ -161,7 +180,10 @@ impl WorkflowExecutionContext {
 
     /// Begin processing (transition from Locked to Processing).
     pub fn begin_processing(&self) -> bool {
-        let mut state = self.context_state.write().unwrap_or_else(|e| e.into_inner());
+        let mut state = self
+            .context_state
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         if *state == ContextState::Locked {
             *state = ContextState::Processing;
             true
@@ -172,7 +194,10 @@ impl WorkflowExecutionContext {
 
     /// Record a command being processed.
     pub fn record_command(&self) -> u64 {
-        *self.last_updated_at.lock().unwrap_or_else(|e| e.into_inner()) = Instant::now();
+        *self
+            .last_updated_at
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = Instant::now();
         self.command_count.fetch_add(1, Ordering::Relaxed)
     }
 
@@ -190,13 +215,19 @@ impl WorkflowExecutionContext {
     /// Complete the context.
     pub fn complete(&self, final_status: u64) {
         self.status.store(final_status, Ordering::Relaxed);
-        let mut state = self.context_state.write().unwrap_or_else(|e| e.into_inner());
+        let mut state = self
+            .context_state
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         *state = ContextState::Completed;
     }
 
     /// Close the context.
     pub fn close(&self) {
-        let mut state = self.context_state.write().unwrap_or_else(|e| e.into_inner());
+        let mut state = self
+            .context_state
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         *state = ContextState::Closed;
     }
 
@@ -213,14 +244,21 @@ impl WorkflowExecutionContext {
         ExecutionStats {
             workflow_key: self.workflow_key,
             status: self.status.load(Ordering::Relaxed),
-            context_state: format!("{:?}", *self.context_state.read().unwrap_or_else(|e| e.into_inner())),
+            context_state: format!(
+                "{:?}",
+                *self.context_state.read().unwrap_or_else(|e| e.into_inner())
+            ),
             next_event_id: self.next_event_id.load(Ordering::Relaxed),
             command_count: self.command_count.load(Ordering::Relaxed),
             task_generated_count: self.task_generated_count.load(Ordering::Relaxed),
             history_size_bytes: self.history_size_bytes.load(Ordering::Relaxed),
             mutation_count: self.mutation_count.load(Ordering::Relaxed),
             elapsed_ms: self.started_at.elapsed().as_millis() as u64,
-            is_locked: self.lock_id.lock().unwrap_or_else(|e| e.into_inner()).is_some(),
+            is_locked: self
+                .lock_id
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .is_some(),
         }
     }
 
@@ -231,7 +269,10 @@ impl WorkflowExecutionContext {
         self.current_status() == 1
     }
     pub fn is_locked(&self) -> bool {
-        self.lock_id.lock().unwrap_or_else(|e| e.into_inner()).is_some()
+        self.lock_id
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_some()
     }
 }
 
@@ -313,7 +354,12 @@ impl ShardContext {
 
     /// Check if the shard is still valid (not stolen).
     pub fn is_valid(&self) -> bool {
-        self.is_acquired.load(Ordering::Relaxed) && self.stolen_at.lock().unwrap_or_else(|e| e.into_inner()).is_none()
+        self.is_acquired.load(Ordering::Relaxed)
+            && self
+                .stolen_at
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .is_none()
     }
 
     /// Mark the shard as stolen.
@@ -334,7 +380,11 @@ impl ShardContext {
             timer_ack: self.timer_ack.load(Ordering::Relaxed),
             replication_ack: self.replication_ack.load(Ordering::Relaxed),
             is_acquired: self.is_acquired.load(Ordering::Relaxed),
-            is_stolen: self.stolen_at.lock().unwrap_or_else(|e| e.into_inner()).is_some(),
+            is_stolen: self
+                .stolen_at
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .is_some(),
             uptime_ms: self.created_at.elapsed().as_millis() as u64,
         }
     }
@@ -443,7 +493,12 @@ impl ContextManager {
 
     /// Complete a workflow context.
     pub fn complete_workflow(&self, workflow_key: u64, final_status: u64) -> bool {
-        if let Some(ctx) = self.contexts.read().unwrap_or_else(|e| e.into_inner()).get(&workflow_key) {
+        if let Some(ctx) = self
+            .contexts
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&workflow_key)
+        {
             ctx.complete(final_status);
             self.total_completed.fetch_add(1, Ordering::Relaxed);
             true
@@ -482,7 +537,10 @@ impl ContextManager {
 
     /// Total contexts.
     pub fn total_contexts(&self) -> usize {
-        self.contexts.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.contexts
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
     pub fn total_created(&self) -> u64 {
         self.total_created.load(Ordering::Relaxed)
@@ -494,7 +552,10 @@ impl ContextManager {
         self.total_locked.load(Ordering::Relaxed)
     }
     pub fn total_shards(&self) -> usize {
-        self.shard_contexts.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.shard_contexts
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 }
 
@@ -530,9 +591,15 @@ mod tests {
     #[test]
     fn test_context_lifecycle() {
         let ctx = WorkflowExecutionContext::new(1, 100, 1000, 1, 1, "test-wf", "test-q");
-        assert_eq!(*ctx.context_state.read().unwrap_or_else(|e| e.into_inner()), ContextState::Created);
+        assert_eq!(
+            *ctx.context_state.read().unwrap_or_else(|e| e.into_inner()),
+            ContextState::Created
+        );
         assert!(ctx.load());
-        assert_eq!(*ctx.context_state.read().unwrap_or_else(|e| e.into_inner()), ContextState::Loaded);
+        assert_eq!(
+            *ctx.context_state.read().unwrap_or_else(|e| e.into_inner()),
+            ContextState::Loaded
+        );
     }
 
     #[test]

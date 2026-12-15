@@ -225,7 +225,10 @@ impl HistoryStore {
     }
 
     pub fn workflow_count(&self) -> usize {
-        self.histories.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.histories
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     pub fn remove_history(&self, workflow_key: u64) -> bool {

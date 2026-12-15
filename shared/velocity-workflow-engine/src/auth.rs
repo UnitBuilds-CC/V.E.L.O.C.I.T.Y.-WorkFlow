@@ -93,11 +93,19 @@ impl AuthManager {
     }
 
     pub fn add_role(&self, role: Role) {
-        self.roles.lock().unwrap_or_else(|e| e.into_inner()).insert(role.name.clone(), role);
+        self.roles
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(role.name.clone(), role);
     }
 
     pub fn authorize(&self, claims: &Claims, permission: &Permission) -> bool {
-        if self.denied.lock().unwrap_or_else(|e| e.into_inner()).contains(&claims.subject) {
+        if self
+            .denied
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains(&claims.subject)
+        {
             return false;
         }
         let roles = self.roles.lock().unwrap_or_else(|e| e.into_inner());
@@ -114,7 +122,10 @@ impl AuthManager {
     }
 
     pub fn deny_subject(&self, subject: &str) {
-        self.denied.lock().unwrap_or_else(|e| e.into_inner()).insert(subject.to_string());
+        self.denied
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(subject.to_string());
     }
     pub fn role_count(&self) -> usize {
         self.roles.lock().unwrap_or_else(|e| e.into_inner()).len()

@@ -216,7 +216,10 @@ impl WorkerService {
         let mut queues = self.queues.write().unwrap_or_else(|e| e.into_inner());
         if let Some(queue) = queues.get_mut(&task.kind) {
             queue.push_back(task);
-            self.stats.write().unwrap_or_else(|e| e.into_inner()).tasks_enqueued += 1;
+            self.stats
+                .write()
+                .unwrap_or_else(|e| e.into_inner())
+                .tasks_enqueued += 1;
             true
         } else {
             false
@@ -227,7 +230,12 @@ impl WorkerService {
     /// Returns true if a task was dispatched.
     pub fn dispatch(&self, kind: SystemWorkflowKind) -> bool {
         // Check concurrency limits
-        let total_active: u32 = self.active_workers.read().unwrap_or_else(|e| e.into_inner()).values().sum();
+        let total_active: u32 = self
+            .active_workers
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .values()
+            .sum();
         if total_active >= self.max_total_workers {
             return false;
         }
@@ -235,7 +243,10 @@ impl WorkerService {
         let configs = self.configs.read().unwrap_or_else(|e| e.into_inner());
         let max_workers = configs.get(&kind).map(|c| c.max_workers).unwrap_or(4);
 
-        let active = self.active_workers.read().unwrap_or_else(|e| e.into_inner());
+        let active = self
+            .active_workers
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         let current = active.get(&kind).copied().unwrap_or(0);
         if current >= max_workers {
             return false;
@@ -251,7 +262,10 @@ impl WorkerService {
         if let Some(task) = task {
             // Increment active workers
             {
-                let mut active = self.active_workers.write().unwrap_or_else(|e| e.into_inner());
+                let mut active = self
+                    .active_workers
+                    .write()
+                    .unwrap_or_else(|e| e.into_inner());
                 *active.entry(kind).or_insert(0) += 1;
             }
 
@@ -264,7 +278,10 @@ impl WorkerService {
 
             // Decrement active workers
             {
-                let mut active = self.active_workers.write().unwrap_or_else(|e| e.into_inner());
+                let mut active = self
+                    .active_workers
+                    .write()
+                    .unwrap_or_else(|e| e.into_inner());
                 if let Some(count) = active.get_mut(&kind) {
                     *count = count.saturating_sub(1);
                 }
@@ -287,7 +304,10 @@ impl WorkerService {
     pub fn health(&self) -> Vec<WorkerHealth> {
         let queues = self.queues.read().unwrap_or_else(|e| e.into_inner());
         let configs = self.configs.read().unwrap_or_else(|e| e.into_inner());
-        let active = self.active_workers.read().unwrap_or_else(|e| e.into_inner());
+        let active = self
+            .active_workers
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
 
         SystemWorkflowKind::all()
             .iter()
@@ -343,7 +363,10 @@ impl WorkerService {
 
     /// Update pool configuration for a kind.
     pub fn configure_pool(&self, config: WorkerPoolConfig) {
-        self.configs.write().unwrap_or_else(|e| e.into_inner()).insert(config.kind, config);
+        self.configs
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(config.kind, config);
     }
 }
 

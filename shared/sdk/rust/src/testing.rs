@@ -61,22 +61,32 @@ impl MockClient {
         total_steps: u32,
     ) -> u64 {
         let key = self.next_key.fetch_add(1, Ordering::Relaxed);
-        self.workflows.insert(key, MockWorkflow {
-            _workflow_type_id: workflow_type_id,
-            _namespace_id: namespace_id,
-            _task_queue_hash: task_queue_hash,
-            _total_steps: total_steps,
-            current_step: 0,
-            status: WorkflowStatus::Running,
-            result: None,
-        });
+        self.workflows.insert(
+            key,
+            MockWorkflow {
+                _workflow_type_id: workflow_type_id,
+                _namespace_id: namespace_id,
+                _task_queue_hash: task_queue_hash,
+                _total_steps: total_steps,
+                current_step: 0,
+                status: WorkflowStatus::Running,
+                result: None,
+            },
+        );
         self.signals.insert(key, Vec::new());
         key
     }
 
     /// Complete a step on a mock workflow.
-    pub fn complete_step(&mut self, workflow_key: u64, step: u32, result: Vec<u8>) -> Result<(), VelocityError> {
-        let wf = self.workflows.get_mut(&workflow_key)
+    pub fn complete_step(
+        &mut self,
+        workflow_key: u64,
+        step: u32,
+        result: Vec<u8>,
+    ) -> Result<(), VelocityError> {
+        let wf = self
+            .workflows
+            .get_mut(&workflow_key)
             .ok_or_else(|| errors::workflow_not_found(workflow_key))?;
         wf.current_step = step + 1;
         let _ = result;
@@ -84,16 +94,28 @@ impl MockClient {
     }
 
     /// Signal a mock workflow.
-    pub fn signal_workflow(&mut self, workflow_key: u64, signal_id: u64, payload: Vec<u8>) -> Result<(), VelocityError> {
+    pub fn signal_workflow(
+        &mut self,
+        workflow_key: u64,
+        signal_id: u64,
+        payload: Vec<u8>,
+    ) -> Result<(), VelocityError> {
         if !self.workflows.contains_key(&workflow_key) {
             return Err(errors::workflow_not_found(workflow_key));
         }
-        self.signals.entry(workflow_key).or_default().push(MockSignal { signal_id, payload });
+        self.signals
+            .entry(workflow_key)
+            .or_default()
+            .push(MockSignal { signal_id, payload });
         Ok(())
     }
 
     /// Query a mock workflow (returns empty bytes).
-    pub fn query_workflow(&self, workflow_key: u64, _query_id: u64) -> Result<Vec<u8>, VelocityError> {
+    pub fn query_workflow(
+        &self,
+        workflow_key: u64,
+        _query_id: u64,
+    ) -> Result<Vec<u8>, VelocityError> {
         if !self.workflows.contains_key(&workflow_key) {
             return Err(errors::workflow_not_found(workflow_key));
         }
@@ -102,7 +124,9 @@ impl MockClient {
 
     /// Cancel a mock workflow.
     pub fn cancel_workflow(&mut self, workflow_key: u64) -> Result<(), VelocityError> {
-        let wf = self.workflows.get_mut(&workflow_key)
+        let wf = self
+            .workflows
+            .get_mut(&workflow_key)
             .ok_or_else(|| errors::workflow_not_found(workflow_key))?;
         wf.status = WorkflowStatus::Canceled;
         Ok(())
@@ -110,14 +134,21 @@ impl MockClient {
 
     /// Get the status of a mock workflow.
     pub fn get_status(&self, workflow_key: u64) -> Result<WorkflowStatus, VelocityError> {
-        self.workflows.get(&workflow_key)
+        self.workflows
+            .get(&workflow_key)
             .map(|wf| wf.status)
             .ok_or_else(|| errors::workflow_not_found(workflow_key))
     }
 
     /// Complete a mock workflow.
-    pub fn complete_workflow(&mut self, workflow_key: u64, result: Vec<u8>) -> Result<(), VelocityError> {
-        let wf = self.workflows.get_mut(&workflow_key)
+    pub fn complete_workflow(
+        &mut self,
+        workflow_key: u64,
+        result: Vec<u8>,
+    ) -> Result<(), VelocityError> {
+        let wf = self
+            .workflows
+            .get_mut(&workflow_key)
             .ok_or_else(|| errors::workflow_not_found(workflow_key))?;
         if wf.status != WorkflowStatus::Running {
             return Err(errors::workflow_already_completed(workflow_key));
@@ -134,8 +165,13 @@ impl MockClient {
 
     /// Get signals received by a workflow.
     pub fn get_signals(&self, workflow_key: u64) -> Vec<(u64, Vec<u8>)> {
-        self.signals.get(&workflow_key)
-            .map(|sigs| sigs.iter().map(|s| (s.signal_id, s.payload.clone())).collect())
+        self.signals
+            .get(&workflow_key)
+            .map(|sigs| {
+                sigs.iter()
+                    .map(|s| (s.signal_id, s.payload.clone()))
+                    .collect()
+            })
             .unwrap_or_default()
     }
 }
@@ -174,7 +210,8 @@ impl TestWorkflowEnvironment {
         task_queue_hash: u64,
         total_steps: u32,
     ) -> u64 {
-        self.client.start_workflow(workflow_type_id, namespace_id, task_queue_hash, total_steps)
+        self.client
+            .start_workflow(workflow_type_id, namespace_id, task_queue_hash, total_steps)
     }
 
     /// Advance the simulated clock.
@@ -203,7 +240,11 @@ impl TestWorkflowEnvironment {
     }
 
     /// Assert that a workflow received a specific signal.
-    pub fn assert_signal_received(&self, workflow_key: u64, signal_id: u64) -> Result<(), VelocityError> {
+    pub fn assert_signal_received(
+        &self,
+        workflow_key: u64,
+        signal_id: u64,
+    ) -> Result<(), VelocityError> {
         let signals = self.client.get_signals(workflow_key);
         if !signals.iter().any(|(id, _)| *id == signal_id) {
             return Err(errors::internal(&format!(

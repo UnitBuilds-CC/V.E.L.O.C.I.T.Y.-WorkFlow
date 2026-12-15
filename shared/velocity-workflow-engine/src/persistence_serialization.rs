@@ -338,11 +338,19 @@ impl SchemaRegistry {
     }
 
     pub fn get(&self, name: &str) -> Option<SchemaEntry> {
-        self.schemas.read().unwrap_or_else(|e| e.into_inner()).get(name).cloned()
+        self.schemas
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(name)
+            .cloned()
     }
 
     pub fn get_version(&self, name: &str) -> Option<i32> {
-        self.schemas.read().unwrap_or_else(|e| e.into_inner()).get(name).map(|s| s.version)
+        self.schemas
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(name)
+            .map(|s| s.version)
     }
 }
 

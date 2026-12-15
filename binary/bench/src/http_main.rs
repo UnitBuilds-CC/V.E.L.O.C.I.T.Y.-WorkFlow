@@ -221,7 +221,11 @@ async fn run_http_workload(
         HttpWorkloadKind::StatefulHandler => {
             // Keyed handler invocations with state
             let payload = vec![b'x'; workload.payload_size];
-            let keyed_svc = if workload.keyed_service.is_empty() { &workload.service } else { &workload.keyed_service };
+            let keyed_svc = if workload.keyed_service.is_empty() {
+                &workload.service
+            } else {
+                &workload.keyed_service
+            };
             for i in 0..workload.operation_count {
                 let key = format!("bench-key-{}", i % 10);
                 let result = adapter
@@ -277,10 +281,12 @@ async fn run_http_workload(
                         }
                     };
                     let s = Instant::now();
-                    match client.post(&url)
+                    match client
+                        .post(&url)
                         .header("content-type", "application/json")
                         .body(body)
-                        .send().await
+                        .send()
+                        .await
                     {
                         Ok(resp) => {
                             let status = resp.status().as_u16();
@@ -373,10 +379,12 @@ async fn run_http_workload(
                         }
                     };
                     let s = Instant::now();
-                    match client.post(&url)
+                    match client
+                        .post(&url)
                         .header("content-type", "application/json")
                         .body(body)
-                        .send().await
+                        .send()
+                        .await
                     {
                         Ok(resp) => {
                             let status = resp.status().as_u16();
@@ -458,7 +466,11 @@ async fn run_http_workload(
                         .await
                 } else if pct < 90 {
                     // 20% stateful (keyed)
-                    let keyed_svc = if workload.keyed_service.is_empty() { &workload.service } else { &workload.keyed_service };
+                    let keyed_svc = if workload.keyed_service.is_empty() {
+                        &workload.service
+                    } else {
+                        &workload.keyed_service
+                    };
                     let key = format!("mixed-{}", i % 5);
                     adapter
                         .invoke_keyed_handler(keyed_svc, &key, &workload.handler, &payload)
@@ -523,7 +535,11 @@ async fn run_http_workload(
         HttpWorkloadKind::ColdStart => {
             // Re-measure from just the active portion (total time minus 5s sleep)
             let active_time = start.elapsed() - Duration::from_secs(5);
-            if active_time.as_secs_f64() > 0.0 { active_time } else { start.elapsed() }
+            if active_time.as_secs_f64() > 0.0 {
+                active_time
+            } else {
+                start.elapsed()
+            }
         }
         _ => start.elapsed(),
     };

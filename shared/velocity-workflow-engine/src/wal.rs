@@ -9,8 +9,8 @@
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
@@ -303,7 +303,12 @@ impl WalManager {
         max_file_size: u64,
         retain_count: usize,
     ) -> io::Result<Self> {
-        Self::with_sync_interval_and_retention(path, max_file_size, Duration::from_millis(1), retain_count)
+        Self::with_sync_interval_and_retention(
+            path,
+            max_file_size,
+            Duration::from_millis(1),
+            retain_count,
+        )
     }
 
     /// Create a new WalManager with a custom background fsync interval.
@@ -348,7 +353,12 @@ impl WalManager {
                     let _ = w.sync();
                 }
             })
-            .map_err(|e| io::Error::new(io::ErrorKind::Other, format!("failed to spawn bg fsync thread: {}", e)))?;
+            .map_err(|e| {
+                io::Error::new(
+                    io::ErrorKind::Other,
+                    format!("failed to spawn bg fsync thread: {}", e),
+                )
+            })?;
 
         Ok(Self {
             writer,

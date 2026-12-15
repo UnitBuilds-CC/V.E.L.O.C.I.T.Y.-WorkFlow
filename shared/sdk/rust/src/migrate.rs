@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 /// A migration pattern with source regex and target replacement.
 pub struct MigrationPattern {
     pub _name: &'static str,
-    pub source_pattern: &'static str,  // simple string match (regex crate optional)
+    pub source_pattern: &'static str, // simple string match (regex crate optional)
     pub target_template: &'static str,
     pub _source_framework: &'static str,
 }
@@ -47,7 +47,6 @@ fn temporal_patterns() -> Vec<MigrationPattern> {
             target_template: "use velocity_sdk::activity",
             _source_framework: "temporal",
         },
-
         // Function signature replacements
         MigrationPattern {
             _name: "temporal-workflow-fn",
@@ -55,7 +54,6 @@ fn temporal_patterns() -> Vec<MigrationPattern> {
             target_template: "async fn workflow_fn",
             _source_framework: "temporal",
         },
-
         // Method call replacements
         MigrationPattern {
             _name: "temporal-execute-activity",
@@ -81,7 +79,6 @@ fn temporal_patterns() -> Vec<MigrationPattern> {
             target_template: "ctx.side_effect(",
             _source_framework: "temporal",
         },
-
         // Worker/Client
         MigrationPattern {
             _name: "temporal-client-new",
@@ -439,50 +436,220 @@ pub fn inter_flavor_patterns(source: &str, target: &str) -> Vec<MigrationPattern
     let key = format!("{}→{}", source, target);
     match key.as_str() {
         "server→binary" => vec![
-            MigrationPattern { _name: "s2b-import", source_pattern: "use velocity_sdk::", target_template: "use velocity_sdk::binary::", _source_framework: "server" },
-            MigrationPattern { _name: "s2b-execute-activity", source_pattern: "ctx.execute_activity(", target_template: "ctx.invoke(", _source_framework: "server" },
-            MigrationPattern { _name: "s2b-child-workflow", source_pattern: "ctx.execute_child_workflow(", target_template: "ctx.invoke(", _source_framework: "server" },
-            MigrationPattern { _name: "s2b-get-signal", source_pattern: "ctx.get_signal_channel(", target_template: "ctx.promise(", _source_framework: "server" },
-            MigrationPattern { _name: "s2b-wait-signal", source_pattern: "ctx.wait_for_signal(", target_template: "ctx.await_condition(", _source_framework: "server" },
-            MigrationPattern { _name: "s2b-set-state", source_pattern: "ctx.set_state(", target_template: "ctx.set(", _source_framework: "server" },
-            MigrationPattern { _name: "s2b-get-state", source_pattern: "ctx.get_state(", target_template: "ctx.get(", _source_framework: "server" },
-            MigrationPattern { _name: "s2b-relay-client", source_pattern: "ctx.new_relay_client(", target_template: "ctx.new_service_client(", _source_framework: "server" },
+            MigrationPattern {
+                _name: "s2b-import",
+                source_pattern: "use velocity_sdk::",
+                target_template: "use velocity_sdk::binary::",
+                _source_framework: "server",
+            },
+            MigrationPattern {
+                _name: "s2b-execute-activity",
+                source_pattern: "ctx.execute_activity(",
+                target_template: "ctx.invoke(",
+                _source_framework: "server",
+            },
+            MigrationPattern {
+                _name: "s2b-child-workflow",
+                source_pattern: "ctx.execute_child_workflow(",
+                target_template: "ctx.invoke(",
+                _source_framework: "server",
+            },
+            MigrationPattern {
+                _name: "s2b-get-signal",
+                source_pattern: "ctx.get_signal_channel(",
+                target_template: "ctx.promise(",
+                _source_framework: "server",
+            },
+            MigrationPattern {
+                _name: "s2b-wait-signal",
+                source_pattern: "ctx.wait_for_signal(",
+                target_template: "ctx.await_condition(",
+                _source_framework: "server",
+            },
+            MigrationPattern {
+                _name: "s2b-set-state",
+                source_pattern: "ctx.set_state(",
+                target_template: "ctx.set(",
+                _source_framework: "server",
+            },
+            MigrationPattern {
+                _name: "s2b-get-state",
+                source_pattern: "ctx.get_state(",
+                target_template: "ctx.get(",
+                _source_framework: "server",
+            },
+            MigrationPattern {
+                _name: "s2b-relay-client",
+                source_pattern: "ctx.new_relay_client(",
+                target_template: "ctx.new_service_client(",
+                _source_framework: "server",
+            },
         ],
         "server→embedded" => vec![
-            MigrationPattern { _name: "s2e-import", source_pattern: "use velocity_sdk::", target_template: "use velocity_sdk::embedded::", _source_framework: "server" },
-            MigrationPattern { _name: "s2e-execute-activity", source_pattern: "ctx.execute_activity(", target_template: "ctx.invoke(", _source_framework: "server" },
-            MigrationPattern { _name: "s2e-child-workflow", source_pattern: "ctx.execute_child_workflow(", target_template: "ctx.start_child_workflow(", _source_framework: "server" },
-            MigrationPattern { _name: "s2e-get-signal", source_pattern: "ctx.get_signal_channel(", target_template: "ctx.await_signal(", _source_framework: "server" },
-            MigrationPattern { _name: "s2e-relay-client", source_pattern: "ctx.new_relay_client(", target_template: "ctx.new_client(", _source_framework: "server" },
+            MigrationPattern {
+                _name: "s2e-import",
+                source_pattern: "use velocity_sdk::",
+                target_template: "use velocity_sdk::embedded::",
+                _source_framework: "server",
+            },
+            MigrationPattern {
+                _name: "s2e-execute-activity",
+                source_pattern: "ctx.execute_activity(",
+                target_template: "ctx.invoke(",
+                _source_framework: "server",
+            },
+            MigrationPattern {
+                _name: "s2e-child-workflow",
+                source_pattern: "ctx.execute_child_workflow(",
+                target_template: "ctx.start_child_workflow(",
+                _source_framework: "server",
+            },
+            MigrationPattern {
+                _name: "s2e-get-signal",
+                source_pattern: "ctx.get_signal_channel(",
+                target_template: "ctx.await_signal(",
+                _source_framework: "server",
+            },
+            MigrationPattern {
+                _name: "s2e-relay-client",
+                source_pattern: "ctx.new_relay_client(",
+                target_template: "ctx.new_client(",
+                _source_framework: "server",
+            },
         ],
         "binary→server" => vec![
-            MigrationPattern { _name: "b2s-import", source_pattern: "use velocity_sdk::binary::", target_template: "use velocity_sdk::", _source_framework: "binary" },
-            MigrationPattern { _name: "b2s-invoke", source_pattern: "ctx.invoke(", target_template: "ctx.execute_activity(", _source_framework: "binary" },
-            MigrationPattern { _name: "b2s-promise", source_pattern: "ctx.promise(", target_template: "ctx.get_signal_channel(", _source_framework: "binary" },
-            MigrationPattern { _name: "b2s-set", source_pattern: "ctx.set(", target_template: "ctx.set_state(", _source_framework: "binary" },
-            MigrationPattern { _name: "b2s-get", source_pattern: "ctx.get(", target_template: "ctx.get_state(", _source_framework: "binary" },
-            MigrationPattern { _name: "b2s-service-client", source_pattern: "ctx.new_service_client(", target_template: "ctx.new_relay_client(", _source_framework: "binary" },
+            MigrationPattern {
+                _name: "b2s-import",
+                source_pattern: "use velocity_sdk::binary::",
+                target_template: "use velocity_sdk::",
+                _source_framework: "binary",
+            },
+            MigrationPattern {
+                _name: "b2s-invoke",
+                source_pattern: "ctx.invoke(",
+                target_template: "ctx.execute_activity(",
+                _source_framework: "binary",
+            },
+            MigrationPattern {
+                _name: "b2s-promise",
+                source_pattern: "ctx.promise(",
+                target_template: "ctx.get_signal_channel(",
+                _source_framework: "binary",
+            },
+            MigrationPattern {
+                _name: "b2s-set",
+                source_pattern: "ctx.set(",
+                target_template: "ctx.set_state(",
+                _source_framework: "binary",
+            },
+            MigrationPattern {
+                _name: "b2s-get",
+                source_pattern: "ctx.get(",
+                target_template: "ctx.get_state(",
+                _source_framework: "binary",
+            },
+            MigrationPattern {
+                _name: "b2s-service-client",
+                source_pattern: "ctx.new_service_client(",
+                target_template: "ctx.new_relay_client(",
+                _source_framework: "binary",
+            },
         ],
         "binary→embedded" => vec![
-            MigrationPattern { _name: "b2e-import", source_pattern: "use velocity_sdk::binary::", target_template: "use velocity_sdk::embedded::", _source_framework: "binary" },
-            MigrationPattern { _name: "b2e-promise", source_pattern: "ctx.promise(", target_template: "ctx.await_signal(", _source_framework: "binary" },
-            MigrationPattern { _name: "b2e-set", source_pattern: "ctx.set(", target_template: "ctx.set_state(", _source_framework: "binary" },
-            MigrationPattern { _name: "b2e-get", source_pattern: "ctx.get(", target_template: "ctx.get_state(", _source_framework: "binary" },
-            MigrationPattern { _name: "b2e-service-client", source_pattern: "ctx.new_service_client(", target_template: "ctx.new_client(", _source_framework: "binary" },
+            MigrationPattern {
+                _name: "b2e-import",
+                source_pattern: "use velocity_sdk::binary::",
+                target_template: "use velocity_sdk::embedded::",
+                _source_framework: "binary",
+            },
+            MigrationPattern {
+                _name: "b2e-promise",
+                source_pattern: "ctx.promise(",
+                target_template: "ctx.await_signal(",
+                _source_framework: "binary",
+            },
+            MigrationPattern {
+                _name: "b2e-set",
+                source_pattern: "ctx.set(",
+                target_template: "ctx.set_state(",
+                _source_framework: "binary",
+            },
+            MigrationPattern {
+                _name: "b2e-get",
+                source_pattern: "ctx.get(",
+                target_template: "ctx.get_state(",
+                _source_framework: "binary",
+            },
+            MigrationPattern {
+                _name: "b2e-service-client",
+                source_pattern: "ctx.new_service_client(",
+                target_template: "ctx.new_client(",
+                _source_framework: "binary",
+            },
         ],
         "embedded→server" => vec![
-            MigrationPattern { _name: "e2s-import", source_pattern: "use velocity_sdk::embedded::", target_template: "use velocity_sdk::", _source_framework: "embedded" },
-            MigrationPattern { _name: "e2s-await-signal", source_pattern: "ctx.await_signal(", target_template: "ctx.get_signal_channel(", _source_framework: "embedded" },
-            MigrationPattern { _name: "e2s-child-wf", source_pattern: "ctx.start_child_workflow(", target_template: "ctx.execute_child_workflow(", _source_framework: "embedded" },
-            MigrationPattern { _name: "e2s-client", source_pattern: "ctx.new_client(", target_template: "ctx.new_relay_client(", _source_framework: "embedded" },
+            MigrationPattern {
+                _name: "e2s-import",
+                source_pattern: "use velocity_sdk::embedded::",
+                target_template: "use velocity_sdk::",
+                _source_framework: "embedded",
+            },
+            MigrationPattern {
+                _name: "e2s-await-signal",
+                source_pattern: "ctx.await_signal(",
+                target_template: "ctx.get_signal_channel(",
+                _source_framework: "embedded",
+            },
+            MigrationPattern {
+                _name: "e2s-child-wf",
+                source_pattern: "ctx.start_child_workflow(",
+                target_template: "ctx.execute_child_workflow(",
+                _source_framework: "embedded",
+            },
+            MigrationPattern {
+                _name: "e2s-client",
+                source_pattern: "ctx.new_client(",
+                target_template: "ctx.new_relay_client(",
+                _source_framework: "embedded",
+            },
         ],
         "embedded→binary" => vec![
-            MigrationPattern { _name: "e2b-import", source_pattern: "use velocity_sdk::embedded::", target_template: "use velocity_sdk::binary::", _source_framework: "embedded" },
-            MigrationPattern { _name: "e2b-await-signal", source_pattern: "ctx.await_signal(", target_template: "ctx.promise(", _source_framework: "embedded" },
-            MigrationPattern { _name: "e2b-set-state", source_pattern: "ctx.set_state(", target_template: "ctx.set(", _source_framework: "embedded" },
-            MigrationPattern { _name: "e2b-get-state", source_pattern: "ctx.get_state(", target_template: "ctx.get(", _source_framework: "embedded" },
-            MigrationPattern { _name: "e2b-child-wf", source_pattern: "ctx.start_child_workflow(", target_template: "ctx.invoke(", _source_framework: "embedded" },
-            MigrationPattern { _name: "e2b-client", source_pattern: "ctx.new_client(", target_template: "ctx.new_service_client(", _source_framework: "embedded" },
+            MigrationPattern {
+                _name: "e2b-import",
+                source_pattern: "use velocity_sdk::embedded::",
+                target_template: "use velocity_sdk::binary::",
+                _source_framework: "embedded",
+            },
+            MigrationPattern {
+                _name: "e2b-await-signal",
+                source_pattern: "ctx.await_signal(",
+                target_template: "ctx.promise(",
+                _source_framework: "embedded",
+            },
+            MigrationPattern {
+                _name: "e2b-set-state",
+                source_pattern: "ctx.set_state(",
+                target_template: "ctx.set(",
+                _source_framework: "embedded",
+            },
+            MigrationPattern {
+                _name: "e2b-get-state",
+                source_pattern: "ctx.get_state(",
+                target_template: "ctx.get(",
+                _source_framework: "embedded",
+            },
+            MigrationPattern {
+                _name: "e2b-child-wf",
+                source_pattern: "ctx.start_child_workflow(",
+                target_template: "ctx.invoke(",
+                _source_framework: "embedded",
+            },
+            MigrationPattern {
+                _name: "e2b-client",
+                source_pattern: "ctx.new_client(",
+                target_template: "ctx.new_service_client(",
+                _source_framework: "embedded",
+            },
         ],
         _ => vec![],
     }
@@ -519,7 +686,9 @@ pub fn detect_framework(content: &str) -> DetectionResult {
         scores[0].1 += 1;
         scores[0].2.push("execute_activity call".into());
     }
-    if content.contains("workflow::search_attributes") || content.contains("workflow::continue_as_new") {
+    if content.contains("workflow::search_attributes")
+        || content.contains("workflow::continue_as_new")
+    {
         scores[0].1 += 1;
         scores[0].2.push("Temporal advanced workflow API".into());
     }
@@ -565,7 +734,11 @@ pub fn detect_framework(content: &str) -> DetectionResult {
     }
 
     // Velocity Server checks
-    if (content.contains("use velocity_sdk::") && !content.contains("velocity_sdk::binary") && !content.contains("velocity_sdk::embedded")) || content.contains("velocity-workflow-sdk") {
+    if (content.contains("use velocity_sdk::")
+        && !content.contains("velocity_sdk::binary")
+        && !content.contains("velocity_sdk::embedded"))
+        || content.contains("velocity-workflow-sdk")
+    {
         scores[3].1 += 3;
         scores[3].2.push("Velocity Server SDK dependency".into());
     }
@@ -629,7 +802,11 @@ pub struct FileResult {
     pub transformations: usize,
 }
 
-pub fn migrate_file(content: &str, source_framework: &str, target_flavor: &str) -> (String, FileResult) {
+pub fn migrate_file(
+    content: &str,
+    source_framework: &str,
+    target_flavor: &str,
+) -> (String, FileResult) {
     let mut result = FileResult {
         source_path: String::new(),
         success: true,
@@ -661,7 +838,10 @@ pub fn migrate_file(content: &str, source_framework: &str, target_flavor: &str) 
         let patterns = inter_flavor_patterns(&framework, target_flavor);
         if patterns.is_empty() {
             result.success = false;
-            result.error = Some(format!("No inter-flavor patterns: {} → {}", framework, target_flavor));
+            result.error = Some(format!(
+                "No inter-flavor patterns: {} → {}",
+                framework, target_flavor
+            ));
             return (content.to_string(), result);
         }
         let mut migrated = content.to_string();
@@ -736,10 +916,16 @@ fn scan_dir(dir: &Path, files: &mut Vec<PathBuf>) {
 
 pub fn has_workflow_content(content: &str) -> bool {
     let indicators = [
-        "temporal", "restate", "dbos",
-        "execute_activity", "ctx.run(",
-        "#[restate::", "#[dbos::",
-        "velocity_sdk::", "velocity_sdk::binary", "velocity_sdk::embedded",
+        "temporal",
+        "restate",
+        "dbos",
+        "execute_activity",
+        "ctx.run(",
+        "#[restate::",
+        "#[dbos::",
+        "velocity_sdk::",
+        "velocity_sdk::binary",
+        "velocity_sdk::embedded",
     ];
     indicators.iter().any(|i| content.contains(i))
 }

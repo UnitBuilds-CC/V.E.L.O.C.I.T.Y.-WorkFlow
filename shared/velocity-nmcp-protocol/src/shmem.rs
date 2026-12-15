@@ -98,8 +98,7 @@ impl ShmemBuffer {
             .map_err(|e| format!("set_len: {}", e))?;
 
         // Create memory-mapped region
-        let mmap = unsafe { MmapMut::map_mut(&file) }
-            .map_err(|e| format!("mmap: {}", e))?;
+        let mmap = unsafe { MmapMut::map_mut(&file) }.map_err(|e| format!("mmap: {}", e))?;
 
         Ok(Self { mmap })
     }
@@ -107,7 +106,11 @@ impl ShmemBuffer {
     /// Read a single byte at the given offset.
     pub fn read_byte(&mut self, offset: usize) -> Result<u8, String> {
         if offset >= self.mmap.len() {
-            return Err(format!("offset {} out of bounds {}", offset, self.mmap.len()));
+            return Err(format!(
+                "offset {} out of bounds {}",
+                offset,
+                self.mmap.len()
+            ));
         }
         Ok(self.mmap[offset])
     }
@@ -115,7 +118,11 @@ impl ShmemBuffer {
     /// Write a single byte at the given offset.
     pub fn write_byte(&mut self, offset: usize, value: u8) -> Result<(), String> {
         if offset >= self.mmap.len() {
-            return Err(format!("offset {} out of bounds {}", offset, self.mmap.len()));
+            return Err(format!(
+                "offset {} out of bounds {}",
+                offset,
+                self.mmap.len()
+            ));
         }
         self.mmap[offset] = value;
         Ok(())
@@ -124,7 +131,12 @@ impl ShmemBuffer {
     /// Read bytes at the given offset.
     pub fn read_bytes(&mut self, offset: usize, len: usize) -> Result<Vec<u8>, String> {
         if offset + len > self.mmap.len() {
-            return Err(format!("range {}..{} out of bounds {}", offset, offset + len, self.mmap.len()));
+            return Err(format!(
+                "range {}..{} out of bounds {}",
+                offset,
+                offset + len,
+                self.mmap.len()
+            ));
         }
         Ok(self.mmap[offset..offset + len].to_vec())
     }
@@ -132,7 +144,12 @@ impl ShmemBuffer {
     /// Write bytes at the given offset.
     pub fn write_bytes(&mut self, offset: usize, data: &[u8]) -> Result<(), String> {
         if offset + data.len() > self.mmap.len() {
-            return Err(format!("range {}..{} out of bounds {}", offset, offset + data.len(), self.mmap.len()));
+            return Err(format!(
+                "range {}..{} out of bounds {}",
+                offset,
+                offset + data.len(),
+                self.mmap.len()
+            ));
         }
         self.mmap[offset..offset + data.len()].copy_from_slice(data);
         Ok(())
@@ -141,7 +158,9 @@ impl ShmemBuffer {
     /// Read a u32 LE at the given offset.
     pub fn read_u32(&mut self, offset: usize) -> Result<u32, String> {
         let bytes = self.read_bytes(offset, 4)?;
-        Ok(u32::from_le_bytes(bytes.try_into().map_err(|_| "bad u32 read")?))
+        Ok(u32::from_le_bytes(
+            bytes.try_into().map_err(|_| "bad u32 read")?,
+        ))
     }
 
     /// Write a u32 LE at the given offset.
@@ -152,7 +171,9 @@ impl ShmemBuffer {
     /// Read a u64 LE at the given offset.
     pub fn read_u64(&mut self, offset: usize) -> Result<u64, String> {
         let bytes = self.read_bytes(offset, 8)?;
-        Ok(u64::from_le_bytes(bytes.try_into().map_err(|_| "bad u64 read")?))
+        Ok(u64::from_le_bytes(
+            bytes.try_into().map_err(|_| "bad u64 read")?,
+        ))
     }
 
     /// Write a u64 LE at the given offset.
@@ -382,14 +403,18 @@ impl<D: NmcpDispatch> NmcpShmemServer<D> {
                 if !self.running.load(Ordering::Relaxed) {
                     break;
                 }
-                let s = buffer.read_byte(base + SLOT_STATE_OFFSET).unwrap_or(SLOT_ERROR);
+                let s = buffer
+                    .read_byte(base + SLOT_STATE_OFFSET)
+                    .unwrap_or(SLOT_ERROR);
                 if s == SLOT_EMPTY {
                     break;
                 }
                 // Spin phase
                 let mut spun = false;
                 for _ in 0..MAX_SPIN_ITERATIONS {
-                    let s = buffer.read_byte(base + SLOT_STATE_OFFSET).unwrap_or(SLOT_ERROR);
+                    let s = buffer
+                        .read_byte(base + SLOT_STATE_OFFSET)
+                        .unwrap_or(SLOT_ERROR);
                     if s == SLOT_EMPTY {
                         spun = true;
                         break;

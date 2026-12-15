@@ -40,7 +40,9 @@ pub struct LoggingInterceptor {
 impl LoggingInterceptor {
     /// Create a new logging interceptor with a custom prefix.
     pub fn new(prefix: impl Into<String>) -> Self {
-        Self { prefix: prefix.into() }
+        Self {
+            prefix: prefix.into(),
+        }
     }
 }
 
@@ -52,28 +54,43 @@ impl Default for LoggingInterceptor {
 
 impl WorkflowInterceptor for LoggingInterceptor {
     fn on_start(&self, workflow_type_id: u64, workflow_key: u64) {
-        eprintln!("{} Workflow started: type={}, key={}", self.prefix, workflow_type_id, workflow_key);
+        eprintln!(
+            "{} Workflow started: type={}, key={}",
+            self.prefix, workflow_type_id, workflow_key
+        );
     }
     fn on_complete(&self, workflow_key: u64, _result: &[u8]) {
         eprintln!("{} Workflow completed: key={}", self.prefix, workflow_key);
     }
     fn on_fail(&self, workflow_key: u64, error: &str) {
-        eprintln!("{} Workflow failed: key={}, error={}", self.prefix, workflow_key, error);
+        eprintln!(
+            "{} Workflow failed: key={}, error={}",
+            self.prefix, workflow_key, error
+        );
     }
     fn on_signal(&self, workflow_key: u64, signal_id: u64) {
-        eprintln!("{} Workflow signal: key={}, signal={}", self.prefix, workflow_key, signal_id);
+        eprintln!(
+            "{} Workflow signal: key={}, signal={}",
+            self.prefix, workflow_key, signal_id
+        );
     }
 }
 
 impl ActivityInterceptor for LoggingInterceptor {
     fn on_execute(&self, activity_type: &str, activity_id: &str) {
-        eprintln!("{} Activity executing: type={}, id={}", self.prefix, activity_type, activity_id);
+        eprintln!(
+            "{} Activity executing: type={}, id={}",
+            self.prefix, activity_type, activity_id
+        );
     }
     fn on_activity_complete(&self, activity_id: &str, _result: &[u8]) {
         eprintln!("{} Activity completed: id={}", self.prefix, activity_id);
     }
     fn on_activity_fail(&self, activity_id: &str, error: &str) {
-        eprintln!("{} Activity failed: id={}, error={}", self.prefix, activity_id, error);
+        eprintln!(
+            "{} Activity failed: id={}, error={}",
+            self.prefix, activity_id, error
+        );
     }
 }
 
@@ -199,7 +216,10 @@ impl InterceptorChain {
     }
 
     /// Add a value that implements both traits.
-    pub fn add_both<T: WorkflowInterceptor + ActivityInterceptor + 'static>(&mut self, interceptor: T) {
+    pub fn add_both<T: WorkflowInterceptor + ActivityInterceptor + 'static>(
+        &mut self,
+        interceptor: T,
+    ) {
         self.workflow_interceptors.push(Box::new(interceptor));
         // We can't move out of interceptor, so we rely on the caller to add
         // separate instances. For combined interceptors, use `add_workflow` and

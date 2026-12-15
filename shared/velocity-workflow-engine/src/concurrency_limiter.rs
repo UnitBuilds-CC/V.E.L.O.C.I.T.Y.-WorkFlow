@@ -202,7 +202,10 @@ impl WorkflowConcurrencyLimiter {
 
         // Check per-namespace limit (release lock before handle_overflow to avoid deadlock)
         let ns_full = {
-            let mut namespaces = self.per_namespace.write().unwrap_or_else(|e| e.into_inner());
+            let mut namespaces = self
+                .per_namespace
+                .write()
+                .unwrap_or_else(|e| e.into_inner());
             let limiter = namespaces.entry(namespace_id).or_insert(NamespaceLimiter {
                 active: 0,
                 limit: self.config.max_per_namespace,
@@ -223,7 +226,10 @@ impl WorkflowConcurrencyLimiter {
         self.global_active.fetch_sub(1, Ordering::Relaxed);
         self.total_released.fetch_add(1, Ordering::Relaxed);
 
-        self.active_workflows.write().unwrap_or_else(|e| e.into_inner()).remove(&workflow_key);
+        self.active_workflows
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&workflow_key);
 
         {
             let mut types = self.per_type.write().unwrap_or_else(|e| e.into_inner());
@@ -232,7 +238,10 @@ impl WorkflowConcurrencyLimiter {
             }
         }
         {
-            let mut namespaces = self.per_namespace.write().unwrap_or_else(|e| e.into_inner());
+            let mut namespaces = self
+                .per_namespace
+                .write()
+                .unwrap_or_else(|e| e.into_inner());
             if let Some(limiter) = namespaces.get_mut(&namespace_id) {
                 limiter.active = limiter.active.saturating_sub(1);
             }
@@ -311,7 +320,10 @@ impl WorkflowConcurrencyLimiter {
 
     /// Update the limit for a specific namespace (dynamic reconfiguration).
     pub fn set_namespace_limit(&self, namespace_id: u64, new_limit: u32) {
-        let mut namespaces = self.per_namespace.write().unwrap_or_else(|e| e.into_inner());
+        let mut namespaces = self
+            .per_namespace
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         let limiter = namespaces.entry(namespace_id).or_insert(NamespaceLimiter {
             active: 0,
             limit: self.config.max_per_namespace,
@@ -321,11 +333,23 @@ impl WorkflowConcurrencyLimiter {
 
     /// Reset all tracking (for testing).
     pub fn reset(&self) {
-        self.per_type.write().unwrap_or_else(|e| e.into_inner()).clear();
-        self.per_namespace.write().unwrap_or_else(|e| e.into_inner()).clear();
+        self.per_type
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
+        self.per_namespace
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
         self.global_active.store(0, Ordering::Relaxed);
-        self.queue.write().unwrap_or_else(|e| e.into_inner()).clear();
-        self.active_workflows.write().unwrap_or_else(|e| e.into_inner()).clear();
+        self.queue
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
+        self.active_workflows
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
         self.total_acquired.store(0, Ordering::Relaxed);
         self.total_rejected.store(0, Ordering::Relaxed);
         self.total_queued.store(0, Ordering::Relaxed);
@@ -335,15 +359,27 @@ impl WorkflowConcurrencyLimiter {
 
     // ─── Internal ──────────────────────────────────────────────────────
 
-    fn commit_acquire(&self, workflow_key: u64, workflow_type_id: u64, namespace_id: u64, priority: u8) {
+    fn commit_acquire(
+        &self,
+        workflow_key: u64,
+        workflow_type_id: u64,
+        namespace_id: u64,
+        priority: u8,
+    ) {
         self.global_active.fetch_add(1, Ordering::Relaxed);
         self.total_acquired.fetch_add(1, Ordering::Relaxed);
 
-        self.active_workflows.write().unwrap_or_else(|e| e.into_inner()).insert(workflow_key, ActiveSlot {
-            workflow_type_id,
-            namespace_id,
-            priority,
-        });
+        self.active_workflows
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(
+                workflow_key,
+                ActiveSlot {
+                    workflow_type_id,
+                    namespace_id,
+                    priority,
+                },
+            );
 
         {
             let mut types = self.per_type.write().unwrap_or_else(|e| e.into_inner());
@@ -352,7 +388,10 @@ impl WorkflowConcurrencyLimiter {
             }
         }
         {
-            let mut namespaces = self.per_namespace.write().unwrap_or_else(|e| e.into_inner());
+            let mut namespaces = self
+                .per_namespace
+                .write()
+                .unwrap_or_else(|e| e.into_inner());
             if let Some(limiter) = namespaces.get_mut(&namespace_id) {
                 limiter.active += 1;
             }
@@ -391,10 +430,12 @@ impl WorkflowConcurrencyLimiter {
             OverflowPolicy::Preempt => {
                 // Find the lowest-priority active workflow and preempt it if the
                 // incoming request has strictly higher priority (lower number).
-                let mut active = self.active_workflows.write().unwrap_or_else(|e| e.into_inner());
-                if let Some((&victim_key, victim)) = active
-                    .iter()
-                    .min_by_key(|(_, slot)| slot.priority)
+                let mut active = self
+                    .active_workflows
+                    .write()
+                    .unwrap_or_else(|e| e.into_inner());
+                if let Some((&victim_key, victim)) =
+                    active.iter().min_by_key(|(_, slot)| slot.priority)
                 {
                     // Lower number = higher priority. Preempt only if incoming is strictly higher.
                     if (priority as u32) < (victim.priority as u32) {
@@ -406,13 +447,17 @@ impl WorkflowConcurrencyLimiter {
                         self.global_active.fetch_sub(1, Ordering::Relaxed);
                         self.total_preempted.fetch_add(1, Ordering::Relaxed);
                         {
-                            let mut types = self.per_type.write().unwrap_or_else(|e| e.into_inner());
+                            let mut types =
+                                self.per_type.write().unwrap_or_else(|e| e.into_inner());
                             if let Some(limiter) = types.get_mut(&victim_slot.workflow_type_id) {
                                 limiter.active = limiter.active.saturating_sub(1);
                             }
                         }
                         {
-                            let mut namespaces = self.per_namespace.write().unwrap_or_else(|e| e.into_inner());
+                            let mut namespaces = self
+                                .per_namespace
+                                .write()
+                                .unwrap_or_else(|e| e.into_inner());
                             if let Some(limiter) = namespaces.get_mut(&victim_slot.namespace_id) {
                                 limiter.active = limiter.active.saturating_sub(1);
                             }
@@ -450,7 +495,10 @@ impl WorkflowConcurrencyLimiter {
             }
             drop(types);
 
-            let namespaces = self.per_namespace.write().unwrap_or_else(|e| e.into_inner());
+            let namespaces = self
+                .per_namespace
+                .write()
+                .unwrap_or_else(|e| e.into_inner());
             let ns_ok = namespaces
                 .get(&request.namespace_id)
                 .is_none_or(|l| l.active < l.limit);

@@ -509,7 +509,11 @@ impl CommandExecutor {
                     result.activities_scheduled += 1;
                 }
                 WorkflowCommand::RequestCancelActivity(act_id) => {
-                    if let Some(pending) = self.pending_activities.write().unwrap_or_else(|e| e.into_inner()).get_mut(act_id)
+                    if let Some(pending) = self
+                        .pending_activities
+                        .write()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .get_mut(act_id)
                     {
                         pending.state = PendingActivityState::Cancelling;
                         result.activities_cancelled += 1;
@@ -530,32 +534,49 @@ impl CommandExecutor {
                     result.timers_started += 1;
                 }
                 WorkflowCommand::CancelTimer(timer_id) => {
-                    if let Some(pending) = self.pending_timers.write().unwrap_or_else(|e| e.into_inner()).get_mut(timer_id) {
+                    if let Some(pending) = self
+                        .pending_timers
+                        .write()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .get_mut(timer_id)
+                    {
                         pending.cancelled = true;
                         result.timers_cancelled += 1;
                     }
                 }
                 WorkflowCommand::CompleteWorkflow(complete) => {
-                    *self.workflow_result.write().unwrap_or_else(|e| e.into_inner()) = Some(WorkflowResult::Completed {
+                    *self
+                        .workflow_result
+                        .write()
+                        .unwrap_or_else(|e| e.into_inner()) = Some(WorkflowResult::Completed {
                         result: complete.result.clone(),
                     });
                     result.workflow_completed = true;
                 }
                 WorkflowCommand::FailWorkflow(fail) => {
-                    *self.workflow_result.write().unwrap_or_else(|e| e.into_inner()) = Some(WorkflowResult::Failed {
+                    *self
+                        .workflow_result
+                        .write()
+                        .unwrap_or_else(|e| e.into_inner()) = Some(WorkflowResult::Failed {
                         failure: fail.failure.clone(),
                     });
                     result.workflow_failed = true;
                 }
                 WorkflowCommand::CancelWorkflow(reason) => {
-                    *self.workflow_result.write().unwrap_or_else(|e| e.into_inner()) = Some(WorkflowResult::Cancelled {
+                    *self
+                        .workflow_result
+                        .write()
+                        .unwrap_or_else(|e| e.into_inner()) = Some(WorkflowResult::Cancelled {
                         reason: reason.clone(),
                     });
                     result.workflow_cancelled = true;
                 }
                 WorkflowCommand::ContinueAsNew(_cont) => {
                     let new_run_id = format!("run-{}", now_millis());
-                    *self.workflow_result.write().unwrap_or_else(|e| e.into_inner()) =
+                    *self
+                        .workflow_result
+                        .write()
+                        .unwrap_or_else(|e| e.into_inner()) =
                         Some(WorkflowResult::ContinuedAsNew { new_run_id });
                     result.continued_as_new = true;
                 }
@@ -567,7 +588,10 @@ impl CommandExecutor {
                         input: signal.input.clone(),
                         sent_at: now_millis(),
                     };
-                    self.signals_sent.write().unwrap_or_else(|e| e.into_inner()).push(record);
+                    self.signals_sent
+                        .write()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .push(record);
                     self.stats.signals_sent.fetch_add(1, Ordering::Relaxed);
                     result.signals_sent += 1;
                 }
@@ -593,7 +617,10 @@ impl CommandExecutor {
                         details: marker.details.clone(),
                         created_at: now_millis(),
                     };
-                    self.markers.write().unwrap_or_else(|e| e.into_inner()).push(record);
+                    self.markers
+                        .write()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .push(record);
                     self.stats.markers_recorded.fetch_add(1, Ordering::Relaxed);
                     result.markers_recorded += 1;
                 }
@@ -606,10 +633,16 @@ impl CommandExecutor {
     }
 
     pub fn is_workflow_complete(&self) -> bool {
-        self.workflow_result.read().unwrap_or_else(|e| e.into_inner()).is_some()
+        self.workflow_result
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_some()
     }
     pub fn pending_activity_count(&self) -> usize {
-        self.pending_activities.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.pending_activities
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
     pub fn pending_timer_count(&self) -> usize {
         self.pending_timers
@@ -907,7 +940,10 @@ mod tests {
         let executor = CommandExecutor::new();
         executor.execute_commands(&[WorkflowCommand::ScheduleActivityTask(make_activity_cmd())]);
         executor.execute_commands(&[WorkflowCommand::RequestCancelActivity("act-1".into())]);
-        let activities = executor.pending_activities.read().unwrap_or_else(|e| e.into_inner());
+        let activities = executor
+            .pending_activities
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         assert_eq!(activities["act-1"].state, PendingActivityState::Cancelling);
     }
 

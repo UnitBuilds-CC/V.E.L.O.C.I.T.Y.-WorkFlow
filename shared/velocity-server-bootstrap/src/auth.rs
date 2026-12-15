@@ -7,8 +7,8 @@
 //! Authentication is optional — if no keys are configured, all requests are allowed.
 //! Health/readiness probes are never authenticated (K8s compatibility).
 
-use sha2::{Sha256, Digest};
 use hmac::{Hmac, Mac};
+use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 
 type HmacSha256 = Hmac<Sha256>;
@@ -108,10 +108,7 @@ pub enum AuthMethod {
 ///
 /// Extracts the Authorization and X-API-Key headers and validates against
 /// the configured auth methods.
-pub fn authenticate_request(
-    config: &AuthConfig,
-    headers: &HttpRequestHeaders,
-) -> AuthResult {
+pub fn authenticate_request(config: &AuthConfig, headers: &HttpRequestHeaders) -> AuthResult {
     if !config.is_enabled() {
         return AuthResult::NotRequired;
     }
@@ -390,7 +387,10 @@ mod tests {
         let config = AuthConfig::default();
         assert!(!config.is_enabled());
         let headers = HttpRequestHeaders::default();
-        assert_eq!(authenticate_request(&config, &headers), AuthResult::NotRequired);
+        assert_eq!(
+            authenticate_request(&config, &headers),
+            AuthResult::NotRequired
+        );
     }
 
     #[test]
@@ -399,7 +399,13 @@ mod tests {
         let mut headers = HttpRequestHeaders::default();
         headers.api_key = Some("my-secret-key".to_string());
         let result = authenticate_request(&config, &headers);
-        assert!(matches!(result, AuthResult::Allowed { method: AuthMethod::ApiKey, .. }));
+        assert!(matches!(
+            result,
+            AuthResult::Allowed {
+                method: AuthMethod::ApiKey,
+                ..
+            }
+        ));
     }
 
     #[test]
@@ -417,7 +423,13 @@ mod tests {
         let mut headers = HttpRequestHeaders::default();
         headers.authorization = Some("Bearer my-secret-key".to_string());
         let result = authenticate_request(&config, &headers);
-        assert!(matches!(result, AuthResult::Allowed { method: AuthMethod::ApiKey, .. }));
+        assert!(matches!(
+            result,
+            AuthResult::Allowed {
+                method: AuthMethod::ApiKey,
+                ..
+            }
+        ));
     }
 
     #[test]
@@ -439,7 +451,13 @@ mod tests {
         let mut headers = HttpRequestHeaders::default();
         headers.api_key = Some(key.to_string());
         let result = authenticate_request(&config, &headers);
-        assert!(matches!(result, AuthResult::Allowed { method: AuthMethod::ApiKey, .. }));
+        assert!(matches!(
+            result,
+            AuthResult::Allowed {
+                method: AuthMethod::ApiKey,
+                ..
+            }
+        ));
     }
 
     #[test]
@@ -462,7 +480,10 @@ mod tests {
     fn test_hex_sha256() {
         let hash = hex_sha256(b"test");
         assert_eq!(hash.len(), 64); // SHA-256 = 32 bytes = 64 hex chars
-        assert_eq!(hash, "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08");
+        assert_eq!(
+            hash,
+            "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+        );
     }
 
     // ─── JWT Tests ──────────────────────────────────────────────────────────
@@ -500,7 +521,13 @@ mod tests {
         let mut headers = HttpRequestHeaders::default();
         headers.authorization = Some(format!("Bearer {}", token));
         let result = authenticate_request(&config, &headers);
-        assert!(matches!(result, AuthResult::Allowed { method: AuthMethod::Jwt, .. }));
+        assert!(matches!(
+            result,
+            AuthResult::Allowed {
+                method: AuthMethod::Jwt,
+                ..
+            }
+        ));
         if let AuthResult::Allowed { identity, .. } = result {
             assert_eq!(identity, "jwt:user-123");
         }
@@ -525,7 +552,11 @@ mod tests {
             if !tampered.is_empty() {
                 tampered[0] = if tampered[0] == 'A' { 'B' } else { 'A' };
             }
-            token = format!("{}{}", &token[..last_dot + 1], tampered.iter().collect::<String>());
+            token = format!(
+                "{}{}",
+                &token[..last_dot + 1],
+                tampered.iter().collect::<String>()
+            );
         }
 
         let mut headers = HttpRequestHeaders::default();
@@ -634,14 +665,26 @@ mod tests {
         let mut headers = HttpRequestHeaders::default();
         headers.authorization = Some(format!("Bearer {}", new_token));
         let result = authenticate_request(&config, &headers);
-        assert!(matches!(result, AuthResult::Allowed { method: AuthMethod::Jwt, .. }));
+        assert!(matches!(
+            result,
+            AuthResult::Allowed {
+                method: AuthMethod::Jwt,
+                ..
+            }
+        ));
 
         // Token signed with OLD (previous) secret should ALSO work
         let old_token = create_test_jwt("old-secret", &payload);
         let mut headers = HttpRequestHeaders::default();
         headers.authorization = Some(format!("Bearer {}", old_token));
         let result = authenticate_request(&config, &headers);
-        assert!(matches!(result, AuthResult::Allowed { method: AuthMethod::Jwt, .. }));
+        assert!(matches!(
+            result,
+            AuthResult::Allowed {
+                method: AuthMethod::Jwt,
+                ..
+            }
+        ));
 
         // Token signed with NEITHER secret should fail
         let bad_token = create_test_jwt("unknown-secret", &payload);

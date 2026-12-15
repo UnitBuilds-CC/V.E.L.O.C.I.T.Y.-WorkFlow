@@ -57,7 +57,10 @@ impl QuotaManager {
 
     pub fn set_policy(&self, policy: QuotaPolicy) {
         let key = format!("{}:{}", policy.namespace, policy.name);
-        self.quotas.write().unwrap_or_else(|e| e.into_inner()).insert(key, policy);
+        self.quotas
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(key, policy);
     }
 
     pub fn try_acquire(&self, namespace: &str, quota_name: &str) -> bool {
@@ -210,15 +213,18 @@ impl SearchAttributeManager {
         ];
 
         for (name, field_type) in system_attrs {
-            mgr.system_attributes.write().unwrap_or_else(|e| e.into_inner()).insert(
-                name.to_string(),
-                SearchAttributeDefinition {
-                    name: name.to_string(),
-                    field_type,
-                    is_system: true,
-                    description: format!("System search attribute: {}", name),
-                },
-            );
+            mgr.system_attributes
+                .write()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(
+                    name.to_string(),
+                    SearchAttributeDefinition {
+                        name: name.to_string(),
+                        field_type,
+                        is_system: true,
+                        description: format!("System search attribute: {}", name),
+                    },
+                );
         }
 
         mgr
@@ -257,10 +263,19 @@ impl SearchAttributeManager {
 
     pub fn get_attribute(&self, name: &str) -> Option<SearchAttributeDefinition> {
         self.stats.lookups.fetch_add(1, Ordering::Relaxed);
-        if let Some(def) = self.system_attributes.read().unwrap_or_else(|e| e.into_inner()).get(name) {
+        if let Some(def) = self
+            .system_attributes
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(name)
+        {
             return Some(def.clone());
         }
-        self.custom_attributes.read().unwrap_or_else(|e| e.into_inner()).get(name).cloned()
+        self.custom_attributes
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(name)
+            .cloned()
     }
 
     pub fn validate_value(
@@ -487,15 +502,18 @@ impl MetricsFramework {
         ];
 
         for (name, metric_type, desc, unit) in defs {
-            fw.definitions.write().unwrap_or_else(|e| e.into_inner()).insert(
-                name.to_string(),
-                MetricDefinition {
-                    name: name.to_string(),
-                    metric_type,
-                    description: desc.to_string(),
-                    unit: unit.to_string(),
-                },
-            );
+            fw.definitions
+                .write()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(
+                    name.to_string(),
+                    MetricDefinition {
+                        name: name.to_string(),
+                        metric_type,
+                        description: desc.to_string(),
+                        unit: unit.to_string(),
+                    },
+                );
         }
 
         fw
@@ -511,7 +529,10 @@ impl MetricsFramework {
             timers: HashMap::new(),
         };
         let key = format!("{}:{:?}", name, scope.tags);
-        self.scopes.write().unwrap_or_else(|e| e.into_inner()).insert(key.clone(), scope);
+        self.scopes
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(key.clone(), scope);
         key
     }
 
@@ -578,7 +599,12 @@ impl MetricsFramework {
     }
 
     pub fn list_definitions(&self) -> Vec<MetricDefinition> {
-        self.definitions.read().unwrap_or_else(|e| e.into_inner()).values().cloned().collect()
+        self.definitions
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .values()
+            .cloned()
+            .collect()
     }
 
     pub fn stats(&self) -> &MetricsFrameworkStats {
@@ -652,7 +678,10 @@ impl TaskFramework {
     }
 
     pub fn execute_task(&self, task: &FrameworkTask) -> Result<TaskResult, TaskError> {
-        let executors = self.task_executors.read().unwrap_or_else(|e| e.into_inner());
+        let executors = self
+            .task_executors
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         let executor = executors.get(&task.task_type).ok_or_else(|| {
             TaskError::ExecutionFailed(format!("no executor for task type: {}", task.task_type))
         })?;
@@ -735,7 +764,12 @@ impl VersioningManager {
     }
 
     pub fn add_build_id(&self, task_queue: &str, build_id: &str) {
-        if let Some(set) = self.version_sets.write().unwrap_or_else(|e| e.into_inner()).get_mut(task_queue) {
+        if let Some(set) = self
+            .version_sets
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_mut(task_queue)
+        {
             if !set.build_ids.contains(&build_id.to_string()) {
                 set.build_ids.push(build_id.to_string());
             }
@@ -743,7 +777,12 @@ impl VersioningManager {
     }
 
     pub fn set_default(&self, task_queue: &str, build_id: &str) {
-        if let Some(set) = self.version_sets.write().unwrap_or_else(|e| e.into_inner()).get_mut(task_queue) {
+        if let Some(set) = self
+            .version_sets
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_mut(task_queue)
+        {
             set.default_build_id = build_id.to_string();
         }
     }
@@ -760,7 +799,10 @@ impl VersioningManager {
             }
             visited.insert(current.clone());
 
-            let rules = self.redirect_rules.read().unwrap_or_else(|e| e.into_inner());
+            let rules = self
+                .redirect_rules
+                .read()
+                .unwrap_or_else(|e| e.into_inner());
             if let Some(rule) = rules.iter().find(|r| r.source == current) {
                 current = rule.target.clone();
                 self.stats.redirects.fetch_add(1, Ordering::Relaxed);
@@ -770,7 +812,12 @@ impl VersioningManager {
         }
 
         // Verify build ID exists in version set
-        if let Some(set) = self.version_sets.read().unwrap_or_else(|e| e.into_inner()).get(task_queue) {
+        if let Some(set) = self
+            .version_sets
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(task_queue)
+        {
             if set.build_ids.contains(&current) {
                 return current;
             }

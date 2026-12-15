@@ -344,11 +344,20 @@ impl ServiceRegistry {
     }
 
     pub fn get_service(&self, name: &str) -> Option<ServiceDescriptor> {
-        self.services.read().unwrap_or_else(|e| e.into_inner()).get(name).cloned()
+        self.services
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(name)
+            .cloned()
     }
 
     pub fn list_services(&self) -> Vec<String> {
-        self.services.read().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect()
+        self.services
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .cloned()
+            .collect()
     }
 
     pub fn resolve_method(&self, service: &str, method: &str) -> Option<MethodDescriptor> {
@@ -527,13 +536,16 @@ impl RpcLoadBalancer {
     }
 
     pub fn add_backend(&self, address: &str, weight: u32) {
-        self.backends.write().unwrap_or_else(|e| e.into_inner()).push(BackendInfo {
-            address: address.to_string(),
-            weight,
-            healthy: true,
-            active_connections: 0,
-            last_health_check: Instant::now(),
-        });
+        self.backends
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(BackendInfo {
+                address: address.to_string(),
+                weight,
+                healthy: true,
+                active_connections: 0,
+                last_health_check: Instant::now(),
+            });
     }
 
     pub fn remove_backend(&self, address: &str) {
@@ -600,7 +612,10 @@ impl RpcLoadBalancer {
     }
 
     pub fn backend_count(&self) -> usize {
-        self.backends.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.backends
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
     pub fn healthy_count(&self) -> usize {
         self.backends

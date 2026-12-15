@@ -68,7 +68,10 @@ impl ArchiveStore {
         let status_byte = record.status as u8;
 
         // Store the record
-        self.records.lock().unwrap_or_else(|e| e.into_inner()).insert(key, record);
+        self.records
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(key, record);
 
         // Update secondary indices
         self.by_namespace
@@ -97,7 +100,11 @@ impl ArchiveStore {
 
     /// Retrieve an archived workflow by key.
     pub fn get(&self, workflow_key: u64) -> Option<ArchiveRecord> {
-        self.records.lock().unwrap_or_else(|e| e.into_inner()).get(&workflow_key).cloned()
+        self.records
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&workflow_key)
+            .cloned()
     }
 
     /// List archived workflows by namespace.
@@ -155,16 +162,35 @@ impl ArchiveStore {
 
     /// Delete an archived workflow (for retention policy enforcement).
     pub fn delete(&self, workflow_key: u64) -> bool {
-        let record = self.records.lock().unwrap_or_else(|e| e.into_inner()).remove(&workflow_key);
+        let record = self
+            .records
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(&workflow_key);
         if let Some(rec) = &record {
             // Clean up secondary indices
-            if let Some(keys) = self.by_namespace.lock().unwrap_or_else(|e| e.into_inner()).get_mut(&rec.namespace_id) {
+            if let Some(keys) = self
+                .by_namespace
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .get_mut(&rec.namespace_id)
+            {
                 keys.retain(|k| *k != workflow_key);
             }
-            if let Some(keys) = self.by_type.lock().unwrap_or_else(|e| e.into_inner()).get_mut(&rec.workflow_type_id) {
+            if let Some(keys) = self
+                .by_type
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .get_mut(&rec.workflow_type_id)
+            {
                 keys.retain(|k| *k != workflow_key);
             }
-            if let Some(keys) = self.by_status.lock().unwrap_or_else(|e| e.into_inner()).get_mut(&(rec.status as u8)) {
+            if let Some(keys) = self
+                .by_status
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .get_mut(&(rec.status as u8))
+            {
                 keys.retain(|k| *k != workflow_key);
             }
             true

@@ -185,7 +185,10 @@ impl MatchingService {
             }
             let ok = pq.enqueue(task);
             if ok {
-                self.stats.write().unwrap_or_else(|e| e.into_inner()).tasks_added += 1;
+                self.stats
+                    .write()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .tasks_added += 1;
             }
             return ok;
         }
@@ -218,9 +221,15 @@ impl MatchingService {
                             if let Some(task) = pq.dequeue() {
                                 let bid = build_id.clone();
                                 if self.is_task_compatible(&task, &bid, kind) {
-                                    self.stats.write().unwrap_or_else(|e| e.into_inner()).tasks_matched += 1;
+                                    self.stats
+                                        .write()
+                                        .unwrap_or_else(|e| e.into_inner())
+                                        .tasks_matched += 1;
                                     if offset > 0 {
-                                        self.stats.write().unwrap_or_else(|e| e.into_inner()).tasks_forwarded += 1;
+                                        self.stats
+                                            .write()
+                                            .unwrap_or_else(|e| e.into_inner())
+                                            .tasks_forwarded += 1;
                                     }
                                     return Some(task);
                                 } else {
@@ -239,7 +248,9 @@ impl MatchingService {
 
             let remaining = deadline - Instant::now();
             // Recover guard + timeout result from poisoned mutex (avoids panic on poison).
-            let (new_guard, _timeout_result) = self.notify.wait_timeout(guard, remaining)
+            let (new_guard, _timeout_result) = self
+                .notify
+                .wait_timeout(guard, remaining)
                 .unwrap_or_else(|e| e.into_inner());
             guard = new_guard;
             // Re-check after wakeup (loop continues)
@@ -281,7 +292,10 @@ impl MatchingService {
             });
         }
 
-        self.stats.write().unwrap_or_else(|e| e.into_inner()).pollers_registered += 1;
+        self.stats
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .pollers_registered += 1;
         poller_id
     }
 
@@ -294,7 +308,10 @@ impl MatchingService {
                 pq.remove_poller(poller_id);
             }
         }
-        self.stats.write().unwrap_or_else(|e| e.into_inner()).pollers_removed += 1;
+        self.stats
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .pollers_removed += 1;
     }
 
     /// Get statistics.
@@ -399,7 +416,10 @@ impl MatchingService {
                 if let Some(task) = pq.dequeue() {
                     let bid = build_id.map(|s| s.to_string());
                     if self.is_task_compatible(&task, &bid, kind) {
-                        self.stats.write().unwrap_or_else(|e| e.into_inner()).tasks_matched += 1;
+                        self.stats
+                            .write()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .tasks_matched += 1;
                         return Some(task);
                     } else {
                         pq.tasks.push_front(task);
@@ -415,8 +435,14 @@ impl MatchingService {
                     if let Some(task) = pq.dequeue() {
                         let bid = build_id.map(|s| s.to_string());
                         if self.is_task_compatible(&task, &bid, kind) {
-                            self.stats.write().unwrap_or_else(|e| e.into_inner()).tasks_matched += 1;
-                            self.stats.write().unwrap_or_else(|e| e.into_inner()).tasks_forwarded += 1;
+                            self.stats
+                                .write()
+                                .unwrap_or_else(|e| e.into_inner())
+                                .tasks_matched += 1;
+                            self.stats
+                                .write()
+                                .unwrap_or_else(|e| e.into_inner())
+                                .tasks_forwarded += 1;
                             return Some(task);
                         } else {
                             pq.tasks.push_front(task);
@@ -476,7 +502,12 @@ impl MatchingService {
 
     /// List all task queue names.
     pub fn list_task_queues(&self) -> Vec<String> {
-        self.queues.read().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect()
+        self.queues
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .cloned()
+            .collect()
     }
 
     /// Expire tasks older than the configured TTL across all queues.
@@ -491,7 +522,10 @@ impl MatchingService {
             }
         }
         if total_expired > 0 {
-            self.stats.write().unwrap_or_else(|e| e.into_inner()).tasks_expired += total_expired;
+            self.stats
+                .write()
+                .unwrap_or_else(|e| e.into_inner())
+                .tasks_expired += total_expired;
         }
         total_expired
     }

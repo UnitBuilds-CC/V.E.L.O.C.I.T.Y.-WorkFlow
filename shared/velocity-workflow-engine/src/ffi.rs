@@ -402,7 +402,8 @@ pub unsafe extern "C" fn velocity_engine_signal(
         std::slice::from_raw_parts(payload_ptr, payload_len as usize).to_vec()
     };
 
-    let _ = h.engine
+    let _ = h
+        .engine
         .signal_workflow(workflow_key, signal_name_id, payload);
     0
 }
@@ -604,19 +605,23 @@ pub unsafe extern "C" fn velocity_engine_wal_replay(handle: *mut EngineHandle) -
                 match record.event_type {
                     WalEventType::WorkflowStarted if record.data.len() >= 28 => {
                         let workflow_id = match record.data[0..8].try_into() {
-                            Ok(a) => u64::from_le_bytes(a), Err(_) => continue,
+                            Ok(a) => u64::from_le_bytes(a),
+                            Err(_) => continue,
                         };
                         let workflow_type_id = match record.data[8..16].try_into() {
-                            Ok(a) => u64::from_le_bytes(a), Err(_) => continue,
+                            Ok(a) => u64::from_le_bytes(a),
+                            Err(_) => continue,
                         };
                         let namespace_id = match record.data[16..24].try_into() {
-                            Ok(a) => u64::from_le_bytes(a), Err(_) => continue,
+                            Ok(a) => u64::from_le_bytes(a),
+                            Err(_) => continue,
                         };
                         let task_queue_hash =
                             u64::from_le_bytes(record.data[24..32].try_into().unwrap_or([0; 8]));
                         let total_steps = if record.data.len() >= 36 {
                             match record.data[32..36].try_into() {
-                                Ok(a) => u32::from_le_bytes(a), Err(_) => continue,
+                                Ok(a) => u32::from_le_bytes(a),
+                                Err(_) => continue,
                             }
                         } else {
                             1
@@ -4825,7 +4830,8 @@ pub unsafe extern "C" fn velocity_engine_wal_recover(
                     } else {
                         vec![]
                     };
-                    let _ = h.engine
+                    let _ = h
+                        .engine
                         .signal_workflow(record.workflow_key, signal_name_id, payload);
                 }
             }
@@ -7420,7 +7426,10 @@ pub extern "C" fn velocity_raft_apply_committed(group_id: u64) -> u64 {
 
 #[no_mangle]
 pub extern "C" fn velocity_raft_group_count() -> u64 {
-    get_raft().lock().unwrap_or_else(|e| e.into_inner()).group_count() as u64
+    get_raft()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .group_count() as u64
 }
 
 #[no_mangle]
@@ -7461,7 +7470,10 @@ pub extern "C" fn velocity_compact_workflow(workflow_key: u64) -> u64 {
 
 #[no_mangle]
 pub extern "C" fn velocity_compact_all() -> u64 {
-    get_compactor().lock().unwrap_or_else(|e| e.into_inner()).compact_all()
+    get_compactor()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .compact_all()
 }
 
 #[no_mangle]
@@ -7499,22 +7511,35 @@ pub extern "C" fn velocity_rpc_initiate(
 
 #[no_mangle]
 pub extern "C" fn velocity_rpc_complete(rpc_id: u64) -> bool {
-    get_mesh().lock().unwrap_or_else(|e| e.into_inner()).complete_rpc(rpc_id, Vec::new())
+    get_mesh()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .complete_rpc(rpc_id, Vec::new())
 }
 
 #[no_mangle]
 pub extern "C" fn velocity_rpc_fail(rpc_id: u64) -> bool {
-    get_mesh().lock().unwrap_or_else(|e| e.into_inner()).fail_rpc(rpc_id, "ffi_error")
+    get_mesh()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .fail_rpc(rpc_id, "ffi_error")
 }
 
 #[no_mangle]
 pub extern "C" fn velocity_rpc_count() -> u64 {
-    get_mesh().lock().unwrap_or_else(|e| e.into_inner()).rpc_count() as u64
+    get_mesh()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .rpc_count() as u64
 }
 
 #[no_mangle]
 pub extern "C" fn velocity_rpc_stat_completed() -> u64 {
-    get_mesh().lock().unwrap_or_else(|e| e.into_inner()).stats().completed_rpcs
+    get_mesh()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .stats()
+        .completed_rpcs
 }
 
 // --- AI Context FFI ---
@@ -7531,22 +7556,34 @@ pub extern "C" fn velocity_ai_add_message(role: u8, content: *const u8, content_
         3 => MessageRole::Tool,
         _ => MessageRole::User,
     };
-    get_ai_ctx().lock().unwrap_or_else(|e| e.into_inner()).add_message(r, text) as u64
+    get_ai_ctx()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .add_message(r, text) as u64
 }
 
 #[no_mangle]
 pub extern "C" fn velocity_ai_compress() -> u64 {
-    get_ai_ctx().lock().unwrap_or_else(|e| e.into_inner()).compress() as u64
+    get_ai_ctx()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .compress() as u64
 }
 
 #[no_mangle]
 pub extern "C" fn velocity_ai_current_tokens() -> u64 {
-    get_ai_ctx().lock().unwrap_or_else(|e| e.into_inner()).current_tokens() as u64
+    get_ai_ctx()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .current_tokens() as u64
 }
 
 #[no_mangle]
 pub extern "C" fn velocity_ai_message_count() -> u64 {
-    get_ai_ctx().lock().unwrap_or_else(|e| e.into_inner()).message_count() as u64
+    get_ai_ctx()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .message_count() as u64
 }
 
 #[no_mangle]
@@ -7654,49 +7691,76 @@ pub unsafe extern "C" fn velocity_hal_merkle_ecc_self_heal(
 /// Get ECC verification count.
 #[no_mangle]
 pub extern "C" fn velocity_hal_ecc_verifications() -> u64 {
-    get_hal().lock().unwrap_or_else(|e| e.into_inner()).ecc_stats().total_verifications
+    get_hal()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .ecc_stats()
+        .total_verifications
 }
 
 /// Get ECC repair count.
 #[no_mangle]
 pub extern "C" fn velocity_hal_ecc_repairs() -> u64 {
-    get_hal().lock().unwrap_or_else(|e| e.into_inner()).ecc_stats().total_repairs
+    get_hal()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .ecc_stats()
+        .total_repairs
 }
 
 /// Get slab write count (HAL-tracked).
 #[no_mangle]
 pub extern "C" fn velocity_hal_slab_write_count() -> u64 {
-    get_hal().lock().unwrap_or_else(|e| e.into_inner()).slab_write_count()
+    get_hal()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .slab_write_count()
 }
 
 /// Get slab read count (HAL-tracked).
 #[no_mangle]
 pub extern "C" fn velocity_hal_slab_read_count() -> u64 {
-    get_hal().lock().unwrap_or_else(|e| e.into_inner()).slab_read_count()
+    get_hal()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .slab_read_count()
 }
 
 /// Get SmartNIC offload count.
 #[no_mangle]
 pub extern "C" fn velocity_hal_nic_offload_count() -> u64 {
-    get_hal().lock().unwrap_or_else(|e| e.into_inner()).nic_offload_count()
+    get_hal()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .nic_offload_count()
 }
 
 /// Get TEE enclave count.
 #[no_mangle]
 pub extern "C" fn velocity_hal_tee_enclave_count() -> u64 {
-    get_hal().lock().unwrap_or_else(|e| e.into_inner()).tee_enclave_count()
+    get_hal()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .tee_enclave_count()
 }
 
 /// Cleanup HAL data for a workflow.
 #[no_mangle]
 pub extern "C" fn velocity_hal_cleanup_workflow(workflow_key: u64) {
-    get_hal().lock().unwrap_or_else(|e| e.into_inner()).cleanup_workflow(workflow_key);
+    get_hal()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .cleanup_workflow(workflow_key);
 }
 
 /// Check if ECC verification is enabled.
 #[no_mangle]
 pub extern "C" fn velocity_hal_is_ecc_enabled() -> u32 {
-    if get_hal().lock().unwrap_or_else(|e| e.into_inner()).is_ecc_enabled() {
+    if get_hal()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .is_ecc_enabled()
+    {
         1
     } else {
         0
@@ -7706,7 +7770,11 @@ pub extern "C" fn velocity_hal_is_ecc_enabled() -> u32 {
 /// Check if SmartNIC offload is enabled.
 #[no_mangle]
 pub extern "C" fn velocity_hal_is_nic_enabled() -> u32 {
-    if get_hal().lock().unwrap_or_else(|e| e.into_inner()).is_nic_enabled() {
+    if get_hal()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .is_nic_enabled()
+    {
         1
     } else {
         0
@@ -7716,7 +7784,11 @@ pub extern "C" fn velocity_hal_is_nic_enabled() -> u32 {
 /// Check if TEE protection is enabled.
 #[no_mangle]
 pub extern "C" fn velocity_hal_is_tee_enabled() -> u32 {
-    if get_hal().lock().unwrap_or_else(|e| e.into_inner()).is_tee_enabled() {
+    if get_hal()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .is_tee_enabled()
+    {
         1
     } else {
         0
@@ -8299,7 +8371,9 @@ fn update_controllers() -> std::sync::MutexGuard<'static, Option<HashMap<u64, Up
 #[no_mangle]
 pub unsafe extern "C" fn velocity_update_controller_create() -> u64 {
     let mut controllers = update_controllers();
-    let Some(map) = controllers.as_mut() else { return 0; };
+    let Some(map) = controllers.as_mut() else {
+        return 0;
+    };
     let id = map.len() as u64 + 1;
     map.insert(id, UpdateController::new());
     id
@@ -8313,7 +8387,9 @@ pub unsafe extern "C" fn velocity_update_register_handler(
     name_len: u32,
 ) -> i32 {
     let mut controllers = update_controllers();
-    let Some(map) = controllers.as_mut() else { return -1; };
+    let Some(map) = controllers.as_mut() else {
+        return -1;
+    };
     let controller = match map.get_mut(&controller_id) {
         Some(c) => c,
         None => return -1,
@@ -8335,7 +8411,9 @@ pub unsafe extern "C" fn velocity_update_submit(
     args_len: u32,
 ) -> i32 {
     let controllers = update_controllers();
-    let Some(map) = controllers.as_ref() else { return -1; };
+    let Some(map) = controllers.as_ref() else {
+        return -1;
+    };
     let controller = match map.get(&controller_id) {
         Some(c) => c,
         None => return -1,
@@ -8366,7 +8444,9 @@ pub unsafe extern "C" fn velocity_update_submit(
 #[no_mangle]
 pub unsafe extern "C" fn velocity_update_handler_count(controller_id: u64) -> u32 {
     let controllers = update_controllers();
-    let Some(map) = controllers.as_ref() else { return 0; };
+    let Some(map) = controllers.as_ref() else {
+        return 0;
+    };
     match map.get(&controller_id) {
         Some(c) => c.list_handlers().len() as u32,
         None => 0,
@@ -8381,7 +8461,9 @@ static REACHABILITY_TRACKERS: Mutex<Option<HashMap<u64, ReachabilityTracker>>> =
 
 fn reachability_trackers(
 ) -> std::sync::MutexGuard<'static, Option<HashMap<u64, ReachabilityTracker>>> {
-    let mut guard = REACHABILITY_TRACKERS.lock().unwrap_or_else(|e| e.into_inner());
+    let mut guard = REACHABILITY_TRACKERS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     if guard.is_none() {
         *guard = Some(HashMap::new());
     }
@@ -8392,7 +8474,9 @@ fn reachability_trackers(
 #[no_mangle]
 pub unsafe extern "C" fn velocity_reachability_tracker_create() -> u64 {
     let mut trackers = reachability_trackers();
-    let Some(map) = trackers.as_mut() else { return 0; };
+    let Some(map) = trackers.as_mut() else {
+        return 0;
+    };
     let id = map.len() as u64 + 1;
     map.insert(id, ReachabilityTracker::new());
     id
@@ -8407,7 +8491,9 @@ pub unsafe extern "C" fn velocity_reachability_record_poll(
     timestamp: u64,
 ) {
     let trackers = reachability_trackers();
-    let Some(map) = trackers.as_ref() else { return; };
+    let Some(map) = trackers.as_ref() else {
+        return;
+    };
     if let Some(tracker) = map.get(&tracker_id) {
         let queue = std::str::from_utf8(std::slice::from_raw_parts(queue_ptr, queue_len as usize))
             .unwrap_or("unknown");
@@ -8423,7 +8509,9 @@ pub unsafe extern "C" fn velocity_reachability_check(
     queue_len: u32,
 ) -> i32 {
     let trackers = reachability_trackers();
-    let Some(map) = trackers.as_ref() else { return 0; };
+    let Some(map) = trackers.as_ref() else {
+        return 0;
+    };
     if let Some(tracker) = map.get(&tracker_id) {
         let queue = std::str::from_utf8(std::slice::from_raw_parts(queue_ptr, queue_len as usize))
             .unwrap_or("unknown");
@@ -8446,7 +8534,9 @@ pub unsafe extern "C" fn velocity_reachability_worker_count(
     queue_len: u32,
 ) -> u32 {
     let trackers = reachability_trackers();
-    let Some(map) = trackers.as_ref() else { return 0; };
+    let Some(map) = trackers.as_ref() else {
+        return 0;
+    };
     if let Some(tracker) = map.get(&tracker_id) {
         let queue = std::str::from_utf8(std::slice::from_raw_parts(queue_ptr, queue_len as usize))
             .unwrap_or("unknown");
@@ -8464,7 +8554,9 @@ static DEPLOYMENT_MANAGERS: Mutex<Option<HashMap<u64, DeploymentManager>>> = Mut
 
 fn deployment_managers() -> std::sync::MutexGuard<'static, Option<HashMap<u64, DeploymentManager>>>
 {
-    let mut guard = DEPLOYMENT_MANAGERS.lock().unwrap_or_else(|e| e.into_inner());
+    let mut guard = DEPLOYMENT_MANAGERS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     if guard.is_none() {
         *guard = Some(HashMap::new());
     }
@@ -8475,7 +8567,9 @@ fn deployment_managers() -> std::sync::MutexGuard<'static, Option<HashMap<u64, D
 #[no_mangle]
 pub unsafe extern "C" fn velocity_deployment_manager_create() -> u64 {
     let mut managers = deployment_managers();
-    let Some(map) = managers.as_mut() else { return 0; };
+    let Some(map) = managers.as_mut() else {
+        return 0;
+    };
     let id = map.len() as u64 + 1;
     map.insert(id, DeploymentManager::new());
     id
@@ -8494,7 +8588,9 @@ pub unsafe extern "C" fn velocity_deployment_create(
     timestamp: u64,
 ) -> i32 {
     let managers = deployment_managers();
-    let Some(map) = managers.as_ref() else { return -1; };
+    let Some(map) = managers.as_ref() else {
+        return -1;
+    };
     if let Some(mgr) = map.get(&manager_id) {
         let id = std::str::from_utf8(std::slice::from_raw_parts(id_ptr, id_len as usize))
             .unwrap_or("unknown");
@@ -8518,7 +8614,9 @@ pub unsafe extern "C" fn velocity_deployment_activate(
     id_len: u32,
 ) -> i32 {
     let managers = deployment_managers();
-    let Some(map) = managers.as_ref() else { return -1; };
+    let Some(map) = managers.as_ref() else {
+        return -1;
+    };
     if let Some(mgr) = map.get(&manager_id) {
         let id = std::str::from_utf8(std::slice::from_raw_parts(id_ptr, id_len as usize))
             .unwrap_or("unknown");
@@ -8532,7 +8630,9 @@ pub unsafe extern "C" fn velocity_deployment_activate(
 #[no_mangle]
 pub unsafe extern "C" fn velocity_deployment_count(manager_id: u64) -> u32 {
     let managers = deployment_managers();
-    let Some(map) = managers.as_ref() else { return 0; };
+    let Some(map) = managers.as_ref() else {
+        return 0;
+    };
     match map.get(&manager_id) {
         Some(mgr) => mgr.deployment_count() as u32,
         None => 0,
@@ -8557,7 +8657,9 @@ fn codec_servers() -> std::sync::MutexGuard<'static, Option<HashMap<u64, CodecSe
 #[no_mangle]
 pub unsafe extern "C" fn velocity_codec_server_create() -> u64 {
     let mut servers = codec_servers();
-    let Some(map) = servers.as_mut() else { return 0; };
+    let Some(map) = servers.as_mut() else {
+        return 0;
+    };
     let id = map.len() as u64 + 1;
     map.insert(id, CodecServer::new());
     id
@@ -8567,7 +8669,9 @@ pub unsafe extern "C" fn velocity_codec_server_create() -> u64 {
 #[no_mangle]
 pub unsafe extern "C" fn velocity_codec_server_codec_count(server_id: u64) -> u32 {
     let servers = codec_servers();
-    let Some(map) = servers.as_ref() else { return 0; };
+    let Some(map) = servers.as_ref() else {
+        return 0;
+    };
     match map.get(&server_id) {
         Some(s) => s.codec_count() as u32,
         None => 0,
@@ -8592,7 +8696,9 @@ fn session_managers() -> std::sync::MutexGuard<'static, Option<HashMap<u64, Sess
 #[no_mangle]
 pub unsafe extern "C" fn velocity_session_manager_create() -> u64 {
     let mut managers = session_managers();
-    let Some(map) = managers.as_mut() else { return 0; };
+    let Some(map) = managers.as_mut() else {
+        return 0;
+    };
     let id = map.len() as u64 + 1;
     map.insert(id, SessionManager::new(SessionConfig::default()));
     id
@@ -8608,7 +8714,9 @@ pub unsafe extern "C" fn velocity_session_create(
     queue_len: u32,
 ) -> u32 {
     let managers = session_managers();
-    let Some(map) = managers.as_ref() else { return 0; };
+    let Some(map) = managers.as_ref() else {
+        return 0;
+    };
     if let Some(mgr) = map.get(&manager_id) {
         let worker =
             std::str::from_utf8(std::slice::from_raw_parts(worker_ptr, worker_len as usize))
@@ -8626,7 +8734,9 @@ pub unsafe extern "C" fn velocity_session_create(
 #[no_mangle]
 pub unsafe extern "C" fn velocity_session_count(manager_id: u64) -> u32 {
     let managers = session_managers();
-    let Some(map) = managers.as_ref() else { return 0; };
+    let Some(map) = managers.as_ref() else {
+        return 0;
+    };
     match map.get(&manager_id) {
         Some(mgr) => mgr.session_count() as u32,
         None => 0,
@@ -8637,7 +8747,9 @@ pub unsafe extern "C" fn velocity_session_count(manager_id: u64) -> u32 {
 #[no_mangle]
 pub unsafe extern "C" fn velocity_session_active_count(manager_id: u64) -> u32 {
     let managers = session_managers();
-    let Some(map) = managers.as_ref() else { return 0; };
+    let Some(map) = managers.as_ref() else {
+        return 0;
+    };
     match map.get(&manager_id) {
         Some(mgr) => mgr.active_session_count() as u32,
         None => 0,
@@ -8652,7 +8764,9 @@ static DETERMINISM_CHECKERS: Mutex<Option<HashMap<u64, DeterminismChecker>>> = M
 
 fn determinism_checkers() -> std::sync::MutexGuard<'static, Option<HashMap<u64, DeterminismChecker>>>
 {
-    let mut guard = DETERMINISM_CHECKERS.lock().unwrap_or_else(|e| e.into_inner());
+    let mut guard = DETERMINISM_CHECKERS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     if guard.is_none() {
         *guard = Some(HashMap::new());
     }
@@ -8663,7 +8777,9 @@ fn determinism_checkers() -> std::sync::MutexGuard<'static, Option<HashMap<u64, 
 #[no_mangle]
 pub unsafe extern "C" fn velocity_determinism_checker_create() -> u64 {
     let mut checkers = determinism_checkers();
-    let Some(map) = checkers.as_mut() else { return 0; };
+    let Some(map) = checkers.as_mut() else {
+        return 0;
+    };
     let id = map.len() as u64 + 1;
     map.insert(id, DeterminismChecker::new());
     id
@@ -8680,7 +8796,9 @@ pub unsafe extern "C" fn velocity_determinism_record_side_effect(
     timestamp: u64,
 ) -> u64 {
     let checkers = determinism_checkers();
-    let Some(map) = checkers.as_ref() else { return 0; };
+    let Some(map) = checkers.as_ref() else {
+        return 0;
+    };
     if let Some(checker) = map.get(&checker_id) {
         let op = std::str::from_utf8(std::slice::from_raw_parts(op_ptr, op_len as usize))
             .unwrap_or("unknown");
@@ -8699,7 +8817,9 @@ pub unsafe extern "C" fn velocity_determinism_record_side_effect(
 #[no_mangle]
 pub unsafe extern "C" fn velocity_determinism_violation_count(checker_id: u64) -> u32 {
     let checkers = determinism_checkers();
-    let Some(map) = checkers.as_ref() else { return 0; };
+    let Some(map) = checkers.as_ref() else {
+        return 0;
+    };
     match map.get(&checker_id) {
         Some(c) => c.violation_count() as u32,
         None => 0,
@@ -8710,7 +8830,9 @@ pub unsafe extern "C" fn velocity_determinism_violation_count(checker_id: u64) -
 #[no_mangle]
 pub unsafe extern "C" fn velocity_determinism_side_effect_count(checker_id: u64) -> u32 {
     let checkers = determinism_checkers();
-    let Some(map) = checkers.as_ref() else { return 0; };
+    let Some(map) = checkers.as_ref() else {
+        return 0;
+    };
     match map.get(&checker_id) {
         Some(c) => c.side_effect_count() as u32,
         None => 0,
@@ -8939,8 +9061,10 @@ mod tests {
             // reader should be DENIED StartWorkflow (perm=0)
             let result = velocity_engine_auth_check(
                 handle,
-                subject.as_ptr(), subject.len() as u32,
-                role.as_ptr(), role.len() as u32,
+                subject.as_ptr(),
+                subject.len() as u32,
+                role.as_ptr(),
+                role.len() as u32,
                 0, // StartWorkflow
             );
             assert_eq!(result, 0, "reader should be denied StartWorkflow");
@@ -8948,8 +9072,10 @@ mod tests {
             // reader should be ALLOWED ListWorkflows (perm=6)
             let result = velocity_engine_auth_check(
                 handle,
-                subject.as_ptr(), subject.len() as u32,
-                role.as_ptr(), role.len() as u32,
+                subject.as_ptr(),
+                subject.len() as u32,
+                role.as_ptr(),
+                role.len() as u32,
                 6, // ListWorkflows
             );
             assert_eq!(result, 1, "reader should be allowed ListWorkflows");
@@ -8957,8 +9083,10 @@ mod tests {
             // reader should be ALLOWED QueryWorkflow (perm=2)
             let result = velocity_engine_auth_check(
                 handle,
-                subject.as_ptr(), subject.len() as u32,
-                role.as_ptr(), role.len() as u32,
+                subject.as_ptr(),
+                subject.len() as u32,
+                role.as_ptr(),
+                role.len() as u32,
                 2, // QueryWorkflow
             );
             assert_eq!(result, 1, "reader should be allowed QueryWorkflow");
@@ -8966,8 +9094,10 @@ mod tests {
             // reader should be ALLOWED DescribeWorkflow (perm=5)
             let result = velocity_engine_auth_check(
                 handle,
-                subject.as_ptr(), subject.len() as u32,
-                role.as_ptr(), role.len() as u32,
+                subject.as_ptr(),
+                subject.len() as u32,
+                role.as_ptr(),
+                role.len() as u32,
                 5, // DescribeWorkflow
             );
             assert_eq!(result, 1, "reader should be allowed DescribeWorkflow");
@@ -8976,8 +9106,10 @@ mod tests {
             let op_role = b"operator";
             let result = velocity_engine_auth_check(
                 handle,
-                subject.as_ptr(), subject.len() as u32,
-                op_role.as_ptr(), op_role.len() as u32,
+                subject.as_ptr(),
+                subject.len() as u32,
+                op_role.as_ptr(),
+                op_role.len() as u32,
                 0, // StartWorkflow
             );
             assert_eq!(result, 1, "operator should be allowed StartWorkflow");
@@ -8986,8 +9118,10 @@ mod tests {
             let admin_role = b"admin";
             let result = velocity_engine_auth_check(
                 handle,
-                subject.as_ptr(), subject.len() as u32,
-                admin_role.as_ptr(), admin_role.len() as u32,
+                subject.as_ptr(),
+                subject.len() as u32,
+                admin_role.as_ptr(),
+                admin_role.len() as u32,
                 7, // AdminAccess
             );
             assert_eq!(result, 1, "admin should be allowed AdminAccess");

@@ -179,7 +179,8 @@ impl WorkerDeploymentManager {
         deployment.current_version_name = Some(version_name.to_string());
         deployment.last_updated_ms = now_ms();
         self.current_version
-            .write().unwrap_or_else(|e| e.into_inner())
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
             .insert(namespace_id.to_string(), version_name.to_string());
         self.stats
             .current_version_changes
@@ -218,12 +219,17 @@ impl WorkerDeploymentManager {
 
     pub fn get_deployment(&self, namespace_id: &str, name: &str) -> Option<WorkerDeployment> {
         let key = format!("{}/{}", namespace_id, name);
-        self.deployments.read().unwrap_or_else(|e| e.into_inner()).get(&key).cloned()
+        self.deployments
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&key)
+            .cloned()
     }
 
     pub fn list_deployments(&self, namespace_id: &str) -> Vec<WorkerDeployment> {
         self.deployments
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .values()
             .filter(|d| d.namespace_id == namespace_id)
             .cloned()
@@ -415,7 +421,8 @@ impl SchedulerService {
 
     pub fn list_schedules(&self, namespace_id: &str) -> Vec<SchedulerSchedule> {
         self.schedules
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .values()
             .filter(|s| s.namespace_id == namespace_id)
             .cloned()
@@ -505,7 +512,10 @@ impl ScannerService {
             items_fixed: 0,
             errors: vec![],
         };
-        self.scans.write().unwrap_or_else(|e| e.into_inner()).insert(scan_id.clone(), scan);
+        self.scans
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(scan_id.clone(), scan);
         self.stats.scans_started.fetch_add(1, Ordering::Relaxed);
         Ok(scan_id)
     }
@@ -537,12 +547,17 @@ impl ScannerService {
     }
 
     pub fn get_scan(&self, scan_id: &str) -> Option<ScanExecution> {
-        self.scans.read().unwrap_or_else(|e| e.into_inner()).get(scan_id).cloned()
+        self.scans
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(scan_id)
+            .cloned()
     }
 
     pub fn list_scans(&self, namespace_id: &str) -> Vec<ScanExecution> {
         self.scans
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .values()
             .filter(|s| s.namespace_id == namespace_id)
             .cloned()
@@ -623,7 +638,8 @@ impl MigrationService {
             errors: vec![],
         };
         self.migrations
-            .write().unwrap_or_else(|e| e.into_inner())
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
             .insert(migration_id.clone(), migration);
         self.stats
             .migrations_started
@@ -651,7 +667,11 @@ impl MigrationService {
     }
 
     pub fn get_migration(&self, migration_id: &str) -> Option<MigrationExecution> {
-        self.migrations.read().unwrap_or_else(|e| e.into_inner()).get(migration_id).cloned()
+        self.migrations
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(migration_id)
+            .cloned()
     }
 
     pub fn stats(&self) -> &MigrationStats {
@@ -715,7 +735,10 @@ impl DlqManagementService {
             max_size,
             created_at_ms: now_ms(),
         };
-        self.queues.write().unwrap_or_else(|e| e.into_inner()).insert(key.clone(), queue);
+        self.queues
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(key.clone(), queue);
         self.stats.queues_created.fetch_add(1, Ordering::Relaxed);
         key
     }
@@ -788,7 +811,8 @@ impl DlqManagementService {
     pub fn queue_size(&self, source: &str, target: &str) -> usize {
         let key = format!("{}:{}", source, target);
         self.queues
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .get(&key)
             .map(|q| q.messages.len())
             .unwrap_or(0)
@@ -873,7 +897,10 @@ impl BatcherService {
             started_at_ms: now_ms(),
             completed_at_ms: None,
         };
-        self.jobs.write().unwrap_or_else(|e| e.into_inner()).insert(job_id.clone(), job);
+        self.jobs
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(job_id.clone(), job);
         self.stats.jobs_started.fetch_add(1, Ordering::Relaxed);
         job_id
     }
@@ -902,12 +929,17 @@ impl BatcherService {
     }
 
     pub fn get_job(&self, job_id: &str) -> Option<BatcherJob> {
-        self.jobs.read().unwrap_or_else(|e| e.into_inner()).get(job_id).cloned()
+        self.jobs
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(job_id)
+            .cloned()
     }
 
     pub fn list_jobs(&self, namespace_id: &str) -> Vec<BatcherJob> {
         self.jobs
-            .read().unwrap_or_else(|e| e.into_inner())
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .values()
             .filter(|j| j.namespace_id == namespace_id)
             .cloned()

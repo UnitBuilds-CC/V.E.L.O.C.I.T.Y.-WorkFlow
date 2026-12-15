@@ -151,30 +151,46 @@ impl DeterminismChecker {
             stats: DeterminismCheckerStats::default(),
         };
         // Register default checks
-        checker.checks.write().unwrap_or_else(|e| e.into_inner()).push(DeterminismCheck {
-            check_id: "cmd-replay".into(),
-            check_type: DeterminismCheckType::CommandReplay,
-            description: "Verify command replay consistency".into(),
-            enabled: true,
-        });
-        checker.checks.write().unwrap_or_else(|e| e.into_inner()).push(DeterminismCheck {
-            check_id: "side-effect".into(),
-            check_type: DeterminismCheckType::SideEffectDetection,
-            description: "Detect non-deterministic side effects".into(),
-            enabled: true,
-        });
-        checker.checks.write().unwrap_or_else(|e| e.into_inner()).push(DeterminismCheck {
-            check_id: "state-consistency".into(),
-            check_type: DeterminismCheckType::StateConsistency,
-            description: "Verify state consistency".into(),
-            enabled: true,
-        });
-        checker.checks.write().unwrap_or_else(|e| e.into_inner()).push(DeterminismCheck {
-            check_id: "event-ordering".into(),
-            check_type: DeterminismCheckType::EventOrdering,
-            description: "Verify event ordering".into(),
-            enabled: true,
-        });
+        checker
+            .checks
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(DeterminismCheck {
+                check_id: "cmd-replay".into(),
+                check_type: DeterminismCheckType::CommandReplay,
+                description: "Verify command replay consistency".into(),
+                enabled: true,
+            });
+        checker
+            .checks
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(DeterminismCheck {
+                check_id: "side-effect".into(),
+                check_type: DeterminismCheckType::SideEffectDetection,
+                description: "Detect non-deterministic side effects".into(),
+                enabled: true,
+            });
+        checker
+            .checks
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(DeterminismCheck {
+                check_id: "state-consistency".into(),
+                check_type: DeterminismCheckType::StateConsistency,
+                description: "Verify state consistency".into(),
+                enabled: true,
+            });
+        checker
+            .checks
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(DeterminismCheck {
+                check_id: "event-ordering".into(),
+                check_type: DeterminismCheckType::EventOrdering,
+                description: "Verify event ordering".into(),
+                enabled: true,
+            });
         checker
     }
 
@@ -183,7 +199,11 @@ impl DeterminismChecker {
         original_commands: &[String],
         replayed_commands: &[String],
     ) -> Vec<DeterminismResult> {
-        let checks = self.checks.read().unwrap_or_else(|e| e.into_inner()).clone();
+        let checks = self
+            .checks
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
         let mut results = Vec::new();
         for check in &checks {
             if !check.enabled {
@@ -221,7 +241,10 @@ impl DeterminismChecker {
                     .violations_found
                     .fetch_add(result.violations.len() as u64, Ordering::Relaxed);
             }
-            self.results.write().unwrap_or_else(|e| e.into_inner()).push(result.clone());
+            self.results
+                .write()
+                .unwrap_or_else(|e| e.into_inner())
+                .push(result.clone());
             results.push(result);
         }
         results
@@ -291,7 +314,11 @@ impl DeterminismChecker {
     }
 
     pub fn is_deterministic(&self) -> bool {
-        self.results.read().unwrap_or_else(|e| e.into_inner()).iter().all(|r| r.passed)
+        self.results
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .all(|r| r.passed)
     }
 }
 
@@ -344,18 +371,27 @@ impl ReplayDebugger {
 
     pub fn set_breakpoint(&self, event_id: i64) -> String {
         let bp_id = format!("bp-{}", now_millis());
-        self.breakpoints.write().unwrap_or_else(|e| e.into_inner()).push(ReplayBreakpoint {
-            breakpoint_id: bp_id.clone(),
-            event_id,
-            condition: None,
-            enabled: true,
-        });
+        self.breakpoints
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(ReplayBreakpoint {
+                breakpoint_id: bp_id.clone(),
+                event_id,
+                condition: None,
+                enabled: true,
+            });
         bp_id
     }
 
     pub fn step(&self, event: DebugEvent) -> StepResult {
-        *self.current_position.write().unwrap_or_else(|e| e.into_inner()) = event.event_id as u64;
-        self.event_log.write().unwrap_or_else(|e| e.into_inner()).push(event.clone());
+        *self
+            .current_position
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = event.event_id as u64;
+        self.event_log
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(event.clone());
         self.stats.steps_executed.fetch_add(1, Ordering::Relaxed);
 
         // Check breakpoints
@@ -382,10 +418,16 @@ impl ReplayDebugger {
         *self.paused.read().unwrap_or_else(|e| e.into_inner())
     }
     pub fn current_position(&self) -> u64 {
-        *self.current_position.read().unwrap_or_else(|e| e.into_inner())
+        *self
+            .current_position
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
     }
     pub fn event_count(&self) -> usize {
-        self.event_log.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.event_log
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 }
 
@@ -437,7 +479,10 @@ impl ReplayEngine {
     }
 
     pub fn complete_replay(&self, session_id: &str, success: bool) {
-        let mut sessions = self.replay_sessions.write().unwrap_or_else(|e| e.into_inner());
+        let mut sessions = self
+            .replay_sessions
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         if let Some(session) = sessions.get_mut(session_id) {
             session.status = if success {
                 ReplayStatus::Completed

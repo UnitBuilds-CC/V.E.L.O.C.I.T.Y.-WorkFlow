@@ -346,7 +346,10 @@ impl ScalingEngine {
             status: ScalingDecisionStatus::Proposed,
         };
 
-        self.decisions.write().unwrap_or_else(|e| e.into_inner()).push(decision.clone());
+        self.decisions
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(decision.clone());
         self.stats.decisions_made.fetch_add(1, Ordering::Relaxed);
         decision
     }
@@ -438,7 +441,12 @@ impl WorkerPoolScaler {
 
     pub fn evaluate_pool(&self, pool_name: &str) -> Option<ScalingDecision> {
         self.stats.evaluations.fetch_add(1, Ordering::Relaxed);
-        let metrics = self.pool_metrics.read().unwrap_or_else(|e| e.into_inner()).get(pool_name)?.clone();
+        let metrics = self
+            .pool_metrics
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(pool_name)?
+            .clone();
 
         // Record metrics for forecasting
         self.forecaster
@@ -566,7 +574,10 @@ impl CapacityPlanner {
     }
 
     pub fn generate_plan(&self, horizon_days: u32) -> Vec<CapacityPlan> {
-        let limits = self.resource_limits.read().unwrap_or_else(|e| e.into_inner());
+        let limits = self
+            .resource_limits
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         let mut plans = Vec::new();
         for (name, limit) in limits.iter() {
             let metric_name = format!("resource.{}", name);
@@ -615,7 +626,10 @@ impl CapacityPlanner {
                 urgency,
             });
         }
-        self.plans.write().unwrap_or_else(|e| e.into_inner()).extend(plans.clone());
+        self.plans
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .extend(plans.clone());
         plans
     }
 }

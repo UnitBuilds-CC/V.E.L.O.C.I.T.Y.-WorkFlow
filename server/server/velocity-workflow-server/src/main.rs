@@ -14,17 +14,17 @@ use std::sync::Arc;
 
 use clap::Parser;
 
-use velocity_workflow_engine::engine::WorkflowEngine;
-#[cfg(feature = "postgres")]
-use velocity_workflow_engine::db_adapter::DatabaseConfig;
-#[cfg(feature = "postgres")]
-use velocity_workflow_engine::LivePostgresAdapter;
-use velocity_workflow_engine::vctp_transport::{VctpTransport, VctpTransportConfig};
-use velocity_workflow_engine::VctpRpcServer;
-use velocity_server_bootstrap::{ServerMetrics, HttpEndpointConfig};
+use velocity_server_bootstrap::audit::AuditLogger;
 use velocity_server_bootstrap::auth::AuthConfig;
 use velocity_server_bootstrap::rate_limit::RateLimiter;
-use velocity_server_bootstrap::audit::AuditLogger;
+use velocity_server_bootstrap::{HttpEndpointConfig, ServerMetrics};
+#[cfg(feature = "postgres")]
+use velocity_workflow_engine::db_adapter::DatabaseConfig;
+use velocity_workflow_engine::engine::WorkflowEngine;
+use velocity_workflow_engine::vctp_transport::{VctpTransport, VctpTransportConfig};
+#[cfg(feature = "postgres")]
+use velocity_workflow_engine::LivePostgresAdapter;
+use velocity_workflow_engine::VctpRpcServer;
 
 mod http_bench;
 
@@ -186,7 +186,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("  JWT:     HS256 validation enabled");
     }
     if cli.rate_limit_refill > 0.0 {
-        println!("  Rate:    burst={}, refill={}/s", cli.rate_limit_burst, cli.rate_limit_refill);
+        println!(
+            "  Rate:    burst={}, refill={}/s",
+            cli.rate_limit_burst, cli.rate_limit_refill
+        );
     }
     if cli.audit_enabled {
         println!("  Audit:   Structured audit logging enabled");
@@ -275,13 +278,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
             Err(e) => {
-                tracing::warn!("Failed to connect to PostgreSQL (continuing without DB): {}", e);
+                tracing::warn!(
+                    "Failed to connect to PostgreSQL (continuing without DB): {}",
+                    e
+                );
             }
         }
     }
     #[cfg(not(feature = "postgres"))]
     if cli.postgres.is_some() {
-        tracing::warn!("PostgreSQL persistence requested but server was built without 'postgres' feature");
+        tracing::warn!(
+            "PostgreSQL persistence requested but server was built without 'postgres' feature"
+        );
     }
 
     let engine = Arc::new(engine);
@@ -305,23 +313,36 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 for wf in &all {
                     match wf.status {
                         velocity_workflow_engine::engine::WorkflowStatus::Running => running += 1,
-                        velocity_workflow_engine::engine::WorkflowStatus::Completed => completed += 1,
+                        velocity_workflow_engine::engine::WorkflowStatus::Completed => {
+                            completed += 1
+                        }
                         velocity_workflow_engine::engine::WorkflowStatus::Failed => failed += 1,
                         _ => {}
                     }
                 }
                 use std::sync::atomic::Ordering;
                 metrics.workflows_running.store(running, Ordering::Relaxed);
-                metrics.workflows_completed.store(completed, Ordering::Relaxed);
+                metrics
+                    .workflows_completed
+                    .store(completed, Ordering::Relaxed);
                 metrics.workflows_failed.store(failed, Ordering::Relaxed);
                 metrics.steps_total.store(completed * 10, Ordering::Relaxed);
-                let pg_ok = engine.db_adapter().map(|a| a.is_connected()).unwrap_or(false);
+                let pg_ok = engine
+                    .db_adapter()
+                    .map(|a| a.is_connected())
+                    .unwrap_or(false);
                 metrics.pg_connected.store(pg_ok as u64, Ordering::Relaxed);
                 // Step persist latency (latest sample as proxy for all quantiles)
                 let sp_lat = engine.step_persist_latency_us();
-                metrics.step_persist_latency_p50.store(sp_lat, Ordering::Relaxed);
-                metrics.step_persist_latency_p99.store(sp_lat, Ordering::Relaxed);
-                metrics.step_persist_latency_p999.store(sp_lat, Ordering::Relaxed);
+                metrics
+                    .step_persist_latency_p50
+                    .store(sp_lat, Ordering::Relaxed);
+                metrics
+                    .step_persist_latency_p99
+                    .store(sp_lat, Ordering::Relaxed);
+                metrics
+                    .step_persist_latency_p999
+                    .store(sp_lat, Ordering::Relaxed);
                 tokio::time::sleep(tokio::time::Duration::from_secs(5)).await;
             }
         });
@@ -349,7 +370,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Build rate limiter (0 refill = disabled)
     let rate_limiter = if cli.rate_limit_refill > 0.0 {
-        Some(Arc::new(RateLimiter::new(cli.rate_limit_burst, cli.rate_limit_refill)))
+        Some(Arc::new(RateLimiter::new(
+            cli.rate_limit_burst,
+            cli.rate_limit_refill,
+        )))
     } else {
         None
     };
@@ -377,7 +401,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "velocity-workflow-server",
             metrics_for_health,
             endpoint_config,
-        ).await {
+        )
+        .await
+        {
             tracing::error!("Health endpoint error: {}", e);
         }
     });
@@ -413,8 +439,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let key_pem = std::fs::read_to_string(key_path)
                     .map_err(|e| format!("failed to read --tls-key '{}': {}", key_path, e))?;
                 let client_ca_pem = match cli.mtls_ca_cert.as_deref() {
-                    Some(ca_path) => Some(std::fs::read_to_string(ca_path)
-                        .map_err(|e| format!("failed to read --mtls-ca-cert '{}': {}", ca_path, e))?),
+                    Some(ca_path) => Some(std::fs::read_to_string(ca_path).map_err(|e| {
+                        format!("failed to read --mtls-ca-cert '{}': {}", ca_path, e)
+                    })?),
                     None => None,
                 };
                 Some(velocity_workflow_engine::grpc_server::GrpcTlsConfig {
@@ -435,8 +462,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
         tokio::spawn(async move {
             if let Err(e) = velocity_workflow_engine::grpc_server::run_server_with_security(
-                grpc_engine, grpc_addr, security, grpc_tls,
-            ).await {
+                grpc_engine,
+                grpc_addr,
+                security,
+                grpc_tls,
+            )
+            .await
+            {
                 tracing::error!("gRPC server error: {}", e);
             }
         });
@@ -460,9 +492,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // ── Create and run VCTP RPC server ────────────────────────────────────
     let vctp_security = velocity_workflow_engine::vctp_rpc::VctpSecurityConfig {
         auth_required: !cli.api_keys.is_empty() || !cli.jwt_secret.is_empty(),
-        jwt_secret: if cli.jwt_secret.is_empty() { None } else { Some(cli.jwt_secret.clone()) },
-        jwt_issuer: if cli.jwt_issuer.is_empty() { None } else { Some(cli.jwt_issuer.clone()) },
-        jwt_audience: if cli.jwt_audience.is_empty() { None } else { Some(cli.jwt_audience.clone()) },
+        jwt_secret: if cli.jwt_secret.is_empty() {
+            None
+        } else {
+            Some(cli.jwt_secret.clone())
+        },
+        jwt_issuer: if cli.jwt_issuer.is_empty() {
+            None
+        } else {
+            Some(cli.jwt_issuer.clone())
+        },
+        jwt_audience: if cli.jwt_audience.is_empty() {
+            None
+        } else {
+            Some(cli.jwt_audience.clone())
+        },
         api_keys: cli.api_keys.clone(),
         rate_limit_rps: cli.rate_limit_refill as u32,
         rate_limit_burst: cli.rate_limit_burst as u32,
@@ -474,7 +518,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             vctp_security.jwt_secret.is_some()
         );
     }
-    let server = Arc::new(VctpRpcServer::with_security(transport.clone(), engine.clone(), vctp_security));
+    let server = Arc::new(VctpRpcServer::with_security(
+        transport.clone(),
+        engine.clone(),
+        vctp_security,
+    ));
 
     // Handle graceful shutdown on SIGTERM/SIGINT
     let server_shutdown = server.clone();
@@ -482,23 +530,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tokio::spawn(async move {
         tokio::signal::ctrl_c().await.ok();
         tracing::info!("Shutdown signal received — starting graceful shutdown");
-        
+
         // Step 1: Stop accepting new VCTP packets
         tracing::info!("Step 1: Stopping VCTP transport...");
         server_shutdown.shutdown();
-        
+
         // Step 2: Wait for in-flight requests to complete (max 30s)
         tracing::info!("Step 2: Draining in-flight requests (max 30s)...");
         tokio::time::sleep(tokio::time::Duration::from_secs(2)).await;
-        
+
         // Step 3: Flush WAL to disk
         tracing::info!("Step 3: Flushing WAL to disk...");
         let _ = engine_shutdown.sync_wal();
-        
+
         // Step 4: Shutdown engine (flush PG writes, stop task queue)
         tracing::info!("Step 4: Shutting down engine...");
         engine_shutdown.shutdown();
-        
+
         tracing::info!("Graceful shutdown complete");
         std::process::exit(0);
     });

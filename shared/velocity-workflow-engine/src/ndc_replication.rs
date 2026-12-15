@@ -115,7 +115,10 @@ impl ConflictResolver {
 
     /// Get all recorded conflicts.
     pub fn get_conflicts(&self) -> Vec<ReplicationConflict> {
-        self.conflicts.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.conflicts
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     /// Get conflicts for a specific workflow.
@@ -131,12 +134,18 @@ impl ConflictResolver {
 
     /// Clear resolved conflicts.
     pub fn clear_conflicts(&self) {
-        self.conflicts.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        self.conflicts
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
     }
 
     /// Get total conflict count.
     pub fn conflict_count(&self) -> usize {
-        self.conflicts.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.conflicts
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 }
 
@@ -221,7 +230,10 @@ impl TaskAckTracker {
             .or_default()
             .push_back(task_id);
 
-        self.stats.write().unwrap_or_else(|e| e.into_inner()).total_tracked += 1;
+        self.stats
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .total_tracked += 1;
     }
 
     /// Record an acknowledgement from a remote cluster.
@@ -231,9 +243,17 @@ impl TaskAckTracker {
             if let Some(record) = cluster_records.get_mut(&task_id) {
                 record.state = TaskAckState::Acked;
                 record.acked_at_ms = Some(0); // would use real clock
-                self.stats.write().unwrap_or_else(|e| e.into_inner()).total_acked += 1;
+                self.stats
+                    .write()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .total_acked += 1;
                 // Remove from pending sequence
-                if let Some(seq) = self.pending_sequences.write().unwrap_or_else(|e| e.into_inner()).get_mut(&cluster_id) {
+                if let Some(seq) = self
+                    .pending_sequences
+                    .write()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .get_mut(&cluster_id)
+                {
                     seq.retain(|&id| id != task_id);
                 }
                 return true;
@@ -250,14 +270,24 @@ impl TaskAckTracker {
                 record.retry_count += 1;
                 if record.retry_count >= self.max_retries {
                     record.state = TaskAckState::Nacked;
-                    self.stats.write().unwrap_or_else(|e| e.into_inner()).total_nacked += 1;
+                    self.stats
+                        .write()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .total_nacked += 1;
                     // Remove from pending sequence
-                    if let Some(seq) = self.pending_sequences.write().unwrap_or_else(|e| e.into_inner()).get_mut(&cluster_id)
+                    if let Some(seq) = self
+                        .pending_sequences
+                        .write()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .get_mut(&cluster_id)
                     {
                         seq.retain(|&id| id != task_id);
                     }
                 } else {
-                    self.stats.write().unwrap_or_else(|e| e.into_inner()).total_retries += 1;
+                    self.stats
+                        .write()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .total_retries += 1;
                 }
                 return true;
             }
@@ -268,7 +298,10 @@ impl TaskAckTracker {
     /// Detect gaps in the ack sequence for a cluster.
     /// Returns task IDs that appear to be missing (sent but not acked).
     pub fn detect_gaps(&self, cluster_id: u64) -> Vec<u64> {
-        let seqs = self.pending_sequences.read().unwrap_or_else(|e| e.into_inner());
+        let seqs = self
+            .pending_sequences
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         seqs.get(&cluster_id)
             .map(|s| s.iter().copied().collect())
             .unwrap_or_default()
@@ -370,12 +403,18 @@ impl ReplicationDlq {
         let queue = queues.entry(cluster_id).or_default();
         if queue.len() < self.max_queue_size {
             queue.push_back(dlq_task);
-            self.stats.write().unwrap_or_else(|e| e.into_inner()).total_enqueued += 1;
+            self.stats
+                .write()
+                .unwrap_or_else(|e| e.into_inner())
+                .total_enqueued += 1;
         } else {
             // Drop oldest to make room
             queue.pop_front();
             queue.push_back(dlq_task);
-            self.stats.write().unwrap_or_else(|e| e.into_inner()).total_dropped += 1;
+            self.stats
+                .write()
+                .unwrap_or_else(|e| e.into_inner())
+                .total_dropped += 1;
         }
     }
 
@@ -394,7 +433,10 @@ impl ReplicationDlq {
         let mut queues = self.queues.write().unwrap_or_else(|e| e.into_inner());
         let task = queues.get_mut(&cluster_id)?.pop_front();
         if task.is_some() {
-            self.stats.write().unwrap_or_else(|e| e.into_inner()).total_processed += 1;
+            self.stats
+                .write()
+                .unwrap_or_else(|e| e.into_inner())
+                .total_processed += 1;
         }
         task
     }
@@ -411,7 +453,12 @@ impl ReplicationDlq {
 
     /// Get total DLQ size across all clusters.
     pub fn total_size(&self) -> usize {
-        self.queues.read().unwrap_or_else(|e| e.into_inner()).values().map(|q| q.len()).sum()
+        self.queues
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .values()
+            .map(|q| q.len())
+            .sum()
     }
 
     /// Get DLQ statistics.
@@ -462,14 +509,17 @@ impl NamespaceReplicationController {
     pub fn register_namespace(&self, name: &str, target_clusters: Vec<u64>, is_global: bool) {
         let mut targets: HashSet<u64> = target_clusters.into_iter().collect();
         targets.insert(self.local_cluster_id); // always include local
-        self.configs.write().unwrap_or_else(|e| e.into_inner()).insert(
-            name.to_string(),
-            NamespaceReplicationConfig {
-                namespace_name: name.to_string(),
-                replicated_to: targets,
-                is_global,
-            },
-        );
+        self.configs
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(
+                name.to_string(),
+                NamespaceReplicationConfig {
+                    namespace_name: name.to_string(),
+                    replicated_to: targets,
+                    is_global,
+                },
+            );
     }
 
     /// Add a cluster to a namespace's replication targets.
@@ -509,12 +559,21 @@ impl NamespaceReplicationController {
 
     /// Get the replication config for a namespace.
     pub fn get_config(&self, namespace: &str) -> Option<NamespaceReplicationConfig> {
-        self.configs.read().unwrap_or_else(|e| e.into_inner()).get(namespace).cloned()
+        self.configs
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(namespace)
+            .cloned()
     }
 
     /// List all registered namespaces.
     pub fn list_namespaces(&self) -> Vec<String> {
-        self.configs.read().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect()
+        self.configs
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .cloned()
+            .collect()
     }
 
     /// Get the clusters that a namespace is replicated to.
@@ -588,7 +647,10 @@ impl HistoryGapDetector {
                     gap_size: event_id - last - 1,
                     detected_at_ms: 0,
                 };
-                self.gaps.lock().unwrap_or_else(|e| e.into_inner()).push(gap.clone());
+                self.gaps
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .push(gap.clone());
                 last_seen.insert(key, event_id);
                 return Some(gap);
             }
@@ -621,7 +683,10 @@ impl HistoryGapDetector {
 
     /// Clear all tracked state (for testing or reset).
     pub fn reset(&self) {
-        self.last_seen.write().unwrap_or_else(|e| e.into_inner()).clear();
+        self.last_seen
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
         self.gaps.lock().unwrap_or_else(|e| e.into_inner()).clear();
     }
 }
@@ -684,7 +749,10 @@ impl ConsistencyChecker {
         cluster_a: u64,
         cluster_b: u64,
     ) -> ConsistencyCheckResult {
-        let histories = self.cluster_histories.read().unwrap_or_else(|e| e.into_inner());
+        let histories = self
+            .cluster_histories
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         let ha = histories.get(&(workflow_key, cluster_a));
         let hb = histories.get(&(workflow_key, cluster_b));
 
@@ -736,7 +804,10 @@ impl ConsistencyChecker {
 
     /// Count workflows that are inconsistent across any pair of clusters.
     pub fn count_inconsistent_workflows(&self, cluster_ids: &[u64]) -> usize {
-        let histories = self.cluster_histories.read().unwrap_or_else(|e| e.into_inner());
+        let histories = self
+            .cluster_histories
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         let mut workflow_keys: HashSet<u64> = HashSet::new();
         for ((wk, _), _) in histories.iter() {
             workflow_keys.insert(*wk);

@@ -105,8 +105,7 @@ impl TracingConfig {
             log_format: std::env::var("VELOCITY_LOG_FORMAT")
                 .map(|s| LogFormat::parse(&s))
                 .unwrap_or(LogFormat::Compact),
-            log_level: std::env::var("VELOCITY_LOG_LEVEL")
-                .unwrap_or_else(|_| "info".to_string()),
+            log_level: std::env::var("VELOCITY_LOG_LEVEL").unwrap_or_else(|_| "info".to_string()),
             sample_rate: std::env::var("VELOCITY_SAMPLE_RATE")
                 .ok()
                 .and_then(|s| s.parse().ok())
@@ -162,8 +161,8 @@ pub fn init_tracing(config: &TracingConfig) -> TracingGuard {
     use tracing_subscriber::prelude::*;
     use tracing_subscriber::EnvFilter;
 
-    let env_filter = EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new(&config.log_level));
+    let env_filter =
+        EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(&config.log_level));
 
     #[cfg(feature = "otel")]
     {
@@ -195,11 +194,7 @@ pub fn init_tracing(config: &TracingConfig) -> TracingGuard {
 }
 
 #[cfg(feature = "otel")]
-fn init_with_otel(
-    config: &TracingConfig,
-    endpoint: &str,
-    env_filter: EnvFilter,
-) -> TracingGuard {
+fn init_with_otel(config: &TracingConfig, endpoint: &str, env_filter: EnvFilter) -> TracingGuard {
     use opentelemetry::trace::TraceConfig;
     use opentelemetry_otlp::WithExportConfig;
     use opentelemetry_sdk::trace::{self, Sampler};

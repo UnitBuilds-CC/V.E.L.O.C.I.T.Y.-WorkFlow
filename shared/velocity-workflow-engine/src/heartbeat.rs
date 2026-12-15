@@ -179,7 +179,9 @@ impl HeartbeatTracker {
         if !timed_out.is_empty() {
             let mut stats = self.stats.lock().unwrap_or_else(|e| e.into_inner());
             stats.total_timeouts += timed_out.len() as u64;
-            stats.currently_active = stats.currently_active.saturating_sub(timed_out.len() as u64);
+            stats.currently_active = stats
+                .currently_active
+                .saturating_sub(timed_out.len() as u64);
         }
         timed_out
     }

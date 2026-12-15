@@ -85,7 +85,8 @@ impl VelocityClassicClient {
             WorkloadKind::MixedOperations => {
                 let workflow_id = self.start_workflow_raw(wf_id, workload_name).await?;
                 for i in 0..10 {
-                    self.signal_workflow(&workflow_id, "data", "payload").await?;
+                    self.signal_workflow(&workflow_id, "data", "payload")
+                        .await?;
                     if i % 3 == 0 {
                         let _ = self.query_workflow(&workflow_id, "status").await;
                     }
@@ -108,7 +109,10 @@ impl VelocityClassicClient {
                 return Ok(());
             }
         }
-        Err(format!("Workflow {} did not complete within timeout", wf_id))
+        Err(format!(
+            "Workflow {} did not complete within timeout",
+            wf_id
+        ))
     }
 
     async fn start_workflow_raw(&self, wf_id: &str, wf_type: &str) -> Result<String, String> {
@@ -128,7 +132,10 @@ impl VelocityClassicClient {
         if !resp.status().is_success() {
             let status = resp.status();
             let body = resp.text().await.unwrap_or_default();
-            return Err(format!("start_workflow {} returned {}: {}", wf_id, status, body));
+            return Err(format!(
+                "start_workflow {} returned {}: {}",
+                wf_id, status, body
+            ));
         }
 
         let result: serde_json::Value = resp
@@ -151,7 +158,11 @@ impl VelocityClassicClient {
             .map_err(|e| format!("get_workflow {} failed: {}", workflow_id, e))?;
 
         if !resp.status().is_success() {
-            return Err(format!("get_workflow {} returned {}", workflow_id, resp.status()));
+            return Err(format!(
+                "get_workflow {} returned {}",
+                workflow_id,
+                resp.status()
+            ));
         }
 
         let result: serde_json::Value = resp
@@ -173,7 +184,10 @@ impl VelocityClassicClient {
     ) -> Result<(), String> {
         let resp = self
             .http
-            .post(format!("{}/api/workflows/{}/signal", self.base_url, workflow_id))
+            .post(format!(
+                "{}/api/workflows/{}/signal",
+                self.base_url, workflow_id
+            ))
             .json(&serde_json::json!({
                 "signal_name": signal_name,
                 "input": input
@@ -196,7 +210,10 @@ impl VelocityClassicClient {
     async fn query_workflow(&self, workflow_id: &str, query_type: &str) -> Result<String, String> {
         let resp = self
             .http
-            .post(format!("{}/api/workflows/{}/query", self.base_url, workflow_id))
+            .post(format!(
+                "{}/api/workflows/{}/query",
+                self.base_url, workflow_id
+            ))
             .json(&serde_json::json!({
                 "query_type": query_type,
                 "input": null

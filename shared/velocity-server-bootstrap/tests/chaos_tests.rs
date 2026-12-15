@@ -6,9 +6,9 @@
 use std::sync::Arc;
 use std::thread;
 
+use velocity_server_bootstrap::audit::{AuditEntry, AuditEvent, AuditLogger};
 use velocity_server_bootstrap::auth::{self, AuthConfig, AuthResult, HttpRequestHeaders};
 use velocity_server_bootstrap::rate_limit::RateLimiter;
-use velocity_server_bootstrap::audit::{AuditEntry, AuditEvent, AuditLogger};
 
 // ─── Auth Chaos Tests ────────────────────────────────────────────────────────
 

@@ -323,7 +323,10 @@ impl WorkflowResetter {
     pub fn execute_reset(&self, spec: &ResetSpec, current_last_event_id: u64) -> ResetResult {
         // Check idempotency
         {
-            let mut processed = self.processed_requests.lock().unwrap_or_else(|e| e.into_inner());
+            let mut processed = self
+                .processed_requests
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
             if processed.contains(&spec.request_id) {
                 return ResetResult {
                     reset_id: 0,
@@ -424,7 +427,10 @@ impl WorkflowResetter {
             error: None,
         };
 
-        self.reset_results.lock().unwrap_or_else(|e| e.into_inner()).push(result.clone());
+        self.reset_results
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(result.clone());
         self.total_resets.fetch_add(1, Ordering::Relaxed);
         self.total_signals_reapplied
             .fetch_add(signals_reapplied, Ordering::Relaxed);
@@ -451,7 +457,10 @@ impl WorkflowResetter {
         reset_to_event_id: u64,
         specific_ids: &HashSet<u64>,
     ) -> u64 {
-        let mut signals = self.pending_signals.lock().unwrap_or_else(|e| e.into_inner());
+        let mut signals = self
+            .pending_signals
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         if let Some(pending) = signals.get_mut(&workflow_key) {
             let mut count = 0;
             for signal in pending.iter_mut() {
@@ -593,7 +602,10 @@ impl WorkflowResetter {
 
     /// Get all reset results.
     pub fn get_reset_results(&self) -> Vec<ResetResult> {
-        self.reset_results.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.reset_results
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     /// Total resets for a specific workflow.

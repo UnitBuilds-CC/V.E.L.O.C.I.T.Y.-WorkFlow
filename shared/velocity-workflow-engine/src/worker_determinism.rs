@@ -106,7 +106,10 @@ impl DeterminismChecker {
     /// Record a side effect.
     pub fn record_side_effect(&self, operation: &str, result: &[u8], timestamp: u64) -> u64 {
         let mut effects = self.side_effects.lock().unwrap_or_else(|e| e.into_inner());
-        let mut idx = self.side_effect_index.lock().unwrap_or_else(|e| e.into_inner());
+        let mut idx = self
+            .side_effect_index
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let id = *idx;
         *idx += 1;
 
@@ -186,33 +189,54 @@ impl DeterminismChecker {
 
     /// Get total violation count.
     pub fn violation_count(&self) -> usize {
-        self.violations.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.violations
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     /// Get side effect count.
     pub fn side_effect_count(&self) -> usize {
-        self.side_effects.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.side_effects
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     /// Clear all violations.
     pub fn clear_violations(&self) {
-        self.violations.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        self.violations
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
     }
 
     /// Clear all side effects.
     pub fn clear_side_effects(&self) {
-        self.side_effects.lock().unwrap_or_else(|e| e.into_inner()).clear();
-        *self.side_effect_index.lock().unwrap_or_else(|e| e.into_inner()) = 0;
+        self.side_effects
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
+        *self
+            .side_effect_index
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = 0;
     }
 
     /// Get all violations.
     pub fn all_violations(&self) -> Vec<DeterminismViolation> {
-        self.violations.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.violations
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     /// Get all side effects.
     pub fn all_side_effects(&self) -> Vec<RecordedSideEffect> {
-        self.side_effects.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.side_effects
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     /// Check if in replay mode.

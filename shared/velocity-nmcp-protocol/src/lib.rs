@@ -17,5 +17,8 @@ pub mod ws;
 
 // Re-export all public types at the crate root for convenience.
 pub use frame::*;
-pub use shmem::{ShmemBuffer, NmcpShmemServer, NmcpShmemClient, SHMEM_BUFFER_SIZE, MAX_REQ_PAYLOAD, MAX_RES_PAYLOAD};
-pub use ws::{NmcpWebSocketServer, NmcpWebSocketClient};
+pub use shmem::{
+    NmcpShmemClient, NmcpShmemServer, ShmemBuffer, MAX_REQ_PAYLOAD, MAX_RES_PAYLOAD,
+    SHMEM_BUFFER_SIZE,
+};
+pub use ws::{NmcpWebSocketClient, NmcpWebSocketServer};

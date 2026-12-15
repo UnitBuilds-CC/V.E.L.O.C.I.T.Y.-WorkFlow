@@ -586,7 +586,10 @@ impl WorkflowExecutionTracker {
 
     /// Set SLO for a workflow type.
     pub fn set_slo(&self, workflow_type_id: u64, slo: SloDefinition) {
-        let mut stats = self.stats_by_type.write().unwrap_or_else(|e| e.into_inner());
+        let mut stats = self
+            .stats_by_type
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         let entry = stats
             .entry(workflow_type_id)
             .or_insert_with(|| WorkflowExecutionStats::new(workflow_type_id));
@@ -596,7 +599,10 @@ impl WorkflowExecutionTracker {
     /// Record a workflow start.
     pub fn record_start(&self, workflow_type_id: u64) {
         self.global_started.fetch_add(1, Ordering::Relaxed);
-        let mut stats = self.stats_by_type.write().unwrap_or_else(|e| e.into_inner());
+        let mut stats = self
+            .stats_by_type
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         let entry = stats
             .entry(workflow_type_id)
             .or_insert_with(|| WorkflowExecutionStats::new(workflow_type_id));
@@ -606,8 +612,14 @@ impl WorkflowExecutionTracker {
     /// Record a successful workflow completion.
     pub fn record_completion(&self, workflow_type_id: u64, latency_ms: u64) {
         self.global_completed.fetch_add(1, Ordering::Relaxed);
-        self.global_latency.write().unwrap_or_else(|e| e.into_inner()).observe(latency_ms);
-        let mut stats = self.stats_by_type.write().unwrap_or_else(|e| e.into_inner());
+        self.global_latency
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .observe(latency_ms);
+        let mut stats = self
+            .stats_by_type
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         let entry = stats
             .entry(workflow_type_id)
             .or_insert_with(|| WorkflowExecutionStats::new(workflow_type_id));
@@ -617,7 +629,10 @@ impl WorkflowExecutionTracker {
     /// Record a workflow failure.
     pub fn record_failure(&self, workflow_type_id: u64) {
         self.global_failed.fetch_add(1, Ordering::Relaxed);
-        let mut stats = self.stats_by_type.write().unwrap_or_else(|e| e.into_inner());
+        let mut stats = self
+            .stats_by_type
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         let entry = stats
             .entry(workflow_type_id)
             .or_insert_with(|| WorkflowExecutionStats::new(workflow_type_id));
@@ -627,7 +642,10 @@ impl WorkflowExecutionTracker {
     /// Record a workflow cancellation.
     pub fn record_cancellation(&self, workflow_type_id: u64) {
         self.global_canceled.fetch_add(1, Ordering::Relaxed);
-        let mut stats = self.stats_by_type.write().unwrap_or_else(|e| e.into_inner());
+        let mut stats = self
+            .stats_by_type
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         let entry = stats
             .entry(workflow_type_id)
             .or_insert_with(|| WorkflowExecutionStats::new(workflow_type_id));
@@ -637,7 +655,10 @@ impl WorkflowExecutionTracker {
     /// Record a workflow timeout.
     pub fn record_timeout(&self, workflow_type_id: u64) {
         self.global_timed_out.fetch_add(1, Ordering::Relaxed);
-        let mut stats = self.stats_by_type.write().unwrap_or_else(|e| e.into_inner());
+        let mut stats = self
+            .stats_by_type
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         let entry = stats
             .entry(workflow_type_id)
             .or_insert_with(|| WorkflowExecutionStats::new(workflow_type_id));
@@ -647,7 +668,10 @@ impl WorkflowExecutionTracker {
     /// Record a workflow termination.
     pub fn record_termination(&self, workflow_type_id: u64) {
         self.global_terminated.fetch_add(1, Ordering::Relaxed);
-        let mut stats = self.stats_by_type.write().unwrap_or_else(|e| e.into_inner());
+        let mut stats = self
+            .stats_by_type
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         let entry = stats
             .entry(workflow_type_id)
             .or_insert_with(|| WorkflowExecutionStats::new(workflow_type_id));
@@ -671,7 +695,10 @@ impl WorkflowExecutionTracker {
         let canceled = self.global_canceled.load(Ordering::Relaxed);
         let timed_out = self.global_timed_out.load(Ordering::Relaxed);
         let terminated = self.global_terminated.load(Ordering::Relaxed);
-        let latency = self.global_latency.read().unwrap_or_else(|e| e.into_inner());
+        let latency = self
+            .global_latency
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
 
         TrackerGlobalSummary {
             started,
@@ -690,7 +717,12 @@ impl WorkflowExecutionTracker {
 
     /// Get all workflow types being tracked.
     pub fn tracked_types(&self) -> Vec<u64> {
-        self.stats_by_type.read().unwrap_or_else(|e| e.into_inner()).keys().copied().collect()
+        self.stats_by_type
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .copied()
+            .collect()
     }
 
     /// Get SLO compliance report for all tracked workflow types.
@@ -726,14 +758,20 @@ impl WorkflowExecutionTracker {
 
     /// Reset all statistics.
     pub fn reset_all(&self) {
-        self.stats_by_type.write().unwrap_or_else(|e| e.into_inner()).clear();
+        self.stats_by_type
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
         self.global_started.store(0, Ordering::Relaxed);
         self.global_completed.store(0, Ordering::Relaxed);
         self.global_failed.store(0, Ordering::Relaxed);
         self.global_canceled.store(0, Ordering::Relaxed);
         self.global_timed_out.store(0, Ordering::Relaxed);
         self.global_terminated.store(0, Ordering::Relaxed);
-        self.global_latency.write().unwrap_or_else(|e| e.into_inner()).reset();
+        self.global_latency
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .reset();
     }
 }
 

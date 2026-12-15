@@ -81,8 +81,12 @@ impl UpdateClient {
     }
 
     /// Register a named update handler.
-    pub fn register_handler<F>(&mut self, name: &str, handler: F, validator: Option<Box<dyn Fn(&Vec<u8>) -> bool + Send + Sync>>)
-    where
+    pub fn register_handler<F>(
+        &mut self,
+        name: &str,
+        handler: F,
+        validator: Option<Box<dyn Fn(&Vec<u8>) -> bool + Send + Sync>>,
+    ) where
         F: Fn(Vec<u8>) -> Result<Vec<u8>, String> + Send + Sync + 'static,
     {
         let h = UpdateHandler {
@@ -90,7 +94,10 @@ impl UpdateClient {
             handler: Box::new(handler),
             validator,
         };
-        self.handlers.lock().unwrap().insert(name.to_string(), Arc::new(h));
+        self.handlers
+            .lock()
+            .unwrap()
+            .insert(name.to_string(), Arc::new(h));
     }
 
     /// Execute a workflow update.
@@ -101,10 +108,14 @@ impl UpdateClient {
         args: Vec<u8>,
         _wait_policy: UpdateWaitPolicy,
     ) -> UpdateResult {
-        let uid = format!("update-{}-{}", workflow_key, std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_millis());
+        let uid = format!(
+            "update-{}-{}",
+            workflow_key,
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_millis()
+        );
         let start = std::time::Instant::now();
 
         let handlers = self.handlers.lock().unwrap();
@@ -115,10 +126,16 @@ impl UpdateClient {
                     update_id: uid.clone(),
                     status: UpdateStatus::Rejected,
                     result: None,
-                    error: Some(format!("No handler registered for update '{}'", update_name)),
+                    error: Some(format!(
+                        "No handler registered for update '{}'",
+                        update_name
+                    )),
                     duration_ms: start.elapsed().as_secs_f64() * 1000.0,
                 };
-                self.pending.lock().unwrap().insert(uid.clone(), result.clone());
+                self.pending
+                    .lock()
+                    .unwrap()
+                    .insert(uid.clone(), result.clone());
                 return result;
             }
         };
@@ -134,7 +151,10 @@ impl UpdateClient {
                     error: Some("Update validation failed".to_string()),
                     duration_ms: start.elapsed().as_secs_f64() * 1000.0,
                 };
-                self.pending.lock().unwrap().insert(uid.clone(), result.clone());
+                self.pending
+                    .lock()
+                    .unwrap()
+                    .insert(uid.clone(), result.clone());
                 return result;
             }
         }
@@ -157,7 +177,10 @@ impl UpdateClient {
             },
         };
 
-        self.pending.lock().unwrap().insert(uid.clone(), result.clone());
+        self.pending
+            .lock()
+            .unwrap()
+            .insert(uid.clone(), result.clone());
         result
     }
 
@@ -186,7 +209,8 @@ mod tests {
         let mut client = UpdateClient::new("localhost:7234");
         client.register_handler("echo", |args| Ok(args), None);
 
-        let result = client.execute_update(1, "echo", b"hello".to_vec(), UpdateWaitPolicy::Completed);
+        let result =
+            client.execute_update(1, "echo", b"hello".to_vec(), UpdateWaitPolicy::Completed);
         assert_eq!(result.status, UpdateStatus::Completed);
         assert_eq!(result.result, Some(b"hello".to_vec()));
     }

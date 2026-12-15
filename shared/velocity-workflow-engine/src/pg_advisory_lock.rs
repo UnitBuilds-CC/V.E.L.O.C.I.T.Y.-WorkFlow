@@ -153,7 +153,10 @@ impl InMemoryAdvisoryBackend {
     }
 
     pub fn held_lock_count(&self) -> usize {
-        self.shared_locks.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.shared_locks
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 }
 
@@ -192,7 +195,10 @@ impl AdvisoryLockBackend for InMemoryAdvisoryBackend {
     }
 
     fn is_lock_held(&self, key: i64) -> bool {
-        self.shared_locks.read().unwrap_or_else(|e| e.into_inner()).contains_key(&key)
+        self.shared_locks
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains_key(&key)
     }
 
     fn backend_name(&self) -> &str {
@@ -251,7 +257,11 @@ impl std::fmt::Display for AdvisoryLockError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::ContentionTimeout { key, retries } => {
-                write!(f, "advisory lock 0x{:x} timed out after {} retries", *key as u64, retries)
+                write!(
+                    f,
+                    "advisory lock 0x{:x} timed out after {} retries",
+                    *key as u64, retries
+                )
             }
             Self::DatabaseError(msg) => write!(f, "advisory lock DB error: {}", msg),
             Self::NotLeader { role } => write!(f, "not the leader for role '{}'", role),
@@ -309,7 +319,10 @@ impl PgAdvisoryLockManager {
         for attempt in 0..=self.config.max_retries {
             match self.backend.try_advisory_lock(key) {
                 AdvisoryLockResult::Acquired => {
-                    self.held_locks.lock().unwrap_or_else(|e| e.into_inner()).insert(key, Instant::now());
+                    self.held_locks
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .insert(key, Instant::now());
                     self.stats.locks_acquired.fetch_add(1, Ordering::Relaxed);
                     return Ok(());
                 }
@@ -344,16 +357,15 @@ impl PgAdvisoryLockManager {
     pub fn release_lock(&self, key: i64) -> Result<(), AdvisoryLockError> {
         match self.backend.advisory_unlock(key) {
             AdvisoryLockResult::Acquired => {
-                self.held_locks.lock().unwrap_or_else(|e| e.into_inner()).remove(&key);
+                self.held_locks
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .remove(&key);
                 self.stats.locks_released.fetch_add(1, Ordering::Relaxed);
                 Ok(())
             }
-            AdvisoryLockResult::AlreadyLocked => {
-                Err(AdvisoryLockError::NotHeld { key })
-            }
-            AdvisoryLockResult::DatabaseError(msg) => {
-                Err(AdvisoryLockError::DatabaseError(msg))
-            }
+            AdvisoryLockResult::AlreadyLocked => Err(AdvisoryLockError::NotHeld { key }),
+            AdvisoryLockResult::DatabaseError(msg) => Err(AdvisoryLockError::DatabaseError(msg)),
         }
     }
 
@@ -361,14 +373,15 @@ impl PgAdvisoryLockManager {
     pub fn try_lock(&self, key: i64) -> Result<bool, AdvisoryLockError> {
         match self.backend.try_advisory_lock(key) {
             AdvisoryLockResult::Acquired => {
-                self.held_locks.lock().unwrap_or_else(|e| e.into_inner()).insert(key, Instant::now());
+                self.held_locks
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .insert(key, Instant::now());
                 self.stats.locks_acquired.fetch_add(1, Ordering::Relaxed);
                 Ok(true)
             }
             AdvisoryLockResult::AlreadyLocked => Ok(false),
-            AdvisoryLockResult::DatabaseError(msg) => {
-                Err(AdvisoryLockError::DatabaseError(msg))
-            }
+            AdvisoryLockResult::DatabaseError(msg) => Err(AdvisoryLockError::DatabaseError(msg)),
         }
     }
 
@@ -376,17 +389,25 @@ impl PgAdvisoryLockManager {
     pub fn release_all(&self) -> Result<(), AdvisoryLockError> {
         match self.backend.advisory_unlock_all() {
             AdvisoryLockResult::Acquired => {
-                let released = self.held_locks.lock().unwrap_or_else(|e| e.into_inner()).len();
-                self.held_locks.lock().unwrap_or_else(|e| e.into_inner()).clear();
-                self.leader_roles.lock().unwrap_or_else(|e| e.into_inner()).clear();
+                let released = self
+                    .held_locks
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .len();
+                self.held_locks
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .clear();
+                self.leader_roles
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .clear();
                 self.stats
                     .locks_released
                     .fetch_add(released as u64, Ordering::Relaxed);
                 Ok(())
             }
-            AdvisoryLockResult::DatabaseError(msg) => {
-                Err(AdvisoryLockError::DatabaseError(msg))
-            }
+            AdvisoryLockResult::DatabaseError(msg) => Err(AdvisoryLockError::DatabaseError(msg)),
             _ => Ok(()),
         }
     }
@@ -404,7 +425,9 @@ impl PgAdvisoryLockManager {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .insert(role.to_string(), lease_expires);
-        self.stats.leader_elections_won.fetch_add(1, Ordering::Relaxed);
+        self.stats
+            .leader_elections_won
+            .fetch_add(1, Ordering::Relaxed);
         Ok(lease_expires)
     }
 
@@ -412,7 +435,9 @@ impl PgAdvisoryLockManager {
     pub fn heartbeat_leadership(&self, role: &str) -> Result<Instant, AdvisoryLockError> {
         let roles = self.leader_roles.lock().unwrap_or_else(|e| e.into_inner());
         if !roles.contains_key(role) {
-            self.stats.leader_elections_lost.fetch_add(1, Ordering::Relaxed);
+            self.stats
+                .leader_elections_lost
+                .fetch_add(1, Ordering::Relaxed);
             return Err(AdvisoryLockError::NotLeader {
                 role: role.to_string(),
             });
@@ -433,15 +458,18 @@ impl PgAdvisoryLockManager {
             }
             AdvisoryLockResult::AlreadyLocked => {
                 // Someone else took the lock — we lost leadership
-                self.leader_roles.lock().unwrap_or_else(|e| e.into_inner()).remove(role);
-                self.stats.leader_elections_lost.fetch_add(1, Ordering::Relaxed);
+                self.leader_roles
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .remove(role);
+                self.stats
+                    .leader_elections_lost
+                    .fetch_add(1, Ordering::Relaxed);
                 Err(AdvisoryLockError::NotLeader {
                     role: role.to_string(),
                 })
             }
-            AdvisoryLockResult::DatabaseError(msg) => {
-                Err(AdvisoryLockError::DatabaseError(msg))
-            }
+            AdvisoryLockResult::DatabaseError(msg) => Err(AdvisoryLockError::DatabaseError(msg)),
         }
     }
 
@@ -458,7 +486,10 @@ impl PgAdvisoryLockManager {
     /// Relinquish leadership for a role.
     pub fn relinquish_leadership(&self, role: &str) -> Result<(), AdvisoryLockError> {
         let key = leader_election_key(role);
-        self.leader_roles.lock().unwrap_or_else(|e| e.into_inner()).remove(role);
+        self.leader_roles
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(role);
         self.release_lock(key)
     }
 
@@ -512,8 +543,16 @@ impl PgAdvisoryLockManager {
             leader_elections_won: self.stats.leader_elections_won.load(Ordering::Relaxed),
             leader_elections_lost: self.stats.leader_elections_lost.load(Ordering::Relaxed),
             leader_heartbeats: self.stats.leader_heartbeats.load(Ordering::Relaxed),
-            currently_held_locks: self.held_locks.lock().unwrap_or_else(|e| e.into_inner()).len(),
-            currently_leader: self.leader_roles.lock().unwrap_or_else(|e| e.into_inner()).len(),
+            currently_held_locks: self
+                .held_locks
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .len(),
+            currently_leader: self
+                .leader_roles
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .len(),
         }
     }
 
@@ -580,10 +619,7 @@ pub struct WorkflowRowLock;
 
 impl WorkflowRowLock {
     /// Generate a SELECT query for a workflow with row-level locking.
-    pub fn select_workflow_locked(
-        workflow_key: u64,
-        strategy: RowLockStrategy,
-    ) -> String {
+    pub fn select_workflow_locked(workflow_key: u64, strategy: RowLockStrategy) -> String {
         format!(
             "SELECT workflow_key, status, input, created_at, updated_at \
              FROM workflows WHERE workflow_key = {} {}",
@@ -694,7 +730,10 @@ mod tests {
     #[test]
     fn test_contention_between_instances() {
         let shared = new_shared_lock_state();
-        let backend1 = Arc::new(InMemoryAdvisoryBackend::with_shared_state(shared.clone(), "instance-1"));
+        let backend1 = Arc::new(InMemoryAdvisoryBackend::with_shared_state(
+            shared.clone(),
+            "instance-1",
+        ));
         let config = AdvisoryLockConfig {
             max_retries: 0, // Don't retry — fail immediately
             initial_backoff: Duration::from_millis(1),
@@ -705,11 +744,17 @@ mod tests {
         };
         let mgr1 = PgAdvisoryLockManager::new(backend1, config);
 
-        let backend2 = Arc::new(InMemoryAdvisoryBackend::with_shared_state(shared, "instance-2"));
-        let mgr2 = PgAdvisoryLockManager::new(backend2, AdvisoryLockConfig {
-            max_retries: 0,
-            ..AdvisoryLockConfig::default()
-        });
+        let backend2 = Arc::new(InMemoryAdvisoryBackend::with_shared_state(
+            shared,
+            "instance-2",
+        ));
+        let mgr2 = PgAdvisoryLockManager::new(
+            backend2,
+            AdvisoryLockConfig {
+                max_retries: 0,
+                ..AdvisoryLockConfig::default()
+            },
+        );
 
         let key = 999;
 
@@ -718,7 +763,10 @@ mod tests {
 
         // Instance 2 should fail (no retries)
         let result = mgr2.try_lock(key).unwrap();
-        assert!(!result, "Instance 2 should not acquire lock held by instance 1");
+        assert!(
+            !result,
+            "Instance 2 should not acquire lock held by instance 1"
+        );
 
         let stats2 = mgr2.stats();
         assert_eq!(stats2.lock_contentions, 0); // try_lock doesn't count contention
@@ -727,7 +775,10 @@ mod tests {
     #[test]
     fn test_contention_with_retry() {
         let shared = new_shared_lock_state();
-        let backend1 = Arc::new(InMemoryAdvisoryBackend::with_shared_state(shared.clone(), "instance-1"));
+        let backend1 = Arc::new(InMemoryAdvisoryBackend::with_shared_state(
+            shared.clone(),
+            "instance-1",
+        ));
         let config = AdvisoryLockConfig {
             max_retries: 5,
             initial_backoff: Duration::from_millis(1),
@@ -738,7 +789,10 @@ mod tests {
         };
         let mgr1 = PgAdvisoryLockManager::new(backend1, config.clone());
 
-        let backend2 = Arc::new(InMemoryAdvisoryBackend::with_shared_state(shared, "instance-2"));
+        let backend2 = Arc::new(InMemoryAdvisoryBackend::with_shared_state(
+            shared,
+            "instance-2",
+        ));
         let mgr2 = PgAdvisoryLockManager::new(backend2, config);
 
         let key = 888;
@@ -822,8 +876,14 @@ mod tests {
     #[test]
     fn test_leader_election_contention() {
         let shared = new_shared_lock_state();
-        let backend1 = Arc::new(InMemoryAdvisoryBackend::with_shared_state(shared.clone(), "instance-1"));
-        let backend2 = Arc::new(InMemoryAdvisoryBackend::with_shared_state(shared, "instance-2"));
+        let backend1 = Arc::new(InMemoryAdvisoryBackend::with_shared_state(
+            shared.clone(),
+            "instance-1",
+        ));
+        let backend2 = Arc::new(InMemoryAdvisoryBackend::with_shared_state(
+            shared,
+            "instance-2",
+        ));
         let config = AdvisoryLockConfig {
             max_retries: 0,
             initial_backoff: Duration::from_millis(1),
@@ -877,8 +937,14 @@ mod tests {
     #[test]
     fn test_workflow_lock_contention_between_instances() {
         let shared = new_shared_lock_state();
-        let backend1 = Arc::new(InMemoryAdvisoryBackend::with_shared_state(shared.clone(), "instance-1"));
-        let backend2 = Arc::new(InMemoryAdvisoryBackend::with_shared_state(shared, "instance-2"));
+        let backend1 = Arc::new(InMemoryAdvisoryBackend::with_shared_state(
+            shared.clone(),
+            "instance-1",
+        ));
+        let backend2 = Arc::new(InMemoryAdvisoryBackend::with_shared_state(
+            shared,
+            "instance-2",
+        ));
         let config = AdvisoryLockConfig {
             max_retries: 0,
             ..AdvisoryLockConfig::default()
@@ -928,8 +994,14 @@ mod tests {
     #[test]
     fn test_migration_lock_contention() {
         let shared = new_shared_lock_state();
-        let backend1 = Arc::new(InMemoryAdvisoryBackend::with_shared_state(shared.clone(), "instance-1"));
-        let backend2 = Arc::new(InMemoryAdvisoryBackend::with_shared_state(shared, "instance-2"));
+        let backend1 = Arc::new(InMemoryAdvisoryBackend::with_shared_state(
+            shared.clone(),
+            "instance-1",
+        ));
+        let backend2 = Arc::new(InMemoryAdvisoryBackend::with_shared_state(
+            shared,
+            "instance-2",
+        ));
         let config = AdvisoryLockConfig {
             max_retries: 0,
             ..AdvisoryLockConfig::default()
@@ -981,7 +1053,10 @@ mod tests {
     #[test]
     fn test_row_lock_strategy_sql() {
         assert_eq!(RowLockStrategy::BlockAndWait.sql_clause(), "FOR UPDATE");
-        assert_eq!(RowLockStrategy::SkipLocked.sql_clause(), "FOR UPDATE SKIP LOCKED");
+        assert_eq!(
+            RowLockStrategy::SkipLocked.sql_clause(),
+            "FOR UPDATE SKIP LOCKED"
+        );
         assert_eq!(RowLockStrategy::NoWait.sql_clause(), "FOR UPDATE NOWAIT");
         assert_eq!(RowLockStrategy::ShareLock.sql_clause(), "FOR SHARE");
     }
@@ -1050,7 +1125,10 @@ mod tests {
         }
 
         // Only instance 0 should hold the lock
-        assert_eq!(acquired_count, 0, "No other instance should acquire the lock");
+        assert_eq!(
+            acquired_count, 0,
+            "No other instance should acquire the lock"
+        );
         assert_eq!(contention_count, 19, "All other instances should timeout");
 
         // Check stats

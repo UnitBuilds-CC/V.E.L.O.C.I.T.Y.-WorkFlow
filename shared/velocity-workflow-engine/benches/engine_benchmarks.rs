@@ -163,11 +163,7 @@ fn bench_indexed(
 
 /// Helper: create a temp WAL path for benchmarks.
 fn bench_wal_path(suffix: &str) -> String {
-    let dir = std::env::temp_dir().join(format!(
-        "vel_bench_{}_{}",
-        suffix,
-        std::process::id()
-    ));
+    let dir = std::env::temp_dir().join(format!("vel_bench_{}_{}", suffix, std::process::id()));
     let _ = std::fs::create_dir_all(&dir);
     dir.join(format!("bench_{}.wal", suffix))
         .to_string_lossy()
@@ -310,10 +306,15 @@ fn t1_task_queue_poll() -> BenchResult {
 fn t1_timer_schedule() -> BenchResult {
     let te = TimerEngine::new();
     let mut wk = 0u64;
-    bench("T1 timer_schedule", 10_000, Duration::from_millis(200), || {
-        let _ = te.schedule(black_box(wk), Duration::from_secs(60));
-        wk += 1;
-    })
+    bench(
+        "T1 timer_schedule",
+        10_000,
+        Duration::from_millis(200),
+        || {
+            let _ = te.schedule(black_box(wk), Duration::from_secs(60));
+            wk += 1;
+        },
+    )
 }
 
 fn t1_query_execution() -> BenchResult {
@@ -389,13 +390,18 @@ fn t1_namespace_register() -> BenchResult {
 }
 
 fn t1_merkle_compute() -> BenchResult {
-    bench_indexed("T1 merkle_compute", 5_000, Duration::from_millis(200), |i| {
-        let mut slab = SlabHeader::new(1, 1, 256);
-        for step in 0..(i % 64) {
-            slab.mark_step_completed(step);
-        }
-        black_box(slab.merkle_root);
-    })
+    bench_indexed(
+        "T1 merkle_compute",
+        5_000,
+        Duration::from_millis(200),
+        |i| {
+            let mut slab = SlabHeader::new(1, 1, 256);
+            for step in 0..(i % 64) {
+                slab.mark_step_completed(step);
+            }
+            black_box(slab.merkle_root);
+        },
+    )
 }
 
 fn t1_bitmask_operations() -> BenchResult {
@@ -752,8 +758,7 @@ fn t2f_wal_recovery() -> BenchResult {
         100,
         Duration::from_millis(200),
         || {
-            let engine =
-                WorkflowEngine::with_wal(&wal_path, 64 * 1024 * 1024).expect("WAL open");
+            let engine = WorkflowEngine::with_wal(&wal_path, 64 * 1024 * 1024).expect("WAL open");
             let (records, workflows) = engine.recover_from_wal().expect("WAL replay");
             black_box(records);
             black_box(workflows);
@@ -768,9 +773,7 @@ fn t2f_wal_recovery() -> BenchResult {
 
 fn t2g_concurrent_workflow_wal() -> BenchResult {
     let wal_path = bench_wal_path("t2g_concurrent");
-    let engine = Arc::new(
-        WorkflowEngine::with_wal(&wal_path, 64 * 1024 * 1024).expect("WAL open"),
-    );
+    let engine = Arc::new(WorkflowEngine::with_wal(&wal_path, 64 * 1024 * 1024).expect("WAL open"));
     let num_threads = 4;
     let iters_per_thread = 1_000;
 
@@ -898,9 +901,7 @@ fn main() {
     println!("║  TIER 2D — DIRECT EXECUTION (skip task queue) — EMBEDDED MODE                                                                                  ║");
     println!("║                                                                                                                                                ║");
 
-    let t2d_results: Vec<BenchResult> = vec![
-        t2d_step_completion_direct_batched(),
-    ];
+    let t2d_results: Vec<BenchResult> = vec![t2d_step_completion_direct_batched()];
 
     for r in &t2d_results {
         r.print_row();
@@ -926,9 +927,7 @@ fn main() {
     println!("║  TIER 2F — WAL RECOVERY (crash → replay)                                                                                                       ║");
     println!("║                                                                                                                                                ║");
 
-    let t2f_results: Vec<BenchResult> = vec![
-        t2f_wal_recovery(),
-    ];
+    let t2f_results: Vec<BenchResult> = vec![t2f_wal_recovery()];
 
     for r in &t2f_results {
         r.print_row();
@@ -939,9 +938,7 @@ fn main() {
     println!("║  TIER 2G — CONCURRENT WITH WAL                                                                                                                 ║");
     println!("║                                                                                                                                                ║");
 
-    let t2g_results: Vec<BenchResult> = vec![
-        t2g_concurrent_workflow_wal(),
-    ];
+    let t2g_results: Vec<BenchResult> = vec![t2g_concurrent_workflow_wal()];
 
     for r in &t2g_results {
         r.print_row();

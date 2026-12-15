@@ -67,7 +67,10 @@ pub struct Dot {
 
 impl Dot {
     pub const fn new(replica_id: u16, counter: u64) -> Self {
-        Self { replica_id, counter }
+        Self {
+            replica_id,
+            counter,
+        }
     }
 }
 
@@ -87,7 +90,10 @@ impl Default for AworSetEntry {
     fn default() -> Self {
         Self {
             key: 0,
-            dot: Dot { replica_id: 0, counter: 0 },
+            dot: Dot {
+                replica_id: 0,
+                counter: 0,
+            },
             occupied: false,
         }
     }
@@ -136,10 +142,16 @@ impl AWORSet {
             tombstone_count: 0,
             elements: [AworSetEntry {
                 key: 0,
-                dot: Dot { replica_id: 0, counter: 0 },
+                dot: Dot {
+                    replica_id: 0,
+                    counter: 0,
+                },
                 occupied: false,
             }; AWORSET_CAPACITY],
-            tombstones: [Dot { replica_id: 0, counter: 0 }; AWORSET_TOMBSTONE_CAPACITY],
+            tombstones: [Dot {
+                replica_id: 0,
+                counter: 0,
+            }; AWORSET_TOMBSTONE_CAPACITY],
         }
     }
 
@@ -254,10 +266,14 @@ impl AWORSet {
 
             if !found_local {
                 // Check if this element was tombstoned locally
-                let is_tombstoned = self.tombstones.iter()
+                let is_tombstoned = self
+                    .tombstones
+                    .iter()
                     .take(self.tombstone_count as usize)
-                    .any(|t| t.replica_id == other_entry.dot.replica_id
-                             && t.counter == other_entry.dot.counter);
+                    .any(|t| {
+                        t.replica_id == other_entry.dot.replica_id
+                            && t.counter == other_entry.dot.counter
+                    });
 
                 if !is_tombstoned {
                     // Add the remote element
@@ -279,7 +295,9 @@ impl AWORSet {
         // Merge tombstones from other
         for other_ts in other.tombstones.iter().take(other.tombstone_count as usize) {
             if (self.tombstone_count as usize) < AWORSET_TOMBSTONE_CAPACITY {
-                let already_present = self.tombstones.iter()
+                let already_present = self
+                    .tombstones
+                    .iter()
                     .take(self.tombstone_count as usize)
                     .any(|t| t.replica_id == other_ts.replica_id && t.counter == other_ts.counter);
                 if !already_present {
@@ -307,9 +325,7 @@ impl AWORSet {
 
     /// Iterate over active element keys.
     pub fn keys(&self) -> impl Iterator<Item = u64> + '_ {
-        self.elements.iter()
-            .filter(|e| e.occupied)
-            .map(|e| e.key)
+        self.elements.iter().filter(|e| e.occupied).map(|e| e.key)
     }
 }
 
@@ -370,7 +386,7 @@ mod tests {
         let mut set = AWORSet::new(1);
         let dot1 = set.add(42).unwrap();
         let dot2 = set.add(42).unwrap(); // re-add same key
-        // Counter should increase
+                                         // Counter should increase
         assert!(dot2.counter > dot1.counter);
         assert_eq!(set.len(), 1); // still one element
     }
@@ -434,10 +450,18 @@ mod tests {
         // Both merge results should converge to the same element set
         assert_eq!(merged_ab.len(), merged_ba.len());
         for key in merged_ab.keys() {
-            assert!(merged_ba.contains(key), "key {} missing from merged_ba", key);
+            assert!(
+                merged_ba.contains(key),
+                "key {} missing from merged_ba",
+                key
+            );
         }
         for key in merged_ba.keys() {
-            assert!(merged_ab.contains(key), "key {} missing from merged_ab", key);
+            assert!(
+                merged_ab.contains(key),
+                "key {} missing from merged_ab",
+                key
+            );
         }
     }
 

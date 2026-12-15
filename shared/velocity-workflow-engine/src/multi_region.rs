@@ -141,16 +141,19 @@ impl MultiRegionReplicator {
     /// Add a remote region. Returns its region ID.
     pub fn add_remote_region(&self, config: RegionConfig) -> String {
         let id = config.region_id.clone();
-        self.regions.lock().unwrap_or_else(|e| e.into_inner()).insert(
-            id.clone(),
-            RegionEntry {
-                config,
-                state: RegionState::Standby,
-                replication_lag_ms: 0,
-                last_sync_ms: now_ms(),
-                pending_sync: 0,
-            },
-        );
+        self.regions
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(
+                id.clone(),
+                RegionEntry {
+                    config,
+                    state: RegionState::Standby,
+                    replication_lag_ms: 0,
+                    last_sync_ms: now_ms(),
+                    pending_sync: 0,
+                },
+            );
         id
     }
 
@@ -159,7 +162,11 @@ impl MultiRegionReplicator {
         if id == self.local_region {
             return false;
         }
-        self.regions.lock().unwrap_or_else(|e| e.into_inner()).remove(id).is_some()
+        self.regions
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(id)
+            .is_some()
     }
 
     /// Promote a region to Active state.
@@ -481,8 +488,12 @@ impl FailoverController {
         // the source region before promoting the target.
         let (demoted, promoted) = {
             let mut regions = replicator.regions.lock().unwrap_or_else(|e| e.into_inner());
-            let from_ok = regions.get(from_region).is_some_and(|e| e.state == RegionState::Active);
-            let to_ok = regions.get(to_region).is_some_and(|e| e.state != RegionState::Failed);
+            let from_ok = regions
+                .get(from_region)
+                .is_some_and(|e| e.state == RegionState::Active);
+            let to_ok = regions
+                .get(to_region)
+                .is_some_and(|e| e.state != RegionState::Failed);
             if !from_ok || !to_ok {
                 (false, false)
             } else {
@@ -514,7 +525,10 @@ impl FailoverController {
                 "Partial failure".into()
             },
         };
-        self.history.lock().unwrap_or_else(|e| e.into_inner()).push(event);
+        self.history
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(event);
 
         if demoted && promoted {
             FailoverResult::Success {
@@ -533,7 +547,12 @@ impl FailoverController {
 
     /// Check the health of a region.
     pub fn check_health(&self, region_id: &str) -> HealthStatus {
-        if let Some(&status) = self.health_overrides.lock().unwrap_or_else(|e| e.into_inner()).get(region_id) {
+        if let Some(&status) = self
+            .health_overrides
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(region_id)
+        {
             return status;
         }
         HealthStatus::Healthy
@@ -549,7 +568,10 @@ impl FailoverController {
 
     /// Get the failover history.
     pub fn get_failover_history(&self) -> Vec<FailoverEvent> {
-        self.history.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.history
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     /// Number of recorded failover events.

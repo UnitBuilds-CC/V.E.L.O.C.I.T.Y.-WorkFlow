@@ -84,7 +84,10 @@ impl DeploymentManager {
             is_current: false,
             metadata: HashMap::new(),
         };
-        self.deployments.write().unwrap_or_else(|e| e.into_inner()).insert(id.clone(), dep);
+        self.deployments
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(id.clone(), dep);
         self.stats
             .deployments_created
             .fetch_add(1, Ordering::Relaxed);
@@ -101,7 +104,10 @@ impl DeploymentManager {
             dep.task_queue.clone()
         };
         // Unmark previous current
-        let mut current = self.current_by_queue.write().unwrap_or_else(|e| e.into_inner());
+        let mut current = self
+            .current_by_queue
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         if let Some(prev_id) = current.get(&task_queue).cloned() {
             if let Some(prev) = deps.get_mut(&prev_id) {
                 prev.is_current = false;
@@ -179,13 +185,24 @@ impl DeploymentManager {
     }
 
     pub fn get_current(&self, task_queue: &str) -> Option<WorkerDeployment> {
-        let current = self.current_by_queue.read().unwrap_or_else(|e| e.into_inner());
+        let current = self
+            .current_by_queue
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         let dep_id = current.get(task_queue)?;
-        self.deployments.read().unwrap_or_else(|e| e.into_inner()).get(dep_id).cloned()
+        self.deployments
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(dep_id)
+            .cloned()
     }
 
     pub fn get_deployment(&self, id: &str) -> Option<WorkerDeployment> {
-        self.deployments.read().unwrap_or_else(|e| e.into_inner()).get(id).cloned()
+        self.deployments
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(id)
+            .cloned()
     }
 
     pub fn list_deployments(&self, namespace_id: &str) -> Vec<WorkerDeployment> {

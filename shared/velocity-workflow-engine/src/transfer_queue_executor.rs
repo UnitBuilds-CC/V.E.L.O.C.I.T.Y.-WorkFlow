@@ -109,7 +109,10 @@ impl TransferQueueProcessor {
             max_attempts: 10,
             created_at: now,
         };
-        self.tasks.write().unwrap_or_else(|e| e.into_inner()).push_back(task);
+        self.tasks
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push_back(task);
         self.stats.tasks_created.fetch_add(1, Ordering::Relaxed);
         task_id
     }
@@ -146,13 +149,20 @@ impl TransferQueueProcessor {
             max_attempts: 10,
             created_at: now,
         };
-        self.tasks.write().unwrap_or_else(|e| e.into_inner()).push_back(task);
+        self.tasks
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push_back(task);
         self.stats.tasks_created.fetch_add(1, Ordering::Relaxed);
         task_id
     }
 
     pub fn process_next(&self) -> Option<TransferProcessResult> {
-        let mut task = self.tasks.write().unwrap_or_else(|e| e.into_inner()).pop_front()?;
+        let mut task = self
+            .tasks
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .pop_front()?;
         task.state = TransferTaskState::InFlight;
         task.attempt += 1;
 
@@ -203,7 +213,10 @@ impl TransferQueueProcessor {
 
         task.state = TransferTaskState::Completed;
         self.stats.tasks_completed.fetch_add(1, Ordering::Relaxed);
-        self.completed.write().unwrap_or_else(|e| e.into_inner()).push(task);
+        self.completed
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(task);
         Some(result)
     }
 
@@ -211,7 +224,10 @@ impl TransferQueueProcessor {
         self.tasks.read().unwrap_or_else(|e| e.into_inner()).len()
     }
     pub fn completed_count(&self) -> usize {
-        self.completed.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.completed
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
     pub fn stats(&self) -> &TransferQueueStats {
         &self.stats
@@ -276,19 +292,26 @@ impl VisibilityProcessor {
         kind: VisibilityTaskKind,
     ) -> i64 {
         let task_id = self.stats.tasks_created.fetch_add(1, Ordering::Relaxed) as i64 + 1;
-        self.tasks.write().unwrap_or_else(|e| e.into_inner()).push_back(VisibilityTask {
-            task_id,
-            namespace_id: namespace_id.to_string(),
-            workflow_id: workflow_id.to_string(),
-            run_id: run_id.to_string(),
-            kind,
-            version: 0,
-        });
+        self.tasks
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push_back(VisibilityTask {
+                task_id,
+                namespace_id: namespace_id.to_string(),
+                workflow_id: workflow_id.to_string(),
+                run_id: run_id.to_string(),
+                kind,
+                version: 0,
+            });
         task_id
     }
 
     pub fn process_next(&self) -> Option<VisibilityTask> {
-        let task = self.tasks.write().unwrap_or_else(|e| e.into_inner()).pop_front()?;
+        let task = self
+            .tasks
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .pop_front()?;
         self.stats.tasks_processed.fetch_add(1, Ordering::Relaxed);
         Some(task)
     }

@@ -118,7 +118,10 @@ impl TraceCollector {
             attributes: HashMap::new(),
             service_name: service.to_string(),
         };
-        self.traces.write().unwrap_or_else(|e| e.into_inner()).insert(trace_id.clone(), trace);
+        self.traces
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(trace_id.clone(), trace);
         self.stats.traces_started.fetch_add(1, Ordering::Relaxed);
         trace_id
     }
@@ -171,7 +174,10 @@ impl TraceCollector {
             if trace.status == TraceStatus::Error {
                 self.stats.traces_errored.fetch_add(1, Ordering::Relaxed);
             }
-            let mut completed = self.completed_traces.write().unwrap_or_else(|e| e.into_inner());
+            let mut completed = self
+                .completed_traces
+                .write()
+                .unwrap_or_else(|e| e.into_inner());
             if completed.len() >= self.max_completed {
                 completed.pop_front();
             }
@@ -180,10 +186,17 @@ impl TraceCollector {
     }
 
     pub fn get_trace(&self, trace_id: &str) -> Option<Trace> {
-        if let Some(t) = self.traces.read().unwrap_or_else(|e| e.into_inner()).get(trace_id) {
+        if let Some(t) = self
+            .traces
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(trace_id)
+        {
             return Some(t.clone());
         }
-        self.completed_traces.read().unwrap_or_else(|e| e.into_inner())
+        self.completed_traces
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .iter()
             .find(|t| t.trace_id == trace_id)
             .cloned()
@@ -195,7 +208,9 @@ impl TraceCollector {
     }
 
     pub fn slow_traces(&self, threshold_ms: u64) -> Vec<Trace> {
-        self.completed_traces.read().unwrap_or_else(|e| e.into_inner())
+        self.completed_traces
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .iter()
             .filter(|t| self.trace_duration(t) >= threshold_ms)
             .cloned()
@@ -241,7 +256,9 @@ impl MetricsRegistry {
     }
 
     pub fn register_counter(&self, name: &str) {
-        self.counters.write().unwrap_or_else(|e| e.into_inner())
+        self.counters
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
             .entry(name.to_string())
             .or_insert_with(|| AtomicI64::new(0));
         self.stats
@@ -257,18 +274,25 @@ impl MetricsRegistry {
     }
 
     pub fn get_counter(&self, name: &str) -> i64 {
-        self.counters.read().unwrap_or_else(|e| e.into_inner())
+        self.counters
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .get(name)
             .map(|c| c.load(Ordering::Relaxed))
             .unwrap_or(0)
     }
 
     pub fn set_gauge(&self, name: &str, value: f64) {
-        self.gauges.write().unwrap_or_else(|e| e.into_inner()).insert(name.to_string(), value);
+        self.gauges
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(name.to_string(), value);
     }
 
     pub fn get_gauge(&self, name: &str) -> f64 {
-        self.gauges.read().unwrap_or_else(|e| e.into_inner())
+        self.gauges
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .get(name)
             .cloned()
             .unwrap_or(0.0)
@@ -326,7 +350,12 @@ impl MetricsRegistry {
     }
 
     pub fn all_counter_names(&self) -> Vec<String> {
-        self.counters.read().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect()
+        self.counters
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .cloned()
+            .collect()
     }
 }
 
@@ -438,7 +467,9 @@ impl StructuredLogger {
     }
 
     pub fn search(&self, query: &str) -> Vec<LogEntry> {
-        self.entries.read().unwrap_or_else(|e| e.into_inner())
+        self.entries
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .iter()
             .filter(|e| e.message.contains(query) || e.fields.values().any(|v| v.contains(query)))
             .cloned()
@@ -446,7 +477,9 @@ impl StructuredLogger {
     }
 
     pub fn errors_since(&self, timestamp: i64) -> Vec<LogEntry> {
-        self.entries.read().unwrap_or_else(|e| e.into_inner())
+        self.entries
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
             .iter()
             .filter(|e| e.timestamp >= timestamp && e.level >= LogLevel::Error)
             .cloned()
@@ -561,17 +594,21 @@ impl PerformanceProfiler {
     }
 
     pub fn profile_stats(&self, name: &str) -> Option<(u64, u64, f64)> {
-        self.profiles.read().unwrap_or_else(|e| e.into_inner()).get(name).map(|p| {
-            (
-                p.total_time_us,
-                p.call_count,
-                if p.call_count > 0 {
-                    p.total_time_us as f64 / p.call_count as f64
-                } else {
-                    0.0
-                },
-            )
-        })
+        self.profiles
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(name)
+            .map(|p| {
+                (
+                    p.total_time_us,
+                    p.call_count,
+                    if p.call_count > 0 {
+                        p.total_time_us as f64 / p.call_count as f64
+                    } else {
+                        0.0
+                    },
+                )
+            })
     }
 }
 
@@ -657,11 +694,18 @@ impl PredictiveAlertEngine {
     }
 
     pub fn add_rule(&self, rule: AlertRule) {
-        self.alert_rules.write().unwrap_or_else(|e| e.into_inner()).push(rule);
+        self.alert_rules
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(rule);
     }
 
     pub fn evaluate_rules(&self) -> Vec<ActiveAlert> {
-        let rules = self.alert_rules.read().unwrap_or_else(|e| e.into_inner()).clone();
+        let rules = self
+            .alert_rules
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
         let mut new_alerts = Vec::new();
         for rule in &rules {
             if !rule.enabled {
@@ -697,27 +741,38 @@ impl PredictiveAlertEngine {
                 new_alerts.push(alert);
             }
         }
-        self.active_alerts.write().unwrap_or_else(|e| e.into_inner())
+        self.active_alerts
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
             .extend(new_alerts.clone());
         new_alerts
     }
 
     pub fn active_count(&self) -> usize {
-        self.active_alerts.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.active_alerts
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
     pub fn resolve_alert(&self, alert_id: &str) {
-        let mut alerts = self.active_alerts.write().unwrap_or_else(|e| e.into_inner());
+        let mut alerts = self
+            .active_alerts
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         if let Some(pos) = alerts.iter().position(|a| a.alert_id == alert_id) {
             let alert = alerts.remove(pos);
-            self.alert_history.write().unwrap_or_else(|e| e.into_inner()).push_back(AlertRecord {
-                alert_id: alert_id.to_string(),
-                rule_name: alert.rule_id,
-                severity: alert.severity,
-                started_at: alert.started_at,
-                resolved_at: now_millis(),
-                duration_ms: (now_millis() - alert.started_at) as u64,
-                peak_value: alert.metric_value,
-            });
+            self.alert_history
+                .write()
+                .unwrap_or_else(|e| e.into_inner())
+                .push_back(AlertRecord {
+                    alert_id: alert_id.to_string(),
+                    rule_name: alert.rule_id,
+                    severity: alert.severity,
+                    started_at: alert.started_at,
+                    resolved_at: now_millis(),
+                    duration_ms: (now_millis() - alert.started_at) as u64,
+                    peak_value: alert.metric_value,
+                });
             self.stats.alerts_resolved.fetch_add(1, Ordering::Relaxed);
         }
     }

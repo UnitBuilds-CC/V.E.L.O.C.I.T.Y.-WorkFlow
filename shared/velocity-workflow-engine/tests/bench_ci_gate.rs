@@ -12,6 +12,8 @@ use std::hint::black_box;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use velocity_workflow_core::slab::SlabHeader;
+use velocity_workflow_core::vctp::Aes256GcmCipher;
 use velocity_workflow_engine::engine::WorkflowEngine;
 use velocity_workflow_engine::namespace::NamespaceConfig;
 use velocity_workflow_engine::payload_codec::{CodecChain, XorCodec};
@@ -21,8 +23,6 @@ use velocity_workflow_engine::task_queue::{TaskItem, TaskKind, TaskQueue};
 use velocity_workflow_engine::timer_engine::TimerEngine;
 use velocity_workflow_engine::visibility::SearchAttributeValue;
 use velocity_workflow_engine::wal::{WalRecord, WalWriter};
-use velocity_workflow_core::vctp::Aes256GcmCipher;
-use velocity_workflow_core::slab::SlabHeader;
 
 // ─── Baseline Thresholds ─────────────────────────────────────────────────────
 // MINIMUM acceptable ops/sec and MAXIMUM acceptable p99 latency (µs).
@@ -398,7 +398,12 @@ fn benchmark_regression_gate() {
             black_box(cipher.encrypt(black_box(&plaintext), black_box(seq)));
             seq += 1;
         });
-        print_result("aes256gcm_encrypt_256B", &result, &BASELINES[11], &mut failures);
+        print_result(
+            "aes256gcm_encrypt_256B",
+            &result,
+            &BASELINES[11],
+            &mut failures,
+        );
 
         // Decrypt benchmark — encrypt once, then measure decrypt throughput
         let ciphertext = cipher.encrypt(&plaintext, 0);
@@ -407,7 +412,12 @@ fn benchmark_regression_gate() {
             black_box(cipher.decrypt(black_box(&ciphertext), black_box(dseq)));
             dseq += 1;
         });
-        print_result("aes256gcm_decrypt_256B", &result, &BASELINES[12], &mut failures);
+        print_result(
+            "aes256gcm_decrypt_256B",
+            &result,
+            &BASELINES[12],
+            &mut failures,
+        );
     }
 
     // ── Merkle Chain Step ───────────────────────────────────────────────
@@ -434,7 +444,12 @@ fn benchmark_regression_gate() {
             black_box(window.check_and_record(black_box(seq)));
             seq += 1;
         });
-        print_result("replay_window_check", &result, &BASELINES[14], &mut failures);
+        print_result(
+            "replay_window_check",
+            &result,
+            &BASELINES[14],
+            &mut failures,
+        );
     }
 
     // ── Summary ─────────────────────────────────────────────────────────

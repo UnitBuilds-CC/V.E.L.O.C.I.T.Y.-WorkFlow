@@ -146,7 +146,10 @@ impl ReplicationStream {
         let journal = jm.get_journal(self.journal_key)?;
         let entries = journal.replay()?;
 
-        let mut pending = self.pending_tasks.write().unwrap_or_else(|e| e.into_inner());
+        let mut pending = self
+            .pending_tasks
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
 
         for entry in &entries {
             match entry.op_type {
@@ -174,39 +177,50 @@ impl ReplicationStream {
         if let Some(ref jm) = self.journal_manager {
             let encoded = encode_replication_task(&task);
             if let Err(e) = jm.append(self.journal_key, OP_ENQUEUE, &encoded, &[]) {
-                tracing::error!("Journal write failed during enqueue_task — task dropped: {}", e);
+                tracing::error!(
+                    "Journal write failed during enqueue_task — task dropped: {}",
+                    e
+                );
                 return;
             }
         }
-        self.pending_tasks.write().unwrap_or_else(|e| e.into_inner()).push_back(task);
+        self.pending_tasks
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push_back(task);
     }
 
     pub fn process_next(&self) -> Option<ReplicationTask> {
-        let mut task = self.pending_tasks.write().unwrap_or_else(|e| e.into_inner()).pop_front()?;
+        let mut task = self
+            .pending_tasks
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .pop_front()?;
         task.status = ReplicationTaskStatus::Completed;
 
         // Persist ack to journal (marks task as processed).
         // If journal write fails the ack is lost but the task is still
         // completed in-memory — on recovery the task may be re-delivered.
         if let Some(ref jm) = self.journal_manager {
-            if let Err(e) = jm.append(
-                self.journal_key,
-                OP_ACK,
-                task.task_id.as_bytes(),
-                &[],
-            ) {
+            if let Err(e) = jm.append(self.journal_key, OP_ACK, task.task_id.as_bytes(), &[]) {
                 tracing::error!("Journal write failed during process_next ack: {}", e);
             }
         }
 
-        self.completed_tasks.write().unwrap_or_else(|e| e.into_inner()).push(task.clone());
+        self.completed_tasks
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(task.clone());
         self.stats.tasks_completed.fetch_add(1, Ordering::Relaxed);
         self.stats.tasks_sent.fetch_add(1, Ordering::Relaxed);
         Some(task)
     }
 
     pub fn pending_count(&self) -> usize {
-        self.pending_tasks.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.pending_tasks
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
     pub fn is_connected(&self) -> bool {
         self.connected.load(Ordering::Relaxed)
@@ -293,7 +307,10 @@ impl ConflictResolver {
             detected_at: now_millis(),
             resolution: None,
         };
-        self.conflicts.write().unwrap_or_else(|e| e.into_inner()).push(conflict);
+        self.conflicts
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(conflict);
         self.stats
             .conflicts_detected
             .fetch_add(1, Ordering::Relaxed);
@@ -398,14 +415,22 @@ impl ReplicationManager {
     pub fn create_stream(&self, source: &str, target: &str) -> Arc<ReplicationStream> {
         let stream = Arc::new(ReplicationStream::new(source, target));
         let key = format!("{}->{}", source, target);
-        self.streams.write().unwrap_or_else(|e| e.into_inner()).insert(key, stream.clone());
+        self.streams
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(key, stream.clone());
         self.stats.streams_created.fetch_add(1, Ordering::Relaxed);
         stream
     }
 
     pub fn replicate_task(&self, task: ReplicationTask) {
         let key = format!("{}->{}", task.source_cluster, task.target_cluster);
-        if let Some(stream) = self.streams.read().unwrap_or_else(|e| e.into_inner()).get(&key) {
+        if let Some(stream) = self
+            .streams
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&key)
+        {
             stream.enqueue_task(task);
         }
     }
@@ -705,9 +730,7 @@ mod tests {
     fn test_durable_replication_stream() {
         let dir = std::env::temp_dir().join("velo_repl_test_durable");
         let _ = std::fs::remove_dir_all(&dir);
-        let jm = Arc::new(
-            KeyedJournalManager::new(dir.to_str().unwrap(), 64).unwrap(),
-        );
+        let jm = Arc::new(KeyedJournalManager::new(dir.to_str().unwrap(), 64).unwrap());
 
         let mut stream = ReplicationStream::new("us-east", "eu-west");
         stream.attach_journal(jm.clone(), 0xE91);
@@ -754,7 +777,10 @@ mod tests {
         // t1 was enqueued then acked, t2 was enqueued but not acked → 1 recovered
         assert_eq!(count, 1);
         assert_eq!(recovered_stream.pending_count(), 1);
-        let pending = recovered_stream.pending_tasks.read().unwrap_or_else(|e| e.into_inner());
+        let pending = recovered_stream
+            .pending_tasks
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         assert_eq!(pending[0].task_id, "t2");
 
         let _ = std::fs::remove_dir_all(&dir);

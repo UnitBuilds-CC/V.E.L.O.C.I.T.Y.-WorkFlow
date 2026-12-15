@@ -272,12 +272,19 @@ impl WorkflowMutableState {
     // ─── Activity Operations ──────────────────────────────────────────────
 
     pub fn add_activity(&self, event_id: u64, info: ActivityMutableInfo) {
-        self.activities.write().unwrap_or_else(|e| e.into_inner()).insert(event_id, info);
+        self.activities
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(event_id, info);
         self.mutation_count.fetch_add(1, Ordering::Relaxed);
     }
 
     pub fn get_activity(&self, event_id: u64) -> Option<ActivityMutableInfo> {
-        self.activities.read().unwrap_or_else(|e| e.into_inner()).get(&event_id).cloned()
+        self.activities
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&event_id)
+            .cloned()
     }
 
     pub fn update_activity_state(&self, event_id: u64, new_state: ActivityMutableState) -> bool {
@@ -316,18 +323,28 @@ impl WorkflowMutableState {
     }
 
     pub fn activity_count(&self) -> usize {
-        self.activities.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.activities
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     // ─── Timer Operations ─────────────────────────────────────────────────
 
     pub fn add_timer(&self, timer_id: u64, info: TimerMutableInfo) {
-        self.timers.write().unwrap_or_else(|e| e.into_inner()).insert(timer_id, info);
+        self.timers
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(timer_id, info);
         self.mutation_count.fetch_add(1, Ordering::Relaxed);
     }
 
     pub fn get_timer(&self, timer_id: u64) -> Option<TimerMutableInfo> {
-        self.timers.read().unwrap_or_else(|e| e.into_inner()).get(&timer_id).cloned()
+        self.timers
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&timer_id)
+            .cloned()
     }
 
     pub fn fire_timer(&self, timer_id: u64) -> bool {
@@ -365,12 +382,18 @@ impl WorkflowMutableState {
     // ─── Child Workflow Operations ────────────────────────────────────────
 
     pub fn add_child_workflow(&self, event_id: u64, info: ChildWorkflowMutableInfo) {
-        self.child_workflows.write().unwrap_or_else(|e| e.into_inner()).insert(event_id, info);
+        self.child_workflows
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(event_id, info);
         self.mutation_count.fetch_add(1, Ordering::Relaxed);
     }
 
     pub fn update_child_state(&self, event_id: u64, new_state: ChildWorkflowMutableState) -> bool {
-        let mut children = self.child_workflows.write().unwrap_or_else(|e| e.into_inner());
+        let mut children = self
+            .child_workflows
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         if let Some(c) = children.get_mut(&event_id) {
             c.state = new_state;
             self.mutation_count.fetch_add(1, Ordering::Relaxed);
@@ -403,22 +426,34 @@ impl WorkflowMutableState {
     }
 
     pub fn has_signal_request_id(&self, request_id: &str) -> bool {
-        self.signal_request_ids.read().unwrap_or_else(|e| e.into_inner()).contains(request_id)
+        self.signal_request_ids
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains(request_id)
     }
 
     pub fn remove_signal_request_id(&self, request_id: &str) -> bool {
-        self.signal_request_ids.write().unwrap_or_else(|e| e.into_inner()).remove(request_id)
+        self.signal_request_ids
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(request_id)
     }
 
     // ─── External Requests ────────────────────────────────────────────────
 
     pub fn add_external_request(&self, req: ExternalRequestInfo) {
-        self.external_requests.write().unwrap_or_else(|e| e.into_inner()).push(req);
+        self.external_requests
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(req);
         self.mutation_count.fetch_add(1, Ordering::Relaxed);
     }
 
     pub fn remove_external_request(&self, request_id: &str) -> bool {
-        let mut reqs = self.external_requests.write().unwrap_or_else(|e| e.into_inner());
+        let mut reqs = self
+            .external_requests
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         let before = reqs.len();
         reqs.retain(|r| r.request_id != request_id);
         reqs.len() < before
@@ -481,10 +516,22 @@ impl WorkflowMutableState {
             pending_activities: self.pending_activities().len(),
             timer_count: self.timers.read().unwrap_or_else(|e| e.into_inner()).len(),
             pending_timers: self.pending_timers().len(),
-            child_count: self.child_workflows.read().unwrap_or_else(|e| e.into_inner()).len(),
+            child_count: self
+                .child_workflows
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .len(),
             pending_children: self.pending_children().len(),
-            signal_request_ids: self.signal_request_ids.read().unwrap_or_else(|e| e.into_inner()).len(),
-            external_requests: self.external_requests.read().unwrap_or_else(|e| e.into_inner()).len(),
+            signal_request_ids: self
+                .signal_request_ids
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .len(),
+            external_requests: self
+                .external_requests
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .len(),
             history_size_bytes: self.history_size_bytes.load(Ordering::Relaxed),
             mutation_count: self.mutation_count.load(Ordering::Relaxed),
         }
@@ -865,7 +912,10 @@ impl CommandProcessor {
 
                 WorkflowCommand::ModifyWorkflowProperties(c) => {
                     if let Some(attrs) = &c.upserted_search_attributes {
-                        let mut sa = state.search_attributes.write().unwrap_or_else(|e| e.into_inner());
+                        let mut sa = state
+                            .search_attributes
+                            .write()
+                            .unwrap_or_else(|e| e.into_inner());
                         for (k, v) in attrs {
                             sa.insert(k.clone(), v.clone());
                         }
@@ -923,7 +973,10 @@ impl CommandProcessor {
     }
 
     pub fn command_log(&self) -> Vec<ProcessedCommandRecord> {
-        self.processed_commands.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.processed_commands
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 }
 
@@ -1090,7 +1143,10 @@ impl TaskGenerator {
             branch_token: vec![],
         }));
 
-        self.generated.lock().unwrap_or_else(|e| e.into_inner()).extend(tasks.clone());
+        self.generated
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .extend(tasks.clone());
         tasks
     }
 
@@ -1107,7 +1163,10 @@ impl TaskGenerator {
             expiry_time_ms: now_ms() + timeout_ms,
         });
         self.total_generated.fetch_add(1, Ordering::Relaxed);
-        self.generated.lock().unwrap_or_else(|e| e.into_inner()).push(task.clone());
+        self.generated
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(task.clone());
         Some(task)
     }
 
@@ -1148,7 +1207,10 @@ impl TaskGenerator {
         }
 
         self.total_generated.fetch_add(1, Ordering::Relaxed);
-        self.generated.lock().unwrap_or_else(|e| e.into_inner()).extend(tasks.clone());
+        self.generated
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .extend(tasks.clone());
         tasks
     }
 
@@ -1159,7 +1221,10 @@ impl TaskGenerator {
 
     /// Get all generated tasks.
     pub fn all_tasks(&self) -> Vec<GeneratedTask> {
-        self.generated.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.generated
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 }
 
@@ -1230,18 +1295,24 @@ impl TransactionManager {
         let tx_id = self.next_tx_id.fetch_add(1, Ordering::Relaxed);
         let snapshot = self.take_snapshot(state);
 
-        self.snapshots.lock().unwrap_or_else(|e| e.into_inner()).push((tx_id, snapshot));
-        self.transactions.lock().unwrap_or_else(|e| e.into_inner()).insert(
-            tx_id,
-            TransactionInfo {
+        self.snapshots
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push((tx_id, snapshot));
+        self.transactions
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(
                 tx_id,
-                state: TransactionState::Open,
-                started_at_ms: now_ms(),
-                completed_at_ms: None,
-                commands_processed: 0,
-                tasks_generated: 0,
-            },
-        );
+                TransactionInfo {
+                    tx_id,
+                    state: TransactionState::Open,
+                    started_at_ms: now_ms(),
+                    completed_at_ms: None,
+                    commands_processed: 0,
+                    tasks_generated: 0,
+                },
+            );
 
         tx_id
     }
@@ -1289,7 +1360,10 @@ impl TransactionManager {
     /// Apply a snapshot to restore mutable state.
     pub fn apply_snapshot(&self, snapshot: &MutableStateSnapshot, state: &WorkflowMutableState) {
         state.status.store(snapshot.status, Ordering::Relaxed);
-        *state.close_time_ms.lock().unwrap_or_else(|e| e.into_inner()) = snapshot.close_time_ms;
+        *state
+            .close_time_ms
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = snapshot.close_time_ms;
 
         // Restore activity states
         for (event_id, act_state) in &snapshot.activity_states {
@@ -1337,18 +1411,29 @@ impl TransactionManager {
             .iter()
             .map(|(&k, v)| (k, v.state))
             .collect();
-        let signal_ids: HashSet<String> = state.signal_request_ids.read().unwrap_or_else(|e| e.into_inner()).clone();
+        let signal_ids: HashSet<String> = state
+            .signal_request_ids
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
 
         MutableStateSnapshot {
             workflow_key: state.workflow_key,
             status: state.status.load(Ordering::Relaxed),
-            close_time_ms: *state.close_time_ms.lock().unwrap_or_else(|e| e.into_inner()),
+            close_time_ms: *state
+                .close_time_ms
+                .lock()
+                .unwrap_or_else(|e| e.into_inner()),
             next_event_id: state.current_event_id(),
             activity_states,
             timer_states,
             child_states,
             signal_ids,
-            external_request_count: state.external_requests.read().unwrap_or_else(|e| e.into_inner()).len(),
+            external_request_count: state
+                .external_requests
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .len(),
             mutation_count: state.mutation_count.load(Ordering::Relaxed),
         }
     }
@@ -1370,7 +1455,11 @@ impl TransactionManager {
 
     /// Get transaction info.
     pub fn get_transaction(&self, tx_id: u64) -> Option<TransactionInfo> {
-        self.transactions.lock().unwrap_or_else(|e| e.into_inner()).get(&tx_id).cloned()
+        self.transactions
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&tx_id)
+            .cloned()
     }
 }
 
@@ -1458,7 +1547,10 @@ impl WorkflowTaskStateMachine {
 
         *self.current_task.lock().unwrap_or_else(|e| e.into_inner()) = Some(info.clone());
         self.total_scheduled.fetch_add(1, Ordering::Relaxed);
-        self.history.lock().unwrap_or_else(|e| e.into_inner()).push(info.clone());
+        self.history
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(info.clone());
         info
     }
 
@@ -1522,12 +1614,18 @@ impl WorkflowTaskStateMachine {
 
     /// Get the current workflow task.
     pub fn current(&self) -> Option<WorkflowTaskInfo> {
-        self.current_task.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.current_task
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     /// Whether a workflow task is currently in-flight.
     pub fn has_pending_task(&self) -> bool {
-        self.current_task.lock().unwrap_or_else(|e| e.into_inner()).is_some()
+        self.current_task
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_some()
     }
 
     /// Reset sticky task queue.
@@ -1540,7 +1638,10 @@ impl WorkflowTaskStateMachine {
 
     /// Task history.
     pub fn task_history(&self) -> Vec<WorkflowTaskInfo> {
-        self.history.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.history
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     /// Stats.
@@ -1720,7 +1821,10 @@ impl TimerSequence {
 
     /// Get all pending timers.
     pub fn pending(&self) -> Vec<TimerSequenceEntry> {
-        self.timers.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        self.timers
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     /// Count of pending timers.
@@ -1760,28 +1864,47 @@ impl MutableStateChecksum {
         hash = hash.wrapping_mul(31).wrapping_add(state.current_event_id());
 
         // Include activity states
-        for (event_id, act) in state.activities.read().unwrap_or_else(|e| e.into_inner()).iter() {
+        for (event_id, act) in state
+            .activities
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+        {
             hash = hash.wrapping_mul(31).wrapping_add(*event_id);
             hash = hash.wrapping_mul(31).wrapping_add(act.state as u64);
             hash = hash.wrapping_mul(31).wrapping_add(act.attempt as u64);
         }
 
         // Include timer states
-        for (timer_id, timer) in state.timers.read().unwrap_or_else(|e| e.into_inner()).iter() {
+        for (timer_id, timer) in state
+            .timers
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+        {
             hash = hash.wrapping_mul(31).wrapping_add(*timer_id);
             hash = hash.wrapping_mul(31).wrapping_add(timer.state as u64);
         }
 
         // Include child states
-        for (event_id, child) in state.child_workflows.read().unwrap_or_else(|e| e.into_inner()).iter() {
+        for (event_id, child) in state
+            .child_workflows
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+        {
             hash = hash.wrapping_mul(31).wrapping_add(*event_id);
             hash = hash.wrapping_mul(31).wrapping_add(child.state as u64);
         }
 
         // Include signal count
-        hash = hash
-            .wrapping_mul(31)
-            .wrapping_add(state.signal_request_ids.read().unwrap_or_else(|e| e.into_inner()).len() as u64);
+        hash = hash.wrapping_mul(31).wrapping_add(
+            state
+                .signal_request_ids
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .len() as u64,
+        );
 
         *self.last_checksum.lock().unwrap_or_else(|e| e.into_inner()) = hash;
         self.total_computed.fetch_add(1, Ordering::Relaxed);
@@ -2066,7 +2189,11 @@ mod tests {
         )];
 
         proc.process_commands(&state, &commands);
-        assert!(state.search_attributes.read().unwrap_or_else(|e| e.into_inner()).contains_key("key"));
+        assert!(state
+            .search_attributes
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains_key("key"));
     }
 
     // ─── Task Generator ───────────────────────────────────────────────────

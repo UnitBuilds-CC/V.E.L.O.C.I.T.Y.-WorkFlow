@@ -245,18 +245,27 @@ impl QueueSlice {
     }
 
     pub fn enqueue_task(&self, task: ExecutableTask) {
-        let mut pending = self.pending_tasks.write().unwrap_or_else(|e| e.into_inner());
+        let mut pending = self
+            .pending_tasks
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         pending.push_back(Arc::new(RwLock::new(task)));
         self.stats.tasks_read.fetch_add(1, Ordering::Relaxed);
     }
 
     pub fn next_task(&self) -> Option<Arc<RwLock<ExecutableTask>>> {
-        let mut pending = self.pending_tasks.write().unwrap_or_else(|e| e.into_inner());
+        let mut pending = self
+            .pending_tasks
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         pending.pop_front()
     }
 
     pub fn pending_count(&self) -> usize {
-        self.pending_tasks.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.pending_tasks
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     pub fn process_next(&self) -> Option<(TaskKey, String, ExecutableState, u32)> {
@@ -419,7 +428,10 @@ impl DlqWriter {
             source_queue: self.queue_name.clone(),
             source_slice: task.segment_id,
         };
-        self.records.write().unwrap_or_else(|e| e.into_inner()).push_back(record);
+        self.records
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push_back(record);
         self.stats.records_written.fetch_add(1, Ordering::Relaxed);
         id
     }
@@ -543,11 +555,20 @@ impl QueueGrouper {
     }
 
     pub fn drain_group(&self, key: &str) -> Vec<QueueTaskDescriptor> {
-        self.groups.write().unwrap_or_else(|e| e.into_inner()).remove(key).unwrap_or_default()
+        self.groups
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(key)
+            .unwrap_or_default()
     }
 
     pub fn all_group_keys(&self) -> Vec<String> {
-        self.groups.read().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect()
+        self.groups
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .cloned()
+            .collect()
     }
 }
 
@@ -713,11 +734,17 @@ impl ActiveStandbyExecutor {
     }
 
     pub fn add_active_slice(&self, slice: Arc<QueueSlice>) {
-        self.active_slices.write().unwrap_or_else(|e| e.into_inner()).push(slice);
+        self.active_slices
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(slice);
     }
 
     pub fn add_standby_slice(&self, slice: Arc<QueueSlice>) {
-        self.standby_slices.write().unwrap_or_else(|e| e.into_inner()).push(slice);
+        self.standby_slices
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(slice);
     }
 
     pub fn execute_next(&self) -> Option<ActionResult> {
@@ -918,12 +945,20 @@ impl QueueAlertManager {
             }
         }
         self.stats.alerts_generated.fetch_add(1, Ordering::Relaxed);
-        self.alerts.write().unwrap_or_else(|e| e.into_inner()).push_back(alert.clone());
+        self.alerts
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push_back(alert.clone());
         alert
     }
 
     pub fn active_alerts(&self) -> Vec<QueueAlert> {
-        self.alerts.read().unwrap_or_else(|e| e.into_inner()).iter().cloned().collect()
+        self.alerts
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .cloned()
+            .collect()
     }
     pub fn update_thresholds(&self, thresholds: AlertThresholds) {
         *self.thresholds.write().unwrap_or_else(|e| e.into_inner()) = thresholds;
@@ -980,7 +1015,10 @@ impl QueueMonitor {
     }
 
     pub fn add_slice(&self, slice: Arc<QueueSlice>) {
-        self.slices.write().unwrap_or_else(|e| e.into_inner()).push(slice);
+        self.slices
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(slice);
     }
 
     pub fn generate_health_report(&self) -> QueueHealthReport {
@@ -1218,11 +1256,17 @@ mod tests {
         let slice = Arc::new(QueueSlice::new(1, TaskPredicate::Universal, reader));
         slice.enqueue_task(ExecutableTask::new(make_descriptor(1, "ns")));
         executor.add_active_slice(slice);
-        assert_eq!(*executor.role.read().unwrap_or_else(|e| e.into_inner()), ClusterRole::Active);
+        assert_eq!(
+            *executor.role.read().unwrap_or_else(|e| e.into_inner()),
+            ClusterRole::Active
+        );
         let result = executor.execute_next();
         assert!(result.is_some());
         executor.transition_to(ClusterRole::Standby);
-        assert_eq!(*executor.role.read().unwrap_or_else(|e| e.into_inner()), ClusterRole::Standby);
+        assert_eq!(
+            *executor.role.read().unwrap_or_else(|e| e.into_inner()),
+            ClusterRole::Standby
+        );
         assert!(executor.execute_next().is_none());
     }
 

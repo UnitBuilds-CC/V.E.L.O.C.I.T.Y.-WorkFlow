@@ -293,9 +293,7 @@ impl MigrationRunner {
         let migrations = all_migrations();
         // Roll back in reverse order: current, current-1, ..., target+1
         for version in (target + 1..=current).rev() {
-            let migration = migrations
-                .iter()
-                .find(|m| m.version == version);
+            let migration = migrations.iter().find(|m| m.version == version);
             let migration = match migration {
                 Some(m) => m,
                 None => {

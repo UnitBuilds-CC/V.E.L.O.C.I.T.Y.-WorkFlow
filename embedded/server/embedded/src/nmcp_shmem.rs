@@ -8,8 +8,8 @@
 
 // Re-export shared shmem types from the protocol crate.
 pub use velocity_nmcp_protocol::shmem::{
-    ShmemBuffer, NmcpShmemServer, NmcpShmemClient,
-    SHMEM_BUFFER_SIZE, MAX_REQ_PAYLOAD, MAX_RES_PAYLOAD,
+    NmcpShmemClient, NmcpShmemServer, ShmemBuffer, MAX_REQ_PAYLOAD, MAX_RES_PAYLOAD,
+    SHMEM_BUFFER_SIZE,
 };
 
 // ─── Tests ───────────────────────────────────────────────────────────────────
@@ -18,9 +18,9 @@ pub use velocity_nmcp_protocol::shmem::{
 mod tests {
     use super::*;
     use crate::nmcp_router::NmcpFrameRouter;
+    use dashmap::DashMap;
     use std::sync::atomic::AtomicU64;
     use std::sync::Arc;
-    use dashmap::DashMap;
     use velocity_workflow_engine::engine::WorkflowEngine;
 
     #[test]

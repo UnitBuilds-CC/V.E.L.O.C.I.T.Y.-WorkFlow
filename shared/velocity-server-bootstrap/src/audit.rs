@@ -152,8 +152,14 @@ impl AuditEntry {
     /// Render as a JSON string for structured logging.
     pub fn to_json(&self) -> String {
         let mut obj = serde_json::Map::new();
-        obj.insert("event".into(), serde_json::Value::String(self.event.as_str().into()));
-        obj.insert("severity".into(), serde_json::Value::String(self.severity.as_str().into()));
+        obj.insert(
+            "event".into(),
+            serde_json::Value::String(self.event.as_str().into()),
+        );
+        obj.insert(
+            "severity".into(),
+            serde_json::Value::String(self.severity.as_str().into()),
+        );
         obj.insert("success".into(), serde_json::Value::Bool(self.success));
 
         if let Some(ref id) = self.identity {

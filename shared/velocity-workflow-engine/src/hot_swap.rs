@@ -100,7 +100,10 @@ impl HotSwapRegistry {
         let patch_id = self.next_id.fetch_add(1, Ordering::Relaxed);
 
         // Determine patch version
-        let mut versions = self.latest_versions.write().unwrap_or_else(|e| e.into_inner());
+        let mut versions = self
+            .latest_versions
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         let current_version = versions.get(&workflow_type_id).copied().unwrap_or(0);
         let new_version = current_version + 1;
         versions.insert(workflow_type_id, new_version);
@@ -117,7 +120,10 @@ impl HotSwapRegistry {
             patched_count: 0,
         };
 
-        self.patches.write().unwrap_or_else(|e| e.into_inner()).insert(patch_id, patch);
+        self.patches
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(patch_id, patch);
         self.stats
             .total_patches_registered
             .fetch_add(1, Ordering::Relaxed);
@@ -138,7 +144,10 @@ impl HotSwapRegistry {
 
         // Check version conflict — only reject if a newer patch was already applied
         // to this specific workflow (not just registered).
-        let versions = self.latest_versions.read().unwrap_or_else(|e| e.into_inner());
+        let versions = self
+            .latest_versions
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         let latest = versions.get(&patch.workflow_type_id).copied().unwrap_or(0);
         // We allow applying older patches (they may target different steps).
         // Only reject if the patch version is 0 (invalid).
@@ -153,7 +162,10 @@ impl HotSwapRegistry {
         drop(patches);
 
         // Record the patch application
-        let mut applied = self.applied_patches.write().unwrap_or_else(|e| e.into_inner());
+        let mut applied = self
+            .applied_patches
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         applied.entry(workflow_key).or_default().push(patch_id);
 
         // Update patch stats
@@ -209,7 +221,10 @@ impl HotSwapRegistry {
 
     /// Rollback the last patch applied to a workflow.
     pub fn rollback(&self, workflow_key: u64) -> bool {
-        let mut applied = self.applied_patches.write().unwrap_or_else(|e| e.into_inner());
+        let mut applied = self
+            .applied_patches
+            .write()
+            .unwrap_or_else(|e| e.into_inner());
         if let Some(patches) = applied.get_mut(&workflow_key) {
             if let Some(patch_id) = patches.pop() {
                 let mut all_patches = self.patches.write().unwrap_or_else(|e| e.into_inner());
@@ -227,7 +242,10 @@ impl HotSwapRegistry {
 
     /// Get the patch history for a workflow.
     pub fn patch_history(&self, workflow_key: u64) -> Vec<HotSwapPatch> {
-        let applied = self.applied_patches.read().unwrap_or_else(|e| e.into_inner());
+        let applied = self
+            .applied_patches
+            .read()
+            .unwrap_or_else(|e| e.into_inner());
         let patches = self.patches.read().unwrap_or_else(|e| e.into_inner());
         applied
             .get(&workflow_key)
@@ -278,7 +296,10 @@ impl HotSwapRegistry {
 
     /// Get the number of workflows with applied patches.
     pub fn patched_workflow_count(&self) -> usize {
-        self.applied_patches.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.applied_patches
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     /// Get statistics.

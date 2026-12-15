@@ -756,7 +756,10 @@ impl SchemaManager {
     }
 
     pub fn all_migrations(&self) -> Vec<SchemaMigration> {
-        self.migrations.read().unwrap_or_else(|e| e.into_inner()).clone()
+        self.migrations
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 }
 
@@ -990,7 +993,10 @@ impl SqlTransactionManager {
             committed: false,
             rolled_back: false,
         };
-        self.active_txns.write().unwrap_or_else(|e| e.into_inner()).insert(txn_id, txn);
+        self.active_txns
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(txn_id, txn);
         self.stats.started.fetch_add(1, Ordering::Relaxed);
         txn_id
     }
@@ -1035,7 +1041,10 @@ impl SqlTransactionManager {
     }
 
     pub fn active_count(&self) -> usize {
-        self.active_txns.read().unwrap_or_else(|e| e.into_inner()).len()
+        self.active_txns
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .len()
     }
 
     pub fn stats(&self) -> &TransactionStats {
