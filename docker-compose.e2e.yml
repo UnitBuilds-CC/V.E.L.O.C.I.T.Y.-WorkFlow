@@ -30,8 +30,6 @@ services:
       - JWT__SIGNINGKEY=${JWT_SIGNING_KEY:-super-secret-key-for-testing-only-change-in-production-min-32-chars}
       - JWT__ISSUER=velocity-workflow
       - JWT__AUDIENCE=velocity-workflow-api
-    volumes:
-      - ./infra/deploy/certs:/app/certs:ro
     depends_on:
       postgres:
         condition: service_healthy
